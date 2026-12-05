@@ -219,13 +219,32 @@ export function parseZReportTimestampMs(zReport: ShiftZReport): number {
   return Number.isFinite(dateTs) ? dateTs : 0;
 }
 
+export function doesRecordMatchBranch(
+  record: { branch?: string; branchId?: string },
+  branchName?: string,
+  branchId?: string,
+  includeUnbranched: boolean = false
+): boolean {
+  if (branchId && record.branchId) {
+    return record.branchId === branchId;
+  }
+  if (branchName && record.branch) {
+    return record.branch === branchName;
+  }
+  if (!record.branchId && !record.branch) {
+    return includeUnbranched || (!branchName && !branchId);
+  }
+  return false;
+}
+
 export function getLastClosedShiftTimestampMs(
   zReports: readonly ShiftZReport[],
-  branchName?: string
+  branchName?: string,
+  branchId?: string
 ): number {
   let lastClosedShiftMs = 0;
   for (const zReport of zReports) {
-    if (branchName && zReport.branch && zReport.branch !== branchName) continue;
+    if (!doesRecordMatchBranch(zReport, branchName, branchId)) continue;
     const ts = parseZReportTimestampMs(zReport);
     if (ts > lastClosedShiftMs) lastClosedShiftMs = ts;
   }
@@ -286,12 +305,13 @@ export function resolvePartialRefundTimestampMs(invoice: Invoice): number {
 export function getOpenShiftDrawerExpenses(
   expenses: readonly Expense[],
   zReports: readonly ShiftZReport[],
-  branchName: string
+  branchName: string,
+  branchId?: string
 ): Expense[] {
-  const lastClosedShiftMs = getLastClosedShiftTimestampMs(zReports, branchName);
+  const lastClosedShiftMs = getLastClosedShiftTimestampMs(zReports, branchName, branchId);
   return expenses.filter((expense) => {
     if (!isDrawerFundedExpense(expense)) return false;
-    if (expense.branch && expense.branch !== branchName) return false;
+    if (!doesRecordMatchBranch(expense, branchName, branchId)) return false;
     if (lastClosedShiftMs > 0) {
       const ts = getExpenseTimestampMs(expense);
       return Number.isFinite(ts) && ts > lastClosedShiftMs;
@@ -321,9 +341,6 @@ export function resolveCanonicalOrderDate(order: Invoice): Date | null {
   if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
     const d = new Date(raw);
     if (!Number.isNaN(d.getTime())) return d;
-  }
-  if (raw.includes('ص') || raw.includes('م') || raw.includes(':')) {
-    return new Date();
   }
   return null;
 }

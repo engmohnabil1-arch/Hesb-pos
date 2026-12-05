@@ -319,6 +319,7 @@ export function validateOrderStockAvailability(params: {
   items: readonly CartItem[];
   existingOrder?: { items: readonly CartItem[] } | null;
   recipes?: readonly BOMRecipe[];
+  branchId?: string;
 }): { ok: boolean; errorMessage?: string } {
   const nextQtyMap = aggregateOrderQuantities(params.items, params.products, params.recipes);
   const oldQtyMap = params.existingOrder
@@ -329,11 +330,13 @@ export function validateOrderStockAvailability(params: {
     const requestedQty = nextQtyMap.get(product.id) ?? 0;
     const previouslyDeductedQty = oldQtyMap.get(product.id) ?? 0;
     const netDeduction = roundQuantity(requestedQty - previouslyDeductedQty);
+    const branchEntry = params.branchId ? product.branchStocks?.[params.branchId] : undefined;
+    const availableStock = branchEntry ? branchEntry.stock : product.stock;
 
-    if (netDeduction > 0 && product.stock + 0.0001 < netDeduction) {
+    if (netDeduction > 0 && availableStock + 0.0001 < netDeduction) {
       return {
         ok: false,
-        errorMessage: `الرصيد المتاح للصنف "${product.nameEg}" هو ${product.stock} فقط ولا يكفي لخصم ${netDeduction}.`,
+        errorMessage: `الرصيد المتاح للصنف "${product.nameEg}" هو ${availableStock} فقط ولا يكفي لخصم ${netDeduction}.`,
       };
     }
   }
@@ -370,6 +373,7 @@ export function commitOrderStockDeduction(params: {
     items: params.order.items,
     existingOrder: params.existingOrder,
     recipes: params.recipes,
+    branchId: params.branchId,
   });
   if (!availability.ok) {
     return {
@@ -396,7 +400,10 @@ export function commitOrderStockDeduction(params: {
         return product;
       }
 
-      const nextStock = Math.max(0, roundQuantity(product.stock - netDeduction));
+      const branchEntry = params.branchId ? product.branchStocks?.[params.branchId] : undefined;
+      const currentBranchStock = branchEntry ? branchEntry.stock : product.stock;
+      const currentBranchCost = branchEntry ? branchEntry.avgCost : product.cost;
+      const nextStock = Math.max(0, roundQuantity(currentBranchStock - netDeduction));
       let nextBatches = product.batches;
       if (netDeduction > 0) {
         nextBatches = consumeBatchesFefo(product.batches, netDeduction, params.branchId).nextBatches;
@@ -404,7 +411,7 @@ export function commitOrderStockDeduction(params: {
         nextBatches = restoreBatches(product.batches, Math.abs(netDeduction), params.branchId);
       }
 
-      const updated = updateProductBranchEntry(product, params.branchId, nextStock, product.cost);
+      const updated = updateProductBranchEntry(product, params.branchId, nextStock, currentBranchCost);
       return {
         ...updated,
         ...(nextBatches ? { batches: nextBatches } : {}),

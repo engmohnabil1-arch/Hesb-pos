@@ -9,6 +9,7 @@ import { createSuite } from './support';
 import {
   getFactoryRoleCode,
   hashCredential,
+  hashCredentialSalted,
   isFactoryRoleCredential,
   isFactorySourcedCredential,
   isHashedCredential,
@@ -22,6 +23,19 @@ test('a stored digest accepts its own PIN', () => {
   const stored = hashCredential('4321');
   assertEqual(verifyRoleCredential('4321', stored, 'admin'), true, 'matching digest');
   assertEqual(verifyRoleCredential('4322', stored, 'admin'), false, 'wrong PIN');
+});
+
+test('hashCredential emits PBKDF2 digests and hashCredentialSalted uses unique random salts', () => {
+  const pbkdf2 = hashCredential('5678');
+  assertEqual(pbkdf2.startsWith('HSB$PIN$PBKDF2$'), true, 'PBKDF2 prefix');
+
+  const saltedA = hashCredentialSalted('5678');
+  const saltedB = hashCredentialSalted('5678');
+  assertEqual(saltedA.startsWith('HSB$PIN$S2$'), true, 'salted v2 prefix');
+  assertEqual(saltedA !== saltedB, true, 'distinct random salts per call');
+  assertEqual(verifyRoleCredential('5678', saltedA, 'admin'), true, 'salted A verifies');
+  assertEqual(verifyRoleCredential('5678', saltedB, 'admin'), true, 'salted B verifies');
+  assertEqual(verifyRoleCredential('9999', saltedA, 'admin'), false, 'wrong PIN rejected on salted');
 });
 
 test('an empty stored credential never falls back to a factory code', () => {

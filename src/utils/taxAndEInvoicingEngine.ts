@@ -22,15 +22,7 @@ import {
   subtractMoney,
   sumMoney,
 } from './money';
-import {
-  getEffectiveOrderTax,
-  getEffectiveOrderTotal,
-  getLastClosedShiftTimestampMs,
-  getOrderCreditReceivable,
-  resolveInvoiceTimestampMs,
-  resolvePartialRefundTimestampMs,
-  resolveRefundTimestampMs,
-} from './accountingEngine';
+import { calculateShiftExpectedSummary } from '../services/shiftSummaryEngine';
 
 function resolveSafeOrderDate(order: Order): Date {
   if (order.createdAtIso) {
@@ -159,7 +151,7 @@ export function generateZatcaTlvBase64(params: {
   ecdsaSignature?: string;
 }): string {
   const seller = (params.sellerName || 'متجر معتمد').trim();
-  const vat = (params.vatNumber || '300000000000003').replace(/\D/g, '') || '300000000000003';
+  const vat = (params.vatNumber || '').replace(/\D/g, '') || '000000000000000';
   const time = params.timestampIso || new Date().toISOString();
   const total = Number(params.totalWithVat || 0).toFixed(2);
   const vatTotal = Number(params.vatAmount || 0).toFixed(2);
@@ -218,7 +210,7 @@ export function generateZatcaUblXml(order: Order, settings: ReceiptSettings): st
   const safeDate = resolveSafeOrderDate(order);
   const issueDate = safeDate.toISOString().split('T')[0];
   const issueTime = safeDate.toTimeString().split(' ')[0] || '12:00:00';
-  const sellerVat = (settings.taxNumber || '300000000000003').replace(/\D/g, '');
+  const sellerVat = (settings.zatcaVatNumber || settings.taxNumber || '').replace(/\D/g, '');
   const sellerName = settings.cafeName || 'متجر معتمد';
   const taxRateDefault = settings.taxRatePercent ?? 15;
   const isTaxInclusive = Boolean(order.isTaxInclusive);
@@ -657,6 +649,7 @@ export function calculateOrderTaxes(params: {
   taxRatePercent?: number;
   serviceChargePercent?: number;
   enableServiceCharge?: boolean;
+  serviceChargeTaxable?: boolean;
   isTaxInclusive?: boolean;
 }): TaxCalculationResult {
   const {
@@ -665,6 +658,7 @@ export function calculateOrderTaxes(params: {
     taxRatePercent = 14,
     serviceChargePercent = 12,
     enableServiceCharge = false,
+    serviceChargeTaxable = false,
     isTaxInclusive = false,
   } = params;
 
@@ -685,6 +679,7 @@ export function calculateOrderTaxes(params: {
     taxPricingMode: isTaxInclusive ? 'tax_inclusive' : 'tax_exclusive',
     serviceChargePercent,
     enableServiceCharge,
+    serviceChargeTaxable,
     deliveryFee: 0,
   });
 
@@ -716,6 +711,7 @@ export function buildShiftReportSnapshot(params: {
   drawerPayouts: number;
   cashierName: string;
   branchName: string;
+  branchId?: string;
   shiftNumber: string;
   isXReport?: boolean;
   notes?: string;
@@ -727,225 +723,20 @@ export function buildShiftReportSnapshot(params: {
     drawerPayouts,
     cashierName,
     branchName,
+    branchId,
     shiftNumber,
     isXReport = false,
     notes = '',
   } = params;
 
-  const lastClosedShiftMs = getLastClosedShiftTimestampMs(zReports, branchName);
-
-  const currentShiftOrders = orders.filter((order) => {
-    if (order.branch && order.branch !== branchName) return false;
-    if (lastClosedShiftMs > 0) {
-      const orderTs = resolveInvoiceTimestampMs(order);
-      if (Number.isFinite(orderTs)) {
-        return orderTs > lastClosedShiftMs;
-      }
-      return false;
-    }
-    return true;
+  const expected = calculateShiftExpectedSummary({
+    orders,
+    zReports,
+    branchName,
+    branchId,
+    openingFloat: openingCash,
+    totalExpensesAndPayouts: drawerPayouts,
   });
-
-  const priorShiftRefundsInCurrentShift = orders.filter((order) => {
-    if (order.status !== 'refunded' || order.isRefundCreditNote) return false;
-    if (order.branch && order.branch !== branchName) return false;
-    if (lastClosedShiftMs <= 0) return false;
-    const origTs = resolveInvoiceTimestampMs(order);
-    const refundTs = resolveRefundTimestampMs(order);
-    return (
-      (!Number.isFinite(origTs) || origTs <= lastClosedShiftMs) &&
-      Number.isFinite(refundTs) &&
-      refundTs > lastClosedShiftMs
-    );
-  });
-
-  const priorShiftPartialAdjustments = orders.filter((order) => {
-    if (order.status !== 'completed') return false;
-    if (order.branch && order.branch !== branchName) return false;
-    if (lastClosedShiftMs <= 0) return false;
-    const hasPartialOrExchange =
-      (order.partialRefundAmount || 0) > 0 ||
-      (order.partialRefundCashOutflow || 0) > 0 ||
-      (order.exchangeAdditionalCash || 0) > 0;
-    if (!hasPartialOrExchange) return false;
-    const origTs = resolveInvoiceTimestampMs(order);
-    const adjTs = resolvePartialRefundTimestampMs(order);
-    return (
-      (!Number.isFinite(origTs) || origTs <= lastClosedShiftMs) &&
-      Number.isFinite(adjTs) &&
-      adjTs > lastClosedShiftMs
-    );
-  });
-
-  let cashTotal = 0;
-  let cardOnlyTotal = 0;
-  let madaTotal = 0;
-  let stcPayTotal = 0;
-  let applePayTotal = 0;
-  let instapayOnlyTotal = 0;
-  let vodafoneCashTotal = 0;
-  let fawryTotal = 0;
-  let amanTotal = 0;
-  let tabbyTotal = 0;
-  let tamaraTotal = 0;
-  let creditSalesTotal = 0;
-
-  let totalSales = 0;
-  let taxTotalCollected = 0;
-  let serviceChargeCollected = 0;
-  let taxExemptSalesTotal = 0;
-  let refundsTotal = 0;
-  let refundsCount = 0;
-  let creditNotesCount = 0;
-  let validOrdersCount = 0;
-  let sameShiftPartialCashOutflow = 0;
-
-  let aggregatorSalesTotal = 0;
-  let aggregatorCommissionTotal = 0;
-  let aggregatorNetTotal = 0;
-  let aggregatorOrdersCount = 0;
-
-  for (const order of currentShiftOrders) {
-    if (order.status === 'refunded') {
-      if (!order.isRefundCreditNote) {
-        refundsTotal = addMoney(refundsTotal, order.total);
-        refundsCount++;
-      } else {
-        creditNotesCount++;
-      }
-      continue;
-    }
-
-    if (order.status !== 'completed') continue;
-
-    validOrdersCount++;
-    totalSales = addMoney(totalSales, getEffectiveOrderTotal(order));
-    taxTotalCollected = addMoney(taxTotalCollected, getEffectiveOrderTax(order));
-    serviceChargeCollected = addMoney(serviceChargeCollected, order.serviceChargeAmount || 0);
-    taxExemptSalesTotal = addMoney(taxExemptSalesTotal, order.taxExemptAmount || 0);
-
-    if ((order.partialRefundAmount || 0) > 0) {
-      refundsTotal = addMoney(refundsTotal, order.partialRefundAmount || 0);
-      refundsCount++;
-    }
-    if ((order.partialRefundCashOutflow || 0) > 0) {
-      sameShiftPartialCashOutflow = addMoney(
-        sameShiftPartialCashOutflow,
-        order.partialRefundCashOutflow || 0
-      );
-    }
-
-    // External Delivery Platform Isolation: Does NOT affect in-house cashier cash drawer
-    const isAggregator = Boolean(order.aggregatorPlatform && order.aggregatorPlatform !== 'direct');
-    if (isAggregator) {
-      aggregatorOrdersCount++;
-      const effTotal = getEffectiveOrderTotal(order);
-      aggregatorSalesTotal = addMoney(aggregatorSalesTotal, effTotal);
-      const comm =
-        order.aggregatorCommissionAmount ?? percentOfMoney(effTotal, 15);
-      aggregatorCommissionTotal = addMoney(aggregatorCommissionTotal, comm);
-      aggregatorNetTotal = addMoney(
-        aggregatorNetTotal,
-        order.netAfterAggregatorCommission ?? subtractMoney(effTotal, comm)
-      );
-      continue;
-    }
-
-    if ((order.exchangeAdditionalCash || 0) > 0) {
-      cashTotal = addMoney(cashTotal, order.exchangeAdditionalCash || 0);
-    }
-
-    const pm = order.paymentMethod;
-    if (pm === 'cash') {
-      cashTotal = addMoney(cashTotal, order.total);
-    } else if (pm === 'card') {
-      cardOnlyTotal = addMoney(cardOnlyTotal, order.total);
-    } else if (pm === 'mada') {
-      madaTotal = addMoney(madaTotal, order.total);
-    } else if (pm === 'stc_pay') {
-      stcPayTotal = addMoney(stcPayTotal, order.total);
-    } else if (pm === 'apple_pay') {
-      applePayTotal = addMoney(applePayTotal, order.total);
-    } else if (pm === 'instapay') {
-      instapayOnlyTotal = addMoney(instapayOnlyTotal, order.total);
-    } else if (pm === 'vodafone_cash' || pm === 'mobile_wallet') {
-      vodafoneCashTotal = addMoney(vodafoneCashTotal, order.total);
-    } else if (pm === 'fawry') {
-      fawryTotal = addMoney(fawryTotal, order.total);
-    } else if (pm === 'aman') {
-      amanTotal = addMoney(amanTotal, order.total);
-    } else if (pm === 'tabby') {
-      tabbyTotal = addMoney(tabbyTotal, order.total);
-    } else if (pm === 'tamara') {
-      tamaraTotal = addMoney(tamaraTotal, order.total);
-    } else if (pm === 'credit') {
-      const paidNow = Math.min(order.total, Math.max(0, order.paidAmount || 0));
-      const dueAmt = getOrderCreditReceivable(order);
-      if (paidNow > 0) cashTotal = addMoney(cashTotal, paidNow);
-      if (dueAmt > 0) creditSalesTotal = addMoney(creditSalesTotal, dueAmt);
-    } else if (pm === 'split') {
-      const splitCash = Math.min(
-        order.total,
-        Math.max(0, order.splitCashAmount ?? roundMoney(order.total / 2))
-      );
-      const splitCard =
-        order.splitCardAmount !== undefined
-          ? order.splitCardAmount
-          : Math.max(0, subtractMoney(order.total, splitCash));
-      cashTotal = addMoney(cashTotal, splitCash);
-      cardOnlyTotal = addMoney(cardOnlyTotal, splitCard);
-    }
-  }
-
-  let priorShiftCashRefundOutflow = 0;
-  for (const rInv of priorShiftRefundsInCurrentShift) {
-    refundsTotal = addMoney(refundsTotal, rInv.total || 0);
-    refundsCount++;
-    if (rInv.creditNoteNumber) creditNotesCount++;
-    if (rInv.paymentMethod === 'cash') {
-      priorShiftCashRefundOutflow = addMoney(priorShiftCashRefundOutflow, rInv.total || 0);
-    } else if (rInv.paymentMethod === 'split') {
-      const splitCash = Math.min(rInv.total || 0, Math.max(0, rInv.splitCashAmount ?? 0));
-      priorShiftCashRefundOutflow = addMoney(priorShiftCashRefundOutflow, splitCash);
-    } else if (rInv.paymentMethod === 'credit') {
-      const paidNow = Math.min(rInv.total || 0, Math.max(0, rInv.paidAmount ?? 0));
-      priorShiftCashRefundOutflow = addMoney(priorShiftCashRefundOutflow, paidNow);
-    }
-  }
-
-  let priorShiftPartialCashOutflow = 0;
-  for (const pInv of priorShiftPartialAdjustments) {
-    if ((pInv.partialRefundAmount || 0) > 0) {
-      refundsTotal = addMoney(refundsTotal, pInv.partialRefundAmount || 0);
-      refundsCount++;
-      totalSales = Math.max(0, subtractMoney(totalSales, pInv.partialRefundAmount || 0));
-      taxTotalCollected = Math.max(
-        0,
-        subtractMoney(taxTotalCollected, pInv.partialRefundTaxAmount || 0)
-      );
-    }
-    if ((pInv.exchangeAdditionalCash || 0) > 0) {
-      cashTotal = addMoney(cashTotal, pInv.exchangeAdditionalCash || 0);
-      totalSales = addMoney(totalSales, pInv.exchangeAdditionalCash || 0);
-    }
-    if ((pInv.partialRefundCashOutflow || 0) > 0) {
-      priorShiftPartialCashOutflow = addMoney(
-        priorShiftPartialCashOutflow,
-        pInv.partialRefundCashOutflow || 0
-      );
-    }
-  }
-
-  const visaTotal = sumMoney([cardOnlyTotal, madaTotal, applePayTotal, fawryTotal]);
-  const instapayTotal = sumMoney([instapayOnlyTotal, vodafoneCashTotal, stcPayTotal, amanTotal]);
-  const totalCashOutflows = sumMoney([
-    drawerPayouts,
-    priorShiftCashRefundOutflow,
-    sameShiftPartialCashOutflow,
-    priorShiftPartialCashOutflow,
-  ]);
-  const expectedCashInDrawer = subtractMoney(addMoney(openingCash, cashTotal), totalCashOutflows);
-  const totalExpectedAllMethods = sumMoney([expectedCashInDrawer, visaTotal, instapayTotal]);
 
   const hijriStr = formatHijriDate(new Date(), 'ar');
 
@@ -955,40 +746,44 @@ export function buildShiftReportSnapshot(params: {
     date: `${new Date().toLocaleDateString('ar-EG')} · ${new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`,
     createdAtIso: new Date().toISOString(),
     branch: branchName,
+    branchId,
     cashierName,
     openingCash: roundMoney(openingCash),
     drawerPayouts: roundMoney(drawerPayouts),
-    expectedCash: expectedCashInDrawer,
-    actualCashCounted: expectedCashInDrawer, // In X-report it shows matching by default
+    expectedCash: expected.expectedCashInDrawer,
+    actualCashCounted: expected.expectedCashInDrawer,
     difference: 0,
-    visaTotal,
-    instapayTotal,
-    totalExpectedAllMethods,
-    totalActualAllMethods: totalExpectedAllMethods,
+    visaTotal: expected.visaSales,
+    instapayTotal: expected.instapaySales,
+    totalExpectedAllMethods: expected.totalExpectedAllMethods,
+    totalActualAllMethods: expected.totalExpectedAllMethods,
     totalDifferenceAllMethods: 0,
-    ordersCount: validOrdersCount,
-    totalShiftSales: totalSales,
-    notes: notes || (isXReport ? 'تقرير X استعلامي لحظي لمبيعات الوردية دون إغلاق' : 'تقرير Z الإغلاق النهائي وتصفير الوردية'),
-    // Enhanced breakdown properties
-    madaTotal,
-    stcPayTotal,
-    applePayTotal,
-    vodafoneCashTotal,
-    fawryTotal,
-    amanTotal,
-    tabbyTotal,
-    tamaraTotal,
-    creditSalesTotal,
-    taxTotalCollected,
-    serviceChargeCollected,
-    taxExemptSalesTotal,
-    refundsTotal,
-    refundsCount,
-    creditNotesCount,
-    aggregatorSalesTotal,
-    aggregatorCommissionTotal,
-    aggregatorNetTotal,
-    aggregatorOrdersCount,
+    ordersCount: expected.completedOrders.length,
+    totalShiftSales: expected.totalShiftSales,
+    notes:
+      notes ||
+      (isXReport
+        ? 'تقرير X استعلامي لحظي لمبيعات الوردية دون إغلاق'
+        : 'تقرير Z الإغلاق النهائي وتصفير الوردية'),
+    madaTotal: expected.madaSales,
+    stcPayTotal: expected.stcPaySales,
+    applePayTotal: expected.applePaySales,
+    vodafoneCashTotal: expected.vodafoneCashSales,
+    fawryTotal: expected.fawrySales,
+    amanTotal: expected.amanSales,
+    tabbyTotal: expected.tabbySales,
+    tamaraTotal: expected.tamaraSales,
+    creditSalesTotal: expected.creditSales,
+    taxTotalCollected: expected.taxTotalCollected,
+    serviceChargeCollected: expected.serviceChargeCollected,
+    taxExemptSalesTotal: expected.taxExemptSalesTotal,
+    refundsTotal: expected.refundsTotal,
+    refundsCount: expected.refundsCount,
+    creditNotesCount: expected.creditNotesCount,
+    aggregatorSalesTotal: expected.aggregatorSales,
+    aggregatorCommissionTotal: expected.aggregatorCommissionTotal,
+    aggregatorNetTotal: expected.aggregatorNetTotal,
+    aggregatorOrdersCount: expected.aggregatorOrdersCount,
     isXReport,
     hijriDate: hijriStr,
   };

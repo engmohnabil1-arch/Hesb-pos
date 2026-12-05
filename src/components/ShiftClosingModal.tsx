@@ -167,6 +167,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
     orders,
     zReports,
     branchName: currentBranch.name,
+    branchId: currentBranch.id,
     openingFloat,
     totalExpensesAndPayouts,
   });
@@ -207,6 +208,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
       orders,
       zReports,
       branchName: currentBranch.name,
+      branchId: currentBranch.id,
       cashierName,
       openingFloat,
       totalExpensesAndPayouts,

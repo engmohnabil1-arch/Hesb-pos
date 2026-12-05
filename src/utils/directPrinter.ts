@@ -881,7 +881,7 @@ function resolveReceiptQrPayload(order: Order, settings: ReceiptSettings): strin
   if (settings.eInvoiceSystem === 'zatca_sa') {
     return generateZatcaTlvBase64({
       sellerName: settings.zatcaSellerName || settings.cafeName || 'HESBA POS',
-      vatNumber: settings.zatcaVatNumber || settings.taxNumber || '300000000000003',
+      vatNumber: settings.zatcaVatNumber || settings.taxNumber || '',
       timestampIso: resolveOrderIsoTimestamp(order),
       totalWithVat: order.total,
       vatAmount: order.taxAmount,
@@ -1250,13 +1250,20 @@ export async function sendToNetworkIpPrinter(
   } catch {}
 
   // 2. Try Local Backend Server Route (/api/hardware/print-network or /api/print-network-tcp)
+  const hwToken =
+    typeof window !== 'undefined'
+      ? String((window as unknown as { __HESBA_HW_TOKEN__?: string }).__HESBA_HW_TOKEN__ || '')
+      : '';
   for (const endpoint of ['/api/hardware/print-network', '/api/print-network-tcp']) {
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 3000);
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(hwToken ? { 'x-hesba-hw-token': hwToken } : {}),
+        },
         body: JSON.stringify({ ip: cleanIp, port: cleanPort, data: b64 }),
         signal: ctrl.signal,
       });

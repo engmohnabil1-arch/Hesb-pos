@@ -2,9 +2,16 @@ import {
   BusinessActivityMode,
   CartItem,
   OrderType,
+  Product,
   getCartItemUnitPrice,
 } from '../types';
-import { calculateInvoiceTotals, multiplyMoney, roundMoney, sumMoney } from './money';
+import {
+  addMoney,
+  calculateInvoiceTotals,
+  multiplyMoney,
+  roundMoney,
+  sumMoney,
+} from './money';
 import { readSectorScopedHubState, writeSectorScopedHubState } from './sectorHubSync';
 
 export type QrOrderStatus =
@@ -22,6 +29,7 @@ export interface QrSelfOrderRequest {
   storeName: string;
   storeCode?: string;
   branchName: string;
+  branchId?: string;
   tableNumber?: string;
   customerName?: string;
   customerPhone?: string;
@@ -55,6 +63,19 @@ function broadcastQrUpdate(): void {
   } catch (_e) {}
 }
 
+function generateSecureQrTokenSuffix(): string {
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const bytes = new Uint8Array(4);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch {
+    // fallback below
+  }
+  return `${Date.now().toString(36)}00`;
+}
+
 export function readQrSelfOrders(
   businessType?: BusinessActivityMode,
   salonGenderMode?: string
@@ -86,28 +107,129 @@ export function writeQrSelfOrders(
   broadcastQrUpdate();
 }
 
-export function submitQrSelfOrder(params: {
-  id?: string;
-  storeName: string;
-  storeCode?: string;
-  branchName: string;
-  tableNumber?: string;
-  customerName?: string;
-  customerPhone?: string;
-  orderType?: OrderType;
-  items: CartItem[];
+export function validateAndRepriceQrOrderItems(params: {
+  items: readonly CartItem[];
+  catalogProducts?: readonly Product[];
+  existingQrOrders?: readonly QrSelfOrderRequest[];
+  branchId?: string;
   taxRatePercent?: number;
-  notes?: string;
-  businessType?: BusinessActivityMode;
-  salonGenderMode?: string;
-}): QrSelfOrderRequest {
-  const nowIso = new Date().toISOString();
-  const validItems = params.items.filter((it) => (it.quantity || 0) > 0);
+}): {
+  ok: boolean;
+  errorMessage?: string;
+  verifiedItems: CartItem[];
+  subtotal: number;
+  taxAmount: number;
+  total: number;
+} {
+  const validInputItems = params.items.filter((it) => Number(it.quantity) > 0);
+  const catalog = params.catalogProducts;
+
+  // Track already-held quantities from active un-completed QR orders
+  const heldByProductId = new Map<string, number>();
+  if (params.existingQrOrders) {
+    for (const qr of params.existingQrOrders) {
+      if (qr.status !== 'pending_cashier' && qr.status !== 'sent_to_kitchen') continue;
+      for (const qItem of qr.items || []) {
+        const pid = qItem?.product?.id;
+        if (pid) {
+          heldByProductId.set(pid, (heldByProductId.get(pid) || 0) + Math.max(0, Number(qItem.quantity) || 0));
+        }
+      }
+    }
+  }
+
+  const requestedTotalsById = new Map<string, number>();
+  const verifiedItems: CartItem[] = [];
+
+  for (const item of validInputItems) {
+    const qty = Math.min(250, Math.round(Number(item.quantity) * 1000) / 1000);
+    if (!Number.isFinite(qty) || qty <= 0) continue;
+
+    const pid = item.product?.id;
+    const authProduct = catalog && pid ? catalog.find((p) => p.id === pid) : item.product;
+    if (!authProduct || !authProduct.id) {
+      return {
+        ok: false,
+        errorMessage: 'يوجد صنف غير معروف أو تم إزالته من المنيو.',
+        verifiedItems: [],
+        subtotal: 0,
+        taxAmount: 0,
+        total: 0,
+      };
+    }
+
+    if (authProduct.isOutOfStock86) {
+      return {
+        ok: false,
+        errorMessage: `عذراً، الصنف "${authProduct.nameEg || authProduct.nameAr}" غير متوفر حالياً (86).`,
+        verifiedItems: [],
+        subtotal: 0,
+        taxAmount: 0,
+        total: 0,
+      };
+    }
+
+    // Recompute authoritative unit price strictly from catalog item, variant, and modifiers
+    let unitPrice = Number(authProduct.price) || 0;
+    let resolvedVariantLabel = item.selectedVariantLabel;
+    if (item.selectedVariantId && Array.isArray(authProduct.variants)) {
+      const matchedVariant = authProduct.variants.find((v) => v.id === item.selectedVariantId);
+      if (matchedVariant) {
+        unitPrice = Number(matchedVariant.price) || unitPrice;
+        resolvedVariantLabel = matchedVariant.label;
+      }
+    }
+
+    const verifiedMods = Array.isArray(item.selectedModifiers)
+      ? item.selectedModifiers.map((mod) => {
+          let verifiedDelta = Number(mod.priceDelta) || 0;
+          if (Array.isArray(authProduct.modifiers)) {
+            const grp = authProduct.modifiers.find((g) => g.name === mod.groupName);
+            const opt = grp?.options.find((o) => o.name === mod.optionName);
+            if (opt) {
+              verifiedDelta = Number(opt.priceDelta) || 0;
+            }
+          }
+          unitPrice = addMoney(unitPrice, verifiedDelta);
+          return { ...mod, priceDelta: verifiedDelta };
+        })
+      : undefined;
+
+    const totalForProd = (requestedTotalsById.get(authProduct.id) || 0) + qty;
+    requestedTotalsById.set(authProduct.id, totalForProd);
+
+    if (catalog && catalog.length > 0) {
+      const branchEntry = params.branchId ? authProduct.branchStocks?.[params.branchId] : undefined;
+      const rawStock = branchEntry ? Number(branchEntry.stock) : Number(authProduct.stock);
+      const held = heldByProductId.get(authProduct.id) || 0;
+      const remainingAvailable = Math.max(0, rawStock - held);
+      if (totalForProd > remainingAvailable + 0.0001) {
+        return {
+          ok: false,
+          errorMessage: `الكمية المطلوبة من "${authProduct.nameEg || authProduct.nameAr}" (${totalForProd}) تتجاوز المتاح حالياً (${remainingAvailable}).`,
+          verifiedItems: [],
+          subtotal: 0,
+          taxAmount: 0,
+          total: 0,
+        };
+      }
+    }
+
+    verifiedItems.push({
+      ...item,
+      product: authProduct,
+      quantity: qty,
+      selectedVariantLabel: resolvedVariantLabel,
+      selectedModifiers: verifiedMods,
+      appliedUnitPrice: roundMoney(Math.max(0, unitPrice)),
+    });
+  }
+
   const subtotal = sumMoney(
-    validItems.map((it) => multiplyMoney(getCartItemUnitPrice(it), it.quantity))
+    verifiedItems.map((it) => multiplyMoney(getCartItemUnitPrice(it), it.quantity))
   );
   const taxExemptSubtotal = sumMoney(
-    validItems
+    verifiedItems
       .filter((it) => it.product?.isTaxExempt)
       .map((it) => multiplyMoney(getCartItemUnitPrice(it), it.quantity))
   );
@@ -117,12 +239,55 @@ export function submitQrSelfOrder(params: {
     taxRatePercent: params.taxRatePercent ?? 14,
   });
 
+  return {
+    ok: true,
+    verifiedItems,
+    subtotal: roundMoney(totals.subtotal),
+    taxAmount: roundMoney(totals.taxAmount),
+    total: roundMoney(totals.total),
+  };
+}
+
+export function submitQrSelfOrder(params: {
+  id?: string;
+  storeName: string;
+  storeCode?: string;
+  branchName: string;
+  branchId?: string;
+  tableNumber?: string;
+  customerName?: string;
+  customerPhone?: string;
+  orderType?: OrderType;
+  items: CartItem[];
+  catalogProducts?: readonly Product[];
+  allowEmptyServiceCall?: boolean;
+  taxRatePercent?: number;
+  notes?: string;
+  businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
+}): QrSelfOrderRequest {
+  const nowIso = new Date().toISOString();
   const existing = readQrSelfOrders(params.businessType, params.salonGenderMode);
-  const id = params.id || `qr-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+  const id = params.id || `qr-${Date.now()}-${generateSecureQrTokenSuffix()}`;
 
   // Idempotent duplicate check
   const foundExisting = existing.find((o) => o.id === id);
   if (foundExisting) return foundExisting;
+
+  const validated = validateAndRepriceQrOrderItems({
+    items: params.items,
+    catalogProducts: params.catalogProducts,
+    existingQrOrders: existing,
+    branchId: params.branchId,
+    taxRatePercent: params.taxRatePercent ?? 14,
+  });
+
+  if (!validated.ok) {
+    throw new Error(validated.errorMessage || 'تعذر التحقق من أصناف أو رصيد الطلب.');
+  }
+  if (validated.verifiedItems.length === 0 && !params.allowEmptyServiceCall) {
+    throw new Error('لا يمكن إرسال طلب فارغ بدون أصناف.');
+  }
 
   const cleanTable = (params.tableNumber || '').trim();
   const resolvedOrderType: OrderType =
@@ -134,14 +299,15 @@ export function submitQrSelfOrder(params: {
     storeName: params.storeName || 'حِسبة POS',
     storeCode: params.storeCode,
     branchName: params.branchName || 'الفرع الرئيسي',
+    branchId: params.branchId,
     tableNumber: cleanTable || undefined,
     customerName: (params.customerName || '').trim() || undefined,
     customerPhone: (params.customerPhone || '').trim() || undefined,
     orderType: resolvedOrderType,
-    items: validItems,
-    subtotal: roundMoney(totals.subtotal),
-    taxAmount: roundMoney(totals.taxAmount),
-    total: roundMoney(totals.total),
+    items: validated.verifiedItems,
+    subtotal: validated.subtotal,
+    taxAmount: validated.taxAmount,
+    total: validated.total,
     notes: (params.notes || '').trim() || undefined,
     status: 'pending_cashier',
     createdAtIso: nowIso,
@@ -155,7 +321,7 @@ export function submitQrSelfOrder(params: {
 export async function pushQrSelfOrderRemote(
   record: QrSelfOrderRequest,
   sectorKey: string
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<{ ok: boolean; order?: QrSelfOrderRequest; error?: string }> {
   if (!record.storeCode) return { ok: false, error: 'NO_STORE_CODE' };
   try {
     const resp = await fetch('/api/store-sync/qr-order', {
@@ -167,11 +333,14 @@ export async function pushQrSelfOrderRemote(
         order: record,
       }),
     });
+    const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      const data = await resp.json().catch(() => ({}));
       return { ok: false, error: data?.error || `HTTP ${resp.status}` };
     }
-    return { ok: true };
+    return {
+      ok: true,
+      order: data?.order && typeof data.order === 'object' ? (data.order as QrSelfOrderRequest) : record,
+    };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
   }

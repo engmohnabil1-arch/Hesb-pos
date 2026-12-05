@@ -183,19 +183,54 @@ function getRandomBytes(length: number): Uint8Array {
   throw new Error('Secure Web Crypto CSPRNG unavailable');
 }
 
-// ============================================================================
-// 1. ZERO-PLAINTEXT CREDENTIAL DIGESTS
-// ============================================================================
+const PIN_HASH_PBKDF2_PREFIX = 'HSB$PIN$PBKDF2$';
+const PIN_HASH_SALTED_V2_PREFIX = 'HSB$PIN$S2$';
+const PIN_PBKDF2_ITERATIONS = 2500;
 
-/**
- * Computes a one-way salted cryptographic digest for any PIN or password.
- * Format: HSB$PIN$<16-hex-chars>
- */
-export function hashCredential(rawInput: string): string {
-  const clean = String(rawInput ?? '').trim().toLowerCase();
-  if (clean.startsWith(PIN_HASH_PREFIX)) return clean;
+function pbkdf2HmacSha256(
+  passwordBytes: Uint8Array,
+  saltBytes: Uint8Array,
+  iterations: number,
+  keyLenBytes: number = 32
+): Uint8Array {
+  const hashLen = 32;
+  const blockCount = Math.ceil(keyLenBytes / hashLen);
+  const derived = new Uint8Array(blockCount * hashLen);
+
+  for (let blockIdx = 1; blockIdx <= blockCount; blockIdx++) {
+    const firstMsg = new Uint8Array(saltBytes.length + 4);
+    firstMsg.set(saltBytes, 0);
+    const dv = new DataView(firstMsg.buffer, saltBytes.length, 4);
+    dv.setUint32(0, blockIdx, false);
+
+    let u = hmacSha256(passwordBytes, firstMsg);
+    const t = new Uint8Array(u);
+
+    for (let iter = 2; iter <= iterations; iter++) {
+      u = hmacSha256(passwordBytes, u);
+      for (let j = 0; j < hashLen; j++) {
+        t[j] ^= u[j];
+      }
+    }
+    derived.set(t, (blockIdx - 1) * hashLen);
+  }
+
+  return derived.subarray(0, keyLenBytes);
+}
+
+function hexToBytesStrict(hex: string): Uint8Array | null {
+  const clean = hex.trim().toLowerCase();
+  if (!clean || clean.length % 2 !== 0 || !/^[0-9a-f]+$/.test(clean)) return null;
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function computeLegacyHashCredential(cleanLowerInput: string): string {
   const salt = getInternalSecret();
-  const payload = `${salt}::${clean}::len=${clean.length}`;
+  const payload = `${salt}::${cleanLowerInput}::len=${cleanLowerInput.length}`;
   let h1 = 0x811c9dc5;
   let h2 = 0x1505;
   for (let i = 0; i < payload.length; i++) {
@@ -209,6 +244,42 @@ export function hashCredential(rawInput: string): string {
     h1.toString(16).toUpperCase().padStart(8, '0') +
     h2.toString(16).toUpperCase().padStart(8, '0')
   );
+}
+
+// ============================================================================
+// 1. ZERO-PLAINTEXT CREDENTIAL DIGESTS (PBKDF2-HMAC-SHA256)
+// ============================================================================
+
+/**
+ * Computes a deterministic key-stretched PBKDF2-HMAC-SHA256 digest for PINs/passwords.
+ * Format: HSB$PIN$PBKDF2$<64-hex-chars>
+ */
+export function hashCredential(rawInput: string): string {
+  const trimmed = String(rawInput ?? '').trim();
+  if (trimmed.startsWith(PIN_HASH_PREFIX)) return trimmed;
+  const clean = trimmed.toLowerCase();
+  const te = new TextEncoder();
+  const saltBytes = te.encode(`HSB_PIN_PBKDF2_V1::${getInternalSecret()}::len=${clean.length}`);
+  const dk = pbkdf2HmacSha256(te.encode(clean), saltBytes, PIN_PBKDF2_ITERATIONS, 32);
+  return PIN_HASH_PBKDF2_PREFIX + bytesToHex(dk).toUpperCase();
+}
+
+/**
+ * Computes a per-credential salted PBKDF2-HMAC-SHA256 digest with a 16-byte CSPRNG salt.
+ * Format: HSB$PIN$S2$<32-hex-salt>$<64-hex-digest>
+ */
+export function hashCredentialSalted(rawInput: string): string {
+  const trimmed = String(rawInput ?? '').trim();
+  if (trimmed.startsWith(PIN_HASH_PREFIX)) return trimmed;
+  const clean = trimmed.toLowerCase();
+  const saltBytes = getRandomBytes(16);
+  const te = new TextEncoder();
+  const domainPrefix = te.encode('HSB_PIN_S2::');
+  const fullSalt = new Uint8Array(domainPrefix.length + saltBytes.length);
+  fullSalt.set(domainPrefix, 0);
+  fullSalt.set(saltBytes, domainPrefix.length);
+  const dk = pbkdf2HmacSha256(te.encode(clean), fullSalt, PIN_PBKDF2_ITERATIONS, 32);
+  return `${PIN_HASH_SALTED_V2_PREFIX}${bytesToHex(saltBytes).toUpperCase()}$${bytesToHex(dk).toUpperCase()}`;
 }
 
 export function isHashedCredential(val?: string | null): boolean {
@@ -244,7 +315,7 @@ export function getFactoryRoleCode(
 
 /**
  * Verifies a user-entered PIN or password against:
- * 1. The stored credential (`HSB$PIN$...`, `HSB_AES_V2$...`, `HSB_AES_V1$...`, or custom PIN)
+ * 1. The stored credential (`HSB$PIN$S2$...`, `HSB$PIN$PBKDF2$...`, legacy `HSB$PIN$...`, `HSB_AES_V2$...`, or custom PIN)
  * 2. Factory code math without hardcoded plaintext strings.
  */
 export function verifyRoleCredential(
@@ -256,21 +327,41 @@ export function verifyRoleCredential(
   if (!cleanEntered) return false;
 
   const cleanStored = decryptPinIfNeeded(String(storedCredential ?? '').trim());
-
-  if (isHashedCredential(cleanStored)) {
-    return hashCredential(cleanEntered) === cleanStored;
-  }
-
-  if (cleanStored) {
-    if (cleanEntered === cleanStored) return true;
-    if (hashCredential(cleanEntered) === hashCredential(cleanStored)) return true;
-  }
-
-  // 3. An empty stored credential must never fall back to the factory code:
-  //    that used to let 1234 / 2222 / 0000 in for any role whenever no PIN was stored.
   if (!cleanStored) return false;
 
-  // 4. The factory code only works while the stored credential is still that same factory code
+  if (cleanStored.startsWith(PIN_HASH_SALTED_V2_PREFIX)) {
+    const rest = cleanStored.slice(PIN_HASH_SALTED_V2_PREFIX.length);
+    const parts = rest.split('$');
+    if (parts.length !== 2) return false;
+    const saltBytes = hexToBytesStrict(parts[0]);
+    const expectedHex = parts[1].toUpperCase();
+    if (!saltBytes || saltBytes.length !== 16 || expectedHex.length !== 64) return false;
+    const te = new TextEncoder();
+    const domainPrefix = te.encode('HSB_PIN_S2::');
+    const fullSalt = new Uint8Array(domainPrefix.length + saltBytes.length);
+    fullSalt.set(domainPrefix, 0);
+    fullSalt.set(saltBytes, domainPrefix.length);
+    const dkHex = bytesToHex(
+      pbkdf2HmacSha256(te.encode(cleanEntered.toLowerCase()), fullSalt, PIN_PBKDF2_ITERATIONS, 32)
+    ).toUpperCase();
+    return constantTimeEqualStrings(dkHex, expectedHex);
+  }
+
+  if (cleanStored.startsWith(PIN_HASH_PBKDF2_PREFIX)) {
+    return constantTimeEqualStrings(hashCredential(cleanEntered), cleanStored.toUpperCase());
+  }
+
+  if (isHashedCredential(cleanStored)) {
+    return constantTimeEqualStrings(
+      computeLegacyHashCredential(cleanEntered.toLowerCase()),
+      cleanStored.toUpperCase()
+    );
+  }
+
+  if (constantTimeEqualStrings(cleanEntered, cleanStored)) return true;
+  if (constantTimeEqualStrings(hashCredential(cleanEntered), hashCredential(cleanStored))) return true;
+
+  // The factory code only works while the stored credential is still that same factory code
   if (matchesFactoryRoleCode(cleanStored, role)) {
     return matchesFactoryRoleCode(cleanEntered, role);
   }

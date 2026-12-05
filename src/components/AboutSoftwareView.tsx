@@ -8,6 +8,8 @@ import {
   Mail,
   MessageCircle,
   Crown,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { AppLogo, SOFTWARE_BRANDS } from './AppLogo';
 import { SoftwareBrandId } from '../types';
@@ -48,6 +50,20 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
 
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [showPrivacyModal, setShowPrivacyModal] = useState<boolean>(false);
+  const [showFullSerial, setShowFullSerial] = useState<boolean>(false);
+
+  const maskDeviceSerial = (raw: string): string => {
+    const clean = String(raw || '').trim();
+    if (!clean) return 'HSB-••••-••••';
+    const match = clean.match(/^(HSB)-[A-Z0-9]{4}-([A-Z0-9]{4})$/i);
+    if (match) {
+      return `${match[1].toUpperCase()}-••••-${match[2].toUpperCase()}`;
+    }
+    if (clean.length <= 4) return '••••';
+    return `${'•'.repeat(Math.max(4, clean.length - 4))}${clean.slice(-4)}`;
+  };
+
+  const displayedSerial = showFullSerial ? deviceSerial : maskDeviceSerial(deviceSerial);
 
   const handleCopy = (key: string, text: string) => {
     navigator.clipboard.writeText(text);
@@ -81,14 +97,14 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
       label: 'الخط الرسمي الأول (المبيعات والدعم الفني)',
       badge: 'اتصال + واتساب 24/7',
       phone: OFFICIAL_COMPANY_INFO.primaryPhone,
-      waText: `السلام عليكم م/ محمد نبيل، أتواصل معك بخصوص منظومة حِسبة (سيريال الجهاز: ${deviceSerial}).`,
+      waText: `السلام عليكم م/ محمد نبيل، أتواصل معك بخصوص منظومة حِسبة (سيريال الجهاز: ${displayedSerial}).`,
     },
     {
       key: 'line_2',
       label: 'الخط الرسمي الثاني (التعاقدات وخدمة العملاء)',
       badge: 'اتصال + واتساب',
       phone: OFFICIAL_COMPANY_INFO.secondaryPhone,
-      waText: `السلام عليكم إدارة منظومة حِسبة، استفسار بخصوص التعاقد والدعم الفني للجهاز (${deviceSerial}).`,
+      waText: `السلام عليكم إدارة منظومة حِسبة، استفسار بخصوص التعاقد والدعم الفني للجهاز (${displayedSerial}).`,
     },
   ];
 
@@ -142,16 +158,27 @@ export const AboutSoftwareView: React.FC<AboutSoftwareViewProps> = ({
                 className="font-mono tabular-nums text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] tracking-wider mt-1 truncate"
                 dir="ltr"
               >
-                {deviceSerial}
+                {displayedSerial}
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => handleCopy('serial', deviceSerial)}
-              className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              {copiedKey === 'serial' ? 'تم النسخ' : 'نسخ'}
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowFullSerial((prev) => !prev)}
+                aria-label={showFullSerial ? 'إخفاء رقم السيريال' : 'إظهار رقم السيريال'}
+                className="p-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] transition cursor-pointer"
+                title={showFullSerial ? 'إخفاء السيريال الكامل' : 'إظهار السيريال الكامل'}
+              >
+                {showFullSerial ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleCopy('serial', deviceSerial)}
+                className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-[11px] font-bold transition whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {copiedKey === 'serial' ? 'تم النسخ' : 'نسخ'}
+              </button>
+            </div>
           </div>
 
           <div className="p-4 flex items-center justify-between gap-2 bg-[var(--md-sys-color-surface-container-lowest)]">

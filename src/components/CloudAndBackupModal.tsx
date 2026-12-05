@@ -25,6 +25,10 @@ import {
   KeyRound,
   Eye,
   EyeOff,
+  UserPlus,
+  Users,
+  UserCheck,
+  Ban,
 } from 'lucide-react';
 import { ModalShell, StatusIndicator } from './ui/SaasPrimitives';
 import { BusinessActivityMode, Product } from '../types';
@@ -50,6 +54,15 @@ import {
   flushStoreOutboxQueue,
   getAuthOriginCompatibility,
   formatFirebaseAuthErrorAr,
+  CloudStaffRole,
+  StoreStaffInviteRecord,
+  StoreStaffMemberRecord,
+  createStoreStaffInvite,
+  setStoreStaffInviteActive,
+  setStoreStaffMemberAccess,
+  listStoreStaffAndInvites,
+  claimStoreStaffInvite,
+  resolveSignedInStoreMembership,
 } from '../utils/firebaseSync';
 import { getPublicShareableOrigin } from '../utils/licenseManager';
 import { ALL_12_SECTORS_CATALOG } from '../data/sectorsCatalog';
@@ -106,6 +119,7 @@ interface CloudAndBackupModalProps {
   onClose: () => void;
   cloudUser: User | null;
   lastCloudSyncIso: string | null;
+  cloudSyncError?: string | null;
   isSyncingCloud: boolean;
   onTriggerManualCloudSync: () => Promise<void>;
   products: Product[];
@@ -125,6 +139,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   onClose,
   cloudUser,
   lastCloudSyncIso,
+  cloudSyncError = null,
   isSyncingCloud,
   onTriggerManualCloudSync,
   products,
@@ -215,6 +230,33 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   const [confirmVaultRestoreId, setConfirmVaultRestoreId] = useState<string | null>(null);
   const [copiedCloudUrl, setCopiedCloudUrl] = useState<boolean>(false);
 
+  // Multi-Staff Firebase RBAC State
+  const [staffInvites, setStaffInvites] = useState<StoreStaffInviteRecord[]>([]);
+  const [staffMembers, setStaffMembers] = useState<StoreStaffMemberRecord[]>([]);
+  const [myStaffMembership, setMyStaffMembership] = useState<StoreStaffMemberRecord | null>(null);
+  const [staffRbacLoading, setStaffRbacLoading] = useState<boolean>(false);
+  const [staffInviteEmail, setStaffInviteEmail] = useState<string>('');
+  const [staffInviteName, setStaffInviteName] = useState<string>('');
+  const [staffInviteRole, setStaffInviteRole] = useState<CloudStaffRole>('cashier');
+  const [staffInviteBranchId, setStaffInviteBranchId] = useState<string>('b1');
+  const [claimStoreIdInput, setClaimStoreIdInput] = useState<string>(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      return p.get('store') || getActiveStoreCloudCode('STORE-01');
+    } catch {
+      return 'STORE-01';
+    }
+  });
+  const [claimInviteCodeInput, setClaimInviteCodeInput] = useState<string>(() => {
+    try {
+      const p = new URLSearchParams(window.location.search);
+      return p.get('invite') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [rbacSubmitting, setRbacSubmitting] = useState<boolean>(false);
+
   const authOriginStatus = getAuthOriginCompatibility();
   const liveCloudOrigin = getPublicShareableOrigin() || authOriginStatus.liveCloudOrigin;
   const effectiveStoreCode = webSyncSession?.storeCode || branchCloudCode || 'BRANCH-MAIN-01';
@@ -239,6 +281,32 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
     return currentBusinessType;
   };
 
+  const refreshCloudStaffRbac = async () => {
+    if (!cloudUser) return;
+    setStaffRbacLoading(true);
+    try {
+      const targetStore = branchCloudCode || getActiveStoreCloudCode(cloudUser.uid);
+      const membership = await resolveSignedInStoreMembership({
+        user: cloudUser,
+        storeId: targetStore,
+      });
+      setMyStaffMembership(membership);
+      try {
+        const roster = await listStoreStaffAndInvites({
+          user: cloudUser,
+          storeId: targetStore,
+        });
+        setStaffInvites(roster.invites);
+        setStaffMembers(roster.members);
+      } catch {
+        setStaffInvites([]);
+        setStaffMembers([]);
+      }
+    } finally {
+      setStaffRbacLoading(false);
+    }
+  };
+
   React.useEffect(() => {
     if (isOpen) {
       getStorageHealthInfo().then(setStorageHealth);
@@ -247,9 +315,13 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
       if (webSyncSession?.storeCode) {
         setWebStoreCodeInput(webSyncSession.storeCode);
         setBranchCloudCode(webSyncSession.storeCode);
+        setClaimStoreIdInput(webSyncSession.storeCode);
+      }
+      if (cloudUser) {
+        void refreshCloudStaffRbac();
       }
     }
-  }, [isOpen, activeTab, webSyncSession?.storeCode]);
+  }, [isOpen, activeTab, webSyncSession?.storeCode, cloudUser?.uid]);
 
   const handleRequestPersistence = async () => {
     setIsRequestingPersistence(true);
@@ -597,6 +669,22 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
 
         {/* Body */}
         <div className="space-y-5">
+          {cloudSyncError && !statusMessage && (
+            <div className="rounded-2xl p-3.5 border bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-900 dark:text-rose-200 flex items-center justify-between gap-2.5 text-xs font-bold">
+              <div className="flex items-center gap-2 min-w-0">
+                <AlertCircle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                <span className="truncate">خطأ مزامنة سحابية: {cloudSyncError}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => void onTriggerManualCloudSync()}
+                className="px-3 py-1 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-bold shrink-0 cursor-pointer"
+              >
+                إعادة المحاولة
+              </button>
+            </div>
+          )}
+
           {statusMessage && (
             <div
               className={`rounded-2xl p-3.5 border flex items-center gap-2.5 text-xs font-bold ${
@@ -1000,6 +1088,313 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   </div>
                 </div>
               </div>
+
+              {/* Multi-Staff Firebase RBAC Section */}
+              {cloudUser && (
+                <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <Users className="h-5 w-5 text-[var(--md-sys-color-primary)] shrink-0" />
+                      <div>
+                        <h3 className="text-sm font-bold text-[var(--md-sys-color-on-surface)]">
+                          صلاحيات الموظفين السحابية (Multi-Staff Google RBAC)
+                        </h3>
+                        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">
+                          دعوة الموظفين ببريد Google مع تحديد الدور (مدير فرع / محاسب / كاشير / شاشة مطبخ KDS) وإمكانية الإيقاف الفوري.
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void refreshCloudStaffRbac()}
+                      disabled={staffRbacLoading}
+                      className="px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${staffRbacLoading ? 'animate-spin' : ''}`} />
+                      <span>تحديث القائمة</span>
+                    </button>
+                  </div>
+
+                  {/* Owner: Invite New Staff Member */}
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      setRbacSubmitting(true);
+                      try {
+                        const invite = await createStoreStaffInvite({
+                          user: cloudUser,
+                          storeId: branchCloudCode || undefined,
+                          brandName: currentStoreName,
+                          businessType: currentBusinessType,
+                          email: staffInviteEmail,
+                          displayName: staffInviteName,
+                          role: staffInviteRole,
+                          branchId: staffInviteBranchId || 'b1',
+                        });
+                        setStaffInviteEmail('');
+                        setStaffInviteName('');
+                        setStatusMessage({
+                          type: 'success',
+                          text: `تم إصدار كود الدعوة (${invite.inviteId}) للبريد ${invite.emailLower}. انسخ الكود وأرسله للموظف لتفعيل حسابه.`,
+                        });
+                        await refreshCloudStaffRbac();
+                      } catch (err) {
+                        setStatusMessage({
+                          type: 'error',
+                          text: err instanceof Error ? err.message : 'تعذر إصدار دعوة الموظف.',
+                        });
+                      } finally {
+                        setRbacSubmitting(false);
+                      }
+                    }}
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3.5"
+                  >
+                    <div className="sm:col-span-3 space-y-1">
+                      <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                        اسم الموظف
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={staffInviteName}
+                        onChange={(e) => setStaffInviteName(e.target.value)}
+                        placeholder="مثال: أحمد محمود"
+                        className="w-full h-9 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-semibold text-[var(--md-sys-color-on-surface)]"
+                      />
+                    </div>
+                    <div className="sm:col-span-4 space-y-1">
+                      <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                        بريد Google للموظف
+                      </label>
+                      <input
+                        type="email"
+                        dir="ltr"
+                        required
+                        value={staffInviteEmail}
+                        onChange={(e) => setStaffInviteEmail(e.target.value)}
+                        placeholder="staff@gmail.com"
+                        className="w-full h-9 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-semibold text-[var(--md-sys-color-on-surface)]"
+                      />
+                    </div>
+                    <div className="sm:col-span-3 space-y-1">
+                      <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                        الصلاحية السحابية
+                      </label>
+                      <select
+                        value={staffInviteRole}
+                        onChange={(e) => setStaffInviteRole(e.target.value as CloudStaffRole)}
+                        className="w-full h-9 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 text-xs font-bold text-[var(--md-sys-color-on-surface)]"
+                      >
+                        <option value="cashier">كاشير (مبيعات ووردية فقط)</option>
+                        <option value="manager">مدير فرع (مبيعات + مرتجعات + تقارير)</option>
+                        <option value="accountant">محاسب (تقارير + مصروفات)</option>
+                        <option value="kds">شاشة مطبخ KDS (تجهيز فقط)</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2 flex items-end">
+                      <button
+                        type="submit"
+                        disabled={rbacSubmitting}
+                        className="w-full h-9 px-3 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 disabled:opacity-60 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <UserPlus className="h-3.5 w-3.5 shrink-0" />
+                        <span>إصدار دعوة</span>
+                      </button>
+                    </div>
+                  </form>
+
+                  {/* Invites & Claimed Staff Lists */}
+                  {(staffInvites.length > 0 || staffMembers.length > 0) && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-3 space-y-2">
+                        <div className="font-bold text-[var(--md-sys-color-on-surface)] flex items-center justify-between">
+                          <span>الدعوات الصادرة ({staffInvites.length})</span>
+                        </div>
+                        <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                          {staffInvites.map((inv) => (
+                            <div
+                              key={inv.inviteId}
+                              className="rounded-xl bg-[var(--md-sys-color-surface-container-low)] p-2.5 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold truncate">{inv.displayName}</div>
+                                <div className="text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)] truncate" dir="ltr">
+                                  {inv.emailLower} · {inv.inviteId}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleCopyCloudUrl(
+                                      `${liveCloudOrigin}/?store=${encodeURIComponent(
+                                        inv.storeId
+                                      )}&invite=${encodeURIComponent(inv.inviteId)}`
+                                    )
+                                  }
+                                  className="px-2 py-1 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[10px] font-bold cursor-pointer"
+                                  title="نسخ رابط الدعوة"
+                                >
+                                  نسخ
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await setStoreStaffInviteActive({
+                                      storeId: inv.storeId,
+                                      inviteId: inv.inviteId,
+                                      active: !inv.active,
+                                    });
+                                    await refreshCloudStaffRbac();
+                                  }}
+                                  className={`px-2 py-1 rounded-full text-[10px] font-bold cursor-pointer ${
+                                    inv.active
+                                      ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'
+                                      : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                                  }`}
+                                >
+                                  {inv.active ? 'إلغاء' : 'تفعيل'}
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] p-3 space-y-2">
+                        <div className="font-bold text-[var(--md-sys-color-on-surface)]">
+                          أعضاء الفريق المفعلون ({staffMembers.length})
+                        </div>
+                        <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                          {staffMembers.map((mem) => (
+                            <div
+                              key={mem.uid}
+                              className="rounded-xl bg-[var(--md-sys-color-surface-container-low)] p-2.5 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold truncate flex items-center gap-1.5">
+                                  <span>{mem.displayName}</span>
+                                  <span className="text-[10px] px-1.5 py-0.5 rounded bg-[var(--md-sys-color-surface-container)] font-mono">
+                                    {mem.role}
+                                  </span>
+                                </div>
+                                <div className="text-[11px] font-mono text-[var(--md-sys-color-on-surface-variant)] truncate" dir="ltr">
+                                  {mem.emailLower}
+                                </div>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await setStoreStaffMemberAccess({
+                                    storeId: mem.storeId,
+                                    staffUid: mem.uid,
+                                    active: !mem.active,
+                                  });
+                                  await refreshCloudStaffRbac();
+                                }}
+                                className={`px-2.5 py-1 rounded-full text-[10px] font-bold flex items-center gap-1 shrink-0 cursor-pointer ${
+                                  mem.active
+                                    ? 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200'
+                                    : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200'
+                                }`}
+                              >
+                                <Ban className="h-3 w-3" />
+                                <span>{mem.active ? 'إيقاف فوري' : 'إعادة تفعيل'}</span>
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Staff Side: Claim Invite / Active Membership */}
+                  <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-3.5 space-y-2.5">
+                    {myStaffMembership ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2">
+                          <UserCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span>
+                            عضوية الموظف السحابية:{' '}
+                            <strong>{myStaffMembership.displayName}</strong> · الدور:{' '}
+                            <strong className="font-mono">{myStaffMembership.role}</strong>
+                          </span>
+                        </div>
+                        <StatusIndicator
+                          tone={myStaffMembership.active ? 'success' : 'error'}
+                          label={myStaffMembership.active ? 'صلاحية نشطة' : 'تم إيقاف الصلاحية'}
+                        />
+                      </div>
+                    ) : (
+                      <form
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          setRbacSubmitting(true);
+                          try {
+                            const member = await claimStoreStaffInvite({
+                              user: cloudUser,
+                              storeId: claimStoreIdInput,
+                              inviteCode: claimInviteCodeInput,
+                            });
+                            setMyStaffMembership(member);
+                            setBranchCloudCode(member.storeId);
+                            setStatusMessage({
+                              type: 'success',
+                              text: `تم ربط حسابك السحابي بمتجر (${member.storeId}) بصلاحية (${member.role}) بنجاح!`,
+                            });
+                          } catch (err) {
+                            setStatusMessage({
+                              type: 'error',
+                              text: err instanceof Error ? err.message : 'تعذر قبول دعوة الموظف.',
+                            });
+                          } finally {
+                            setRbacSubmitting(false);
+                          }
+                        }}
+                        className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end"
+                      >
+                        <div className="sm:col-span-4 space-y-1">
+                          <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                            انضمام موظف: كود المتجر
+                          </label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            required
+                            value={claimStoreIdInput}
+                            onChange={(e) => setClaimStoreIdInput(e.target.value)}
+                            placeholder="STORE-01"
+                            className="w-full h-9 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold"
+                          />
+                        </div>
+                        <div className="sm:col-span-4 space-y-1">
+                          <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                            كود الدعوة (INV_...)
+                          </label>
+                          <input
+                            type="text"
+                            dir="ltr"
+                            required
+                            value={claimInviteCodeInput}
+                            onChange={(e) => setClaimInviteCodeInput(e.target.value.toUpperCase())}
+                            placeholder="INV_XXXXXXXXXXXX"
+                            className="w-full h-9 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold"
+                          />
+                        </div>
+                        <div className="sm:col-span-4">
+                          <button
+                            type="submit"
+                            disabled={rbacSubmitting}
+                            className="w-full h-9 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+                          >
+                            قبول الدعوة والربط كموظف
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                </div>
+              )}
 
               {/* Offline Full Backup & Restore */}
               <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-5 space-y-4">

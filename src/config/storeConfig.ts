@@ -48,7 +48,7 @@ export const DEFAULT_STORE_CONFIG: StoreConfig = {
   branchCode: 'MAIN-01',
   address: 'جمهورية مصر العربية',
   phone: '01000000000',
-  taxNumber: '300000000000003',
+  taxNumber: '',
   commercialRecord: '104892',
   currency: 'EGP',
   invoicePrefix: 'INV',

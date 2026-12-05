@@ -233,6 +233,16 @@ export const SaasSubscriptionPortalModal: React.FC<SaasSubscriptionPortalModalPr
         setErrorMsg(data?.error || 'تعذر بدء عملية الاشتراك.');
         return;
       }
+      if (data.claimToken && typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem(
+            `hisba_saas_claim_token_${deviceSerial.trim().toUpperCase()}`,
+            String(data.claimToken)
+          );
+        } catch {
+          // ignore storage quota errors
+        }
+      }
       setCreatedOrder(data.order);
       setPaymentUrl(data.paymentUrl || '');
       setFawryRef(data.fawryReference || '');

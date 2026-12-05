@@ -107,7 +107,7 @@ import {
   testFirestoreConnection,
   pushWorkspaceToCloud,
   subscribeToWorkspaceCloud,
-  ensureStoreProfileExists,
+  ensureStoreContextExists,
   pushStoreOrderRealtime,
   pushStoreZReportRealtime,
   pushStoreExpenseRealtime,
@@ -115,6 +115,7 @@ import {
   pushDeviceHeartbeatRealtime,
   flushStoreOutboxQueue,
   subscribeToStoreRealtimeFeed,
+  resolveSignedInStoreMembership,
   getOutboxPendingCount,
   getOrCreateLocalTerminalDeviceId,
   detectRuntimePlatform,
@@ -235,6 +236,7 @@ import {
   getOrderCashCollection,
   getOrderItemUnitCost,
   isDrawerFundedExpense,
+  resolveInvoiceTimestampMs,
   TreasuryVaultId,
 } from './utils/accountingEngine';
 import {
@@ -263,22 +265,7 @@ export default function App() {
 
   // Authentication & Session State — Always require LoginScreen on startup
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [userRole, setUserRole] = useState<UserRole>(() => {
-    try {
-      const verifiedBoot = verifyBootSignature(licenseState.deviceSerial);
-      if (verifiedBoot.role === 'admin' || verifiedBoot.role === 'cashier') {
-        return verifiedBoot.role;
-      }
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('app') === 'admin') return 'admin';
-      const win = typeof window !== 'undefined' ? (window as any) : null;
-      if (win && win.__HESBA_BOOT_ROLE__ === 'admin') return 'admin';
-      if (win && win.__HESBA_BOOT_ROLE__ === 'cashier') return 'cashier';
-      const saved = localStorage.getItem('hisba_session_role_v1');
-      if (saved === 'admin' || saved === 'cashier') return saved;
-    } catch (_e) {}
-    return 'cashier';
-  });
+  const [userRole, setUserRole] = useState<UserRole>('cashier');
   const [cashierName, setCashierName] = useState<string>('الكاشير');
   const [openingFloat, setOpeningFloat] = useState<number>(1500);
   const [drawerPayoutsTotal, setDrawerPayoutsTotal] = useState<number>(0);
@@ -313,12 +300,18 @@ export default function App() {
     try {
       localStorage.removeItem('hisba_dedicated_app_mode_v1');
     } catch (_e) {}
+    if (!isAuthenticated) {
+      return;
+    }
     if (nextMode === 'pos') {
       setUserRole('cashier');
       setActiveTab('pos');
     } else if (nextMode === 'admin') {
-      setUserRole('admin');
-      setActiveTab('dashboard');
+      if (userRole === 'admin' || userRole === 'manager') {
+        setActiveTab('dashboard');
+      } else {
+        setIsAdminPinModalOpen(true);
+      }
     } else if (nextMode === 'kds') {
       setUserRole('cashier');
       setActiveTab('kds');
@@ -1050,6 +1043,7 @@ export default function App() {
   // Live Cloud Sync State (Web Store Sync Primary + Optional Firebase Backup)
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [lastCloudSyncIso, setLastCloudSyncIso] = useState<string | null>(null);
+  const [lastCloudSyncError, setLastCloudSyncError] = useState<string | null>(null);
   const [isSyncingCloud, setIsSyncingCloud] = useState<boolean>(false);
   const [liveStoreFeed, setLiveStoreFeed] = useState<StoreRealtimeFeedState | null>(null);
   const [pendingOutboxCount, setPendingOutboxCount] = useState<number>(() =>
@@ -1782,20 +1776,125 @@ export default function App() {
     const activeMode = systemSetup.businessType || 'restaurant_cafe';
     const storeName = receiptSettings.cafeName || 'حِسبة POS';
 
-    ensureStoreProfileExists({
+    let isDisposed = false;
+    let unsubStoreFeed: (() => void) | null = null;
+
+    const attachStoreRealtimeFeed = (feedOwnerId: string, staffRole: 'owner' | 'manager' | 'accountant' | 'cashier' | 'kds') => {
+      if (isDisposed) return;
+      if (unsubStoreFeed) unsubStoreFeed();
+      unsubStoreFeed = subscribeToStoreRealtimeFeed(
+        cloudUser,
+        (partial) => {
+          setLiveStoreFeed((prev) => ({
+            storeId: partial.storeId || prev?.storeId || getActiveStoreCloudCode(cloudUser.uid),
+            dailySummaries: partial.dailySummaries ?? prev?.dailySummaries ?? [],
+            recentOrders: partial.recentOrders ?? prev?.recentOrders ?? [],
+            recentZReports: partial.recentZReports ?? prev?.recentZReports ?? [],
+            recentExpenses: partial.recentExpenses ?? prev?.recentExpenses ?? [],
+            recentAuditLogs: partial.recentAuditLogs ?? prev?.recentAuditLogs ?? [],
+            connectedDevices: partial.connectedDevices ?? prev?.connectedDevices ?? [],
+            feedTruncation: { ...prev?.feedTruncation, ...partial.feedTruncation },
+            lastEventAtIso: partial.lastEventAtIso ?? prev?.lastEventAtIso ?? null,
+          }));
+
+          isApplyingRemoteUpdateRef.current = true;
+          if (partial.recentOrders && partial.recentOrders.length > 0) {
+            setOrders((prev) => {
+              const byId = new Map<string, Order>();
+              partial.recentOrders!.forEach((ro) => byId.set(ro.id, ro));
+              prev.forEach((lo) => {
+                if (!byId.has(lo.id)) {
+                  byId.set(lo.id, lo);
+                } else {
+                  const remote = byId.get(lo.id)!;
+                  byId.set(lo.id, { ...lo, ...remote, items: lo.items?.length ? lo.items : remote.items });
+                }
+              });
+              return Array.from(byId.values());
+            });
+          }
+          if (partial.recentZReports && partial.recentZReports.length > 0) {
+            setZReports((prev) => {
+              const byId = new Map<string, ShiftZReport>();
+              partial.recentZReports!.forEach((zr) => byId.set(zr.id, zr));
+              prev.forEach((lz) => {
+                if (!byId.has(lz.id)) byId.set(lz.id, lz);
+              });
+              return Array.from(byId.values());
+            });
+          }
+          if (partial.recentExpenses && partial.recentExpenses.length > 0) {
+            setExpenses((prev) => {
+              const byId = new Map<string, Expense>();
+              partial.recentExpenses!.forEach((re) => byId.set(re.id, re));
+              prev.forEach((le) => {
+                if (!byId.has(le.id)) byId.set(le.id, le);
+              });
+              return Array.from(byId.values());
+            });
+          }
+          if (partial.recentAuditLogs && partial.recentAuditLogs.length > 0) {
+            setAuditLogs((prev) => {
+              const byId = new Map<string, AuditLogEntry>();
+              partial.recentAuditLogs!.forEach((ra) => byId.set(ra.id, ra));
+              prev.forEach((la) => {
+                if (!byId.has(la.id)) byId.set(la.id, la);
+              });
+              return Array.from(byId.values());
+            });
+          }
+          if (partial.lastEventAtIso) {
+            setLastCloudSyncIso(partial.lastEventAtIso);
+            setLastCloudSyncError(null);
+          }
+          setTimeout(() => {
+            isApplyingRemoteUpdateRef.current = false;
+          }, 300);
+        },
+        (errMsg) => setLastCloudSyncError(errMsg || 'تعذر تحديث البث المباشر للمتجر'),
+        { ownerId: feedOwnerId, staffRole }
+      );
+    };
+
+    ensureStoreContextExists({
       user: cloudUser,
       brandName: storeName,
       businessType: activeMode,
       activeBranchesCount: Math.max(1, branches.length),
     })
-      .then(() => flushStoreOutboxQueue(cloudUser))
-      .then((res) => setPendingOutboxCount(res.remaining))
-      .catch(() => {});
+      .then(async ({ storeId, storeOwnerId }) => {
+        if (isDisposed) return;
+        let resolvedRole: 'owner' | 'manager' | 'accountant' | 'cashier' | 'kds' = 'owner';
+        if (storeOwnerId !== cloudUser.uid) {
+          const membership = await resolveSignedInStoreMembership({ user: cloudUser, storeId });
+          resolvedRole = membership?.active ? membership.role : 'cashier';
+        }
+        attachStoreRealtimeFeed(storeOwnerId, resolvedRole);
+        const res = await flushStoreOutboxQueue(cloudUser);
+        if (!isDisposed) {
+          setPendingOutboxCount(res.remaining);
+          setLastCloudSyncError(null);
+        }
+      })
+      .catch((err) => {
+        if (!isDisposed) {
+          setLastCloudSyncError(
+            err instanceof Error ? err.message : 'تعذر تهيئة ملف المزامنة السحابية'
+          );
+        }
+      });
 
     const onReconnectFlush = () => {
       flushStoreOutboxQueue(cloudUser)
-        .then((res) => setPendingOutboxCount(res.remaining))
-        .catch(() => {});
+        .then((res) => {
+          setPendingOutboxCount(res.remaining);
+          setLastCloudSyncError(null);
+        })
+        .catch((err) => {
+          setLastCloudSyncError(
+            err instanceof Error ? err.message : 'تعذر دفع العمليات المعلقة للسحابة'
+          );
+        });
     };
     window.addEventListener('online', onReconnectFlush);
 
@@ -1803,32 +1902,65 @@ export default function App() {
       cloudUser,
       (payload, meta) => {
         isApplyingRemoteUpdateRef.current = true;
+        const dead = deletedRecordIdsRef.current;
+        const mergeRemoteIntoLocal = <T extends { id?: string }>(
+          localArr: T[],
+          remoteArr: T[],
+          tombstoneKey?: SyncCollectionWithTombstone,
+          appendOnly = false
+        ): T[] => {
+          const deadSet = !appendOnly && tombstoneKey ? dead[tombstoneKey] : undefined;
+          const byId = new Map<string, T>();
+          for (const item of localArr) {
+            if (item && typeof item === 'object' && typeof item.id === 'string') {
+              if (!deadSet || !deadSet.has(item.id)) {
+                byId.set(item.id, item);
+              }
+            }
+          }
+          for (const item of remoteArr) {
+            if (item && typeof item === 'object' && typeof item.id === 'string') {
+              if (deadSet && deadSet.has(item.id)) continue;
+              if (appendOnly && byId.has(item.id)) continue;
+              byId.set(item.id, item);
+            }
+          }
+          return Array.from(byId.values());
+        };
+
         if (Array.isArray(payload.orders) && payload.orders.length > 0) {
           const validOrders = payload.orders.filter((o) =>
             isOrderMatchingMode(o, activeMode)
           );
-          if (validOrders.length > 0) setOrders(validOrders);
+          if (validOrders.length > 0) {
+            setOrders((prev) => mergeRemoteIntoLocal(prev, validOrders, 'orders'));
+          }
         }
-        if (Array.isArray(payload.kdsTickets)) {
-          setKdsTickets(payload.kdsTickets);
+        if (Array.isArray(payload.kdsTickets) && payload.kdsTickets.length > 0) {
+          setKdsTickets((prev) => mergeRemoteIntoLocal(prev, payload.kdsTickets));
         }
         if (Array.isArray(payload.tables) && payload.tables.length > 0) {
-          setTables(payload.tables);
+          setTables((prev) => mergeRemoteIntoLocal(prev, payload.tables));
+        }
+        if (Array.isArray(payload.expenses) && payload.expenses.length > 0) {
+          setExpenses((prev) => mergeRemoteIntoLocal(prev, payload.expenses, 'expenses'));
         }
         if (Array.isArray(payload.products) && payload.products.length > 0) {
           const validProducts = payload.products.filter((p) =>
             isProductMatchingMode(p, activeMode)
           );
-          if (validProducts.length > 0) setProducts(validProducts);
+          if (validProducts.length > 0) {
+            setProducts((prev) => mergeRemoteIntoLocal(prev, validProducts, 'products'));
+          }
         }
         if (Array.isArray(payload.zReports) && payload.zReports.length > 0) {
-          setZReports(payload.zReports);
+          setZReports((prev) => mergeRemoteIntoLocal(prev, payload.zReports, undefined, true));
         }
         if (Array.isArray(payload.deliveryCustomers) && payload.deliveryCustomers.length > 0) {
-          setDeliveryCustomers(payload.deliveryCustomers);
+          setDeliveryCustomers((prev) => mergeRemoteIntoLocal(prev, payload.deliveryCustomers!));
         }
         if (Array.isArray(payload.drivers) && payload.drivers.length > 0) {
-          setDrivers(payload.drivers);
+          setDrivers((prev) => mergeRemoteIntoLocal(prev, payload.drivers!));
         }
         if (Array.isArray(payload.pairedDevices) && payload.pairedDevices.length > 0) {
           setPairedDevices(payload.pairedDevices);
@@ -1840,78 +1972,13 @@ export default function App() {
           applySectorHubsSnapshot(payload.hubs, { merge: true, notify: true });
         }
         setLastCloudSyncIso(meta.updatedAtIso);
+        setLastCloudSyncError(null);
         setTimeout(() => {
           isApplyingRemoteUpdateRef.current = false;
         }, 400);
-      }
+      },
+      (errMsg) => setLastCloudSyncError(errMsg || 'تعذر استقبال تحديثات السحابة')
     );
-
-    const unsubStoreFeed = subscribeToStoreRealtimeFeed(cloudUser, (partial) => {
-      setLiveStoreFeed((prev) => ({
-        storeId: partial.storeId || prev?.storeId || getActiveStoreCloudCode(cloudUser.uid),
-        dailySummaries: partial.dailySummaries ?? prev?.dailySummaries ?? [],
-        recentOrders: partial.recentOrders ?? prev?.recentOrders ?? [],
-        recentZReports: partial.recentZReports ?? prev?.recentZReports ?? [],
-        recentExpenses: partial.recentExpenses ?? prev?.recentExpenses ?? [],
-        recentAuditLogs: partial.recentAuditLogs ?? prev?.recentAuditLogs ?? [],
-        connectedDevices: partial.connectedDevices ?? prev?.connectedDevices ?? [],
-        feedTruncation: { ...prev?.feedTruncation, ...partial.feedTruncation },
-        lastEventAtIso: partial.lastEventAtIso ?? prev?.lastEventAtIso ?? null,
-      }));
-
-      isApplyingRemoteUpdateRef.current = true;
-      if (partial.recentOrders && partial.recentOrders.length > 0) {
-        setOrders((prev) => {
-          const byId = new Map<string, Order>();
-          partial.recentOrders!.forEach((ro) => byId.set(ro.id, ro));
-          prev.forEach((lo) => {
-            if (!byId.has(lo.id)) {
-              byId.set(lo.id, lo);
-            } else {
-              const remote = byId.get(lo.id)!;
-              byId.set(lo.id, { ...lo, ...remote, items: lo.items?.length ? lo.items : remote.items });
-            }
-          });
-          return Array.from(byId.values());
-        });
-      }
-      if (partial.recentZReports && partial.recentZReports.length > 0) {
-        setZReports((prev) => {
-          const byId = new Map<string, ShiftZReport>();
-          partial.recentZReports!.forEach((zr) => byId.set(zr.id, zr));
-          prev.forEach((lz) => {
-            if (!byId.has(lz.id)) byId.set(lz.id, lz);
-          });
-          return Array.from(byId.values());
-        });
-      }
-      if (partial.recentExpenses && partial.recentExpenses.length > 0) {
-        setExpenses((prev) => {
-          const byId = new Map<string, Expense>();
-          partial.recentExpenses!.forEach((re) => byId.set(re.id, re));
-          prev.forEach((le) => {
-            if (!byId.has(le.id)) byId.set(le.id, le);
-          });
-          return Array.from(byId.values());
-        });
-      }
-      if (partial.recentAuditLogs && partial.recentAuditLogs.length > 0) {
-        setAuditLogs((prev) => {
-          const byId = new Map<string, AuditLogEntry>();
-          partial.recentAuditLogs!.forEach((ra) => byId.set(ra.id, ra));
-          prev.forEach((la) => {
-            if (!byId.has(la.id)) byId.set(la.id, la);
-          });
-          return Array.from(byId.values());
-        });
-      }
-      if (partial.lastEventAtIso) {
-        setLastCloudSyncIso(partial.lastEventAtIso);
-      }
-      setTimeout(() => {
-        isApplyingRemoteUpdateRef.current = false;
-      }, 300);
-    });
 
     const emitHeartbeat = () => {
       const terminalId = getOrCreateLocalTerminalDeviceId();
@@ -1959,10 +2026,11 @@ export default function App() {
     const hbInterval = setInterval(emitHeartbeat, 45_000);
 
     return () => {
+      isDisposed = true;
       window.removeEventListener('online', onReconnectFlush);
       clearInterval(hbInterval);
       unsubSnap();
-      unsubStoreFeed();
+      if (unsubStoreFeed) unsubStoreFeed();
     };
   }, [cloudUser, systemSetup.businessType, dedicatedMode, userRole, activeBranch.name, cashierName]);
 
@@ -2622,9 +2690,15 @@ export default function App() {
           pairedDevices,
           hubs: collectSectorHubsSnapshot(activeMode),
           syncSourceRole: userRole === 'cashier' ? 'cashier' : 'admin',
+          deletedIds: deletedRecordIdsRef.current,
         });
       }
       setLastCloudSyncIso(new Date().toISOString());
+      setLastCloudSyncError(null);
+    } catch (syncErr) {
+      setLastCloudSyncError(
+        syncErr instanceof Error ? syncErr.message : 'تعذر إتمام المزامنة السحابية الآن'
+      );
     } finally {
       setTimeout(() => setIsSyncingCloud(false), 350);
     }
@@ -2653,9 +2727,17 @@ export default function App() {
         pairedDevices,
         hubs: collectSectorHubsSnapshot(activeMode),
         syncSourceRole: userRole === 'cashier' ? 'cashier' : 'admin',
+        deletedIds: deletedRecordIdsRef.current,
       })
-        .then(() => setLastCloudSyncIso(new Date().toISOString()))
-        .catch(() => {});
+        .then(() => {
+          setLastCloudSyncIso(new Date().toISOString());
+          setLastCloudSyncError(null);
+        })
+        .catch((err) => {
+          setLastCloudSyncError(
+            err instanceof Error ? err.message : 'تعذر رفع التحديثات السحابية تلقائياً'
+          );
+        });
     }, 900);
     return () => clearTimeout(timer);
   }, [
@@ -3711,11 +3793,32 @@ export default function App() {
     refundReason: string;
     totalRefundAmount: number;
     refundMode?: 'cash' | 'store_credit';
+    refundTender?: 'original_tender' | 'cash_drawer';
   }): { ok: boolean; errorMessage?: string } => {
     if (!requireActivatedLicenseForOperation()) {
       return { ok: false, errorMessage: 'يرجى تفعيل نسخة النظام أولاً.' };
     }
     const latestOrder = orders.find((o) => o.id === params.order.id) || params.order;
+    const deliveryFee = Math.max(0, latestOrder.deliveryDetails?.deliveryFee || 0);
+    const refundableOrderTotal = Math.max(0, subtractMoney(latestOrder.total || 0, deliveryFee));
+    const maxRemainingMoney = Math.max(
+      0,
+      subtractMoney(refundableOrderTotal, latestOrder.partialRefundAmount || 0)
+    );
+    if (
+      params.refundMode !== 'store_credit' &&
+      params.totalRefundAmount > maxRemainingMoney + 0.01
+    ) {
+      return {
+        ok: false,
+        errorMessage: `قيمة الاسترداد المطلوبة (${params.totalRefundAmount.toFixed(
+          2
+        )} ج.م) تتجاوز الرصيد المتبقي القابل للاسترداد على الفاتورة (${maxRemainingMoney.toFixed(
+          2
+        )} ج.م).`,
+      };
+    }
+
     const prevReturnedMap = latestOrder.partialReturnedQuantities || {};
     const nextReturnedMap: Record<string, number> = { ...prevReturnedMap };
 
@@ -3750,7 +3853,7 @@ export default function App() {
         recipes,
         items: refundItems,
         restockToInventory: true,
-        branchId: activeBranch.id,
+        branchId: latestOrder.branchId || activeBranch.id,
       });
       if (!stockRes.ok) {
         return { ok: false, errorMessage: stockRes.errorMessage || 'تعذر استرداد المخزون.' };
@@ -3758,7 +3861,6 @@ export default function App() {
       setProducts(stockRes.nextProducts);
       persistProductsSafely(stockRes.nextProducts);
     }
-    // Note: when params.restock === false (waste), stock was already deducted on original sale; never deduct a second time, and COGS stays expensed.
     const nowIso = new Date().toISOString();
     const returnedCogs = params.restock
       ? sumMoney(
@@ -3772,28 +3874,27 @@ export default function App() {
       : 0;
 
     if (params.refundMode === 'store_credit') {
-      // Store credit settles against the replacement order via exchangeCreditDiscount,
-      // so we record reversed COGS and partialReturnedQuantities without double-deducting revenue/cash.
+      const updatedStoreCreditOrder: Order = {
+        ...latestOrder,
+        partialReturnedQuantities: nextReturnedMap,
+        partialRefundCogsReversed: addMoney(
+          latestOrder.partialRefundCogsReversed || 0,
+          returnedCogs
+        ),
+        partialRefundAtIso: nowIso,
+      };
       setOrders((prev) =>
-        prev.map((o) =>
-          o.id === latestOrder.id
-            ? {
-                ...o,
-                partialReturnedQuantities: nextReturnedMap,
-                partialRefundCogsReversed: addMoney(
-                  o.partialRefundCogsReversed || 0,
-                  returnedCogs
-                ),
-                partialRefundAtIso: nowIso,
-              }
-            : o
-        )
+        prev.map((o) => (o.id === latestOrder.id ? updatedStoreCreditOrder : o))
       );
+      pushStoreOrderRealtime({
+        user: cloudUser,
+        brandName: receiptSettings.cafeName || 'حِسبة POS',
+        businessType: systemSetup.businessType || 'restaurant_cafe',
+        order: updatedStoreCreditOrder,
+      }).catch(() => {});
       return { ok: true };
     }
 
-    const deliveryFee = Math.max(0, latestOrder.deliveryDetails?.deliveryFee || 0);
-    const refundableOrderTotal = Math.max(0, subtractMoney(latestOrder.total || 0, deliveryFee));
     const ratio =
       refundableOrderTotal > 0
         ? Math.min(1, params.totalRefundAmount / refundableOrderTotal)
@@ -3804,8 +3905,13 @@ export default function App() {
         : 0;
 
     let creditReduction = 0;
-    let cashOutflow = params.totalRefundAmount;
-    if (latestOrder.paymentMethod === 'credit') {
+    let cashOutflow = 0;
+    const pm = latestOrder.paymentMethod;
+    const forceCashDrawer = params.refundTender === 'cash_drawer';
+
+    if (pm === 'cash') {
+      cashOutflow = params.totalRefundAmount;
+    } else if (pm === 'credit') {
       const remainingCreditDue = Math.max(
         0,
         subtractMoney(
@@ -3815,7 +3921,15 @@ export default function App() {
         )
       );
       creditReduction = Math.min(remainingCreditDue, params.totalRefundAmount);
-      cashOutflow = Math.max(0, subtractMoney(params.totalRefundAmount, creditReduction));
+      const excessAboveCredit = Math.max(
+        0,
+        subtractMoney(params.totalRefundAmount, creditReduction)
+      );
+      const remainingCashPaid = Math.max(
+        0,
+        subtractMoney(latestOrder.paidAmount ?? 0, latestOrder.partialRefundCashOutflow || 0)
+      );
+      cashOutflow = Math.min(remainingCashPaid, excessAboveCredit);
       if (creditReduction > 0) {
         const targetPhone = (latestOrder.customerPhone || '').trim();
         const targetName = (latestOrder.customerName || '').trim().toLowerCase();
@@ -3837,32 +3951,59 @@ export default function App() {
           })
         );
       }
+    } else if (pm === 'split') {
+      if (forceCashDrawer) {
+        cashOutflow = params.totalRefundAmount;
+      } else {
+        const origCash = Math.min(
+          latestOrder.total || 0,
+          Math.max(0, latestOrder.splitCashAmount ?? 0)
+        );
+        const origCard = Math.max(0, subtractMoney(latestOrder.total || 0, origCash));
+        const prevTotalRef = latestOrder.partialRefundAmount || 0;
+        const prevCashOut = latestOrder.partialRefundCashOutflow || 0;
+        const prevCardRef = Math.max(0, subtractMoney(prevTotalRef, prevCashOut));
+        const remCard = Math.max(0, subtractMoney(origCard, prevCardRef));
+        const remCash = Math.max(0, subtractMoney(origCash, prevCashOut));
+        const cardAbsorbed = Math.min(remCard, params.totalRefundAmount);
+        cashOutflow = Math.min(
+          remCash,
+          Math.max(0, subtractMoney(params.totalRefundAmount, cardAbsorbed))
+        );
+      }
+    } else {
+      // Non-cash card / wallet / mada / apple_pay / instapay / fawry / etc.
+      cashOutflow = forceCashDrawer ? params.totalRefundAmount : 0;
     }
 
+    const updatedPartialOrder: Order = {
+      ...latestOrder,
+      partialReturnedQuantities: nextReturnedMap,
+      partialRefundAmount: addMoney(
+        latestOrder.partialRefundAmount || 0,
+        params.totalRefundAmount
+      ),
+      partialRefundTaxAmount: addMoney(latestOrder.partialRefundTaxAmount || 0, refundTax),
+      partialRefundCogsReversed: addMoney(
+        latestOrder.partialRefundCogsReversed || 0,
+        returnedCogs
+      ),
+      partialRefundCashOutflow: addMoney(
+        latestOrder.partialRefundCashOutflow || 0,
+        cashOutflow
+      ),
+      partialRefundAtIso: nowIso,
+    };
+
     setOrders((prev) =>
-      prev.map((o) =>
-        o.id === latestOrder.id
-          ? {
-              ...o,
-              partialReturnedQuantities: nextReturnedMap,
-              partialRefundAmount: addMoney(
-                o.partialRefundAmount || 0,
-                params.totalRefundAmount
-              ),
-              partialRefundTaxAmount: addMoney(o.partialRefundTaxAmount || 0, refundTax),
-              partialRefundCogsReversed: addMoney(
-                o.partialRefundCogsReversed || 0,
-                returnedCogs
-              ),
-              partialRefundCashOutflow: addMoney(
-                o.partialRefundCashOutflow || 0,
-                cashOutflow
-              ),
-              partialRefundAtIso: nowIso,
-            }
-          : o
-      )
+      prev.map((o) => (o.id === latestOrder.id ? updatedPartialOrder : o))
     );
+    pushStoreOrderRealtime({
+      user: cloudUser,
+      brandName: receiptSettings.cafeName || 'حِسبة POS',
+      businessType: systemSetup.businessType || 'restaurant_cafe',
+      order: updatedPartialOrder,
+    }).catch(() => {});
     return { ok: true };
   };
 
@@ -4134,6 +4275,17 @@ export default function App() {
   const handleDeleteInvoice = (invoiceId: string) => {
     if (!requireActivatedLicenseForOperation()) return;
     const targetInvoice = orders.find((inv) => inv.id === invoiceId);
+    if (targetInvoice && !targetInvoice.isRefundCreditNote) {
+      const lastClosedMs = getLastClosedShiftTimestampMs(
+        zReports,
+        targetInvoice.branch || activeBranch.name,
+        targetInvoice.branchId || activeBranch.id
+      );
+      const orderTs = resolveInvoiceTimestampMs(targetInvoice);
+      if (lastClosedMs > 0 && (!Number.isFinite(orderTs) || orderTs <= lastClosedMs)) {
+        return;
+      }
+    }
     const result = deleteInvoiceIfAuthorized(orders, invoiceId, userRole);
     if (!result.ok) {
       return;
@@ -4756,6 +4908,7 @@ export default function App() {
         orders,
         zReports,
         branchName: activeBranch.name,
+        branchId: activeBranch.id,
         openingFloat,
         totalExpensesAndPayouts: effectiveDrawerPayoutsTotal,
       });
@@ -4773,6 +4926,7 @@ export default function App() {
           date: todayDate,
           createdAtIso: nowIso,
           branch: activeBranch.name,
+          branchId: activeBranch.id,
           paidTo: driver.name,
           paymentMethod: isFundedFromOpenShiftDrawer ? 'كاش من الدرج' : 'الخزينة الرئيسية',
           vaultId: isFundedFromOpenShiftDrawer ? 'cashier_drawer' : 'main_safe',
@@ -6713,7 +6867,33 @@ export default function App() {
 
         {activeTab === 'kds' && (
           <KdsView
-            tickets={kdsTickets}
+            tickets={kdsTickets.map((ticket) => ({
+              ...ticket,
+              items: (ticket.items || []).map((item) => ({
+                quantity: item.quantity,
+                notes: item.notes,
+                selectedModifiers: item.selectedModifiers,
+                selectedVariantName: item.selectedVariantName,
+                selectedSizeLabel: item.selectedSizeLabel,
+                selectedExtras: item.selectedExtras,
+                selectedAdditions: item.selectedAdditions,
+                product: {
+                  id: item.product.id,
+                  sku: item.product.sku || '',
+                  barcode: '',
+                  nameAr: item.product.nameAr,
+                  nameEg: item.product.nameEg,
+                  nameEn: item.product.nameEn,
+                  category: item.product.category,
+                  price: 0,
+                  cost: 0,
+                  stock: 0,
+                  unit: item.product.unit,
+                  imageUrl: item.product.imageUrl,
+                  lowStockThreshold: 0,
+                },
+              })),
+            }))}
             branches={branches}
             activeBranch={activeBranch}
             userRole={userRole}
@@ -7204,6 +7384,7 @@ export default function App() {
         onClose={() => setIsCloudModalOpen(false)}
         cloudUser={cloudUser}
         lastCloudSyncIso={lastCloudSyncIso}
+        cloudSyncError={lastCloudSyncError}
         isSyncingCloud={isSyncingCloud}
         onTriggerManualCloudSync={handleTriggerManualCloudSync}
         products={products}
@@ -7366,6 +7547,33 @@ export default function App() {
           pushDeviceStateToLocalBridge(true);
         }}
       />
+
+      {lastCloudSyncError && !lastPrintToast && (
+        <div
+          dir="rtl"
+          role="alert"
+          className="fixed bottom-20 lg:bottom-4 left-4 z-[84] max-w-md rounded-2xl border border-rose-300 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/95 text-rose-900 dark:text-rose-100 px-4 py-3 shadow-xl flex items-center gap-3"
+        >
+          <div className="min-w-0 flex-1 text-xs font-bold truncate" title={lastCloudSyncError}>
+            تعذر تحديث المزامنة السحابية: {lastCloudSyncError}
+          </div>
+          <button
+            type="button"
+            onClick={() => void handleTriggerManualCloudSync()}
+            className="px-3 py-1 rounded-full bg-rose-700 hover:bg-rose-800 text-white text-[11px] font-bold shrink-0 cursor-pointer whitespace-nowrap"
+          >
+            إعادة المحاولة
+          </button>
+          <button
+            type="button"
+            onClick={() => setLastCloudSyncError(null)}
+            aria-label="إغلاق تنبيه المزامنة"
+            className="px-2 py-1 rounded-full text-rose-700 dark:text-rose-200 hover:bg-rose-200/50 text-[11px] font-bold shrink-0 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       {lastPrintToast && (
         <div

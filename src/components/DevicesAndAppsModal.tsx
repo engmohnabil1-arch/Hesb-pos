@@ -92,8 +92,21 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
     activeBranch.id
   );
   const [storeCloudCode, setStoreCloudCodeState] = useState<string>(() => {
-    const current = webSyncSession?.storeCode || getActiveStoreCloudCode('STR-84920');
-    return current === 'main' ? 'STR-84920' : current;
+    const generateUniqueRoomCode = () => {
+      try {
+        const bytes = new Uint8Array(3);
+        crypto.getRandomValues(bytes);
+        const code = Array.from(bytes, (b) => b.toString(36).toUpperCase().padStart(2, '0'))
+          .join('')
+          .slice(0, 5);
+        return `STR-${code}`;
+      } catch {
+        return `STR-${Date.now().toString(36).toUpperCase().slice(-5)}`;
+      }
+    };
+    const fallback = generateUniqueRoomCode();
+    const current = webSyncSession?.storeCode || getActiveStoreCloudCode(fallback);
+    return current === 'main' ? fallback : current;
   });
   const [syncPinInput, setSyncPinInput] = useState<string>('');
   const [showSyncPin, setShowSyncPin] = useState<boolean>(false);
@@ -130,9 +143,9 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
   const handleSaveStoreCloudCode = async (nextCode: string) => {
     setPairingError('');
     setCloudCodeSavedMsg('');
-    const normalized = normalizeStoreCodeInput(nextCode || storeCloudCode) || 'STR-84920';
+    const normalized = normalizeStoreCodeInput(nextCode || storeCloudCode) || storeCloudCode;
     const cleaned = setActiveStoreCloudCode(normalized);
-    setStoreCloudCodeState(cleaned || 'STR-84920');
+    setStoreCloudCodeState(cleaned || storeCloudCode);
 
     if (syncPinInput.trim().length > 0 && syncPinInput.trim().length < 4) {
       setPairingError('رمز المزامنة السري يجب أن لا يقل عن 4 أرقام أو أحرف.');

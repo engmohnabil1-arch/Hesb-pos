@@ -290,9 +290,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
               {formatCurrency(
                 Math.max(
                   0,
-                  liveDailySummary.cashSales -
-                    liveDailySummary.expensesTotal -
-                    liveDailySummary.refundsTotal
+                  liveDailySummary.cashSales - liveDailySummary.expensesTotal
                 ),
                 currency,
                 dialect

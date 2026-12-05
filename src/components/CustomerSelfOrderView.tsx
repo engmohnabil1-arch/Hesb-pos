@@ -308,17 +308,30 @@ export const CustomerSelfOrderView: React.FC = () => {
         customerPhone,
         orderType,
         items: cart,
+        catalogProducts: products,
         notes: orderNotes,
         businessType,
         salonGenderMode: initialGender,
       });
 
+      let finalOrder = record;
       if (storeCode) {
         const suffix = getModeStorageKeySuffix(businessType, initialGender);
-        await pushQrSelfOrderRemote(record, suffix);
+        const remoteRes = await pushQrSelfOrderRemote(record, suffix);
+        if (!remoteRes.ok) {
+          updateQrSelfOrderStatus(record.id, 'cancelled', {
+            businessType,
+            salonGenderMode: initialGender,
+          });
+          setSubmitError(remoteRes.error || 'تعذر تأكيد توفر الأصناف عبر خادم المتجر.');
+          return;
+        }
+        if (remoteRes.order) {
+          finalOrder = remoteRes.order;
+        }
       }
 
-      setActiveTrackedOrder(record);
+      setActiveTrackedOrder(finalOrder);
       setCart([]);
       setIsCartOpen(false);
     } catch (err) {
@@ -340,6 +353,7 @@ export const CustomerSelfOrderView: React.FC = () => {
         tableNumber: orderType === 'dine_in' ? tableNumber : 'سفري',
         orderType: 'dine_in',
         items: [],
+        allowEmptyServiceCall: true,
         notes: action === 'bill' ? 'طلب الفاتورة والشيك' : 'استدعاء الويتر للطاولة',
         businessType,
         salonGenderMode: initialGender,
@@ -348,13 +362,25 @@ export const CustomerSelfOrderView: React.FC = () => {
         businessType,
         salonGenderMode: initialGender,
       });
-      if (updated) setActiveTrackedOrder(updated);
+      if (updated) {
+        setActiveTrackedOrder(updated);
+        if (storeCode) {
+          const suffix = getModeStorageKeySuffix(businessType, initialGender);
+          void pushQrSelfOrderRemote(updated, suffix);
+        }
+      }
     } else {
       const updated = requestQrTableBillOrWaiter(activeTrackedOrder.id, action, {
         businessType,
         salonGenderMode: initialGender,
       });
-      if (updated) setActiveTrackedOrder(updated);
+      if (updated) {
+        setActiveTrackedOrder(updated);
+        if (storeCode) {
+          const suffix = getModeStorageKeySuffix(businessType, initialGender);
+          void pushQrSelfOrderRemote(updated, suffix);
+        }
+      }
     }
     setActionToast(
       action === 'bill'

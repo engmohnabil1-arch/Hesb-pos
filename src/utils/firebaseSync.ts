@@ -22,6 +22,8 @@ import {
   onSnapshot,
   orderBy,
   query,
+  setDoc,
+  updateDoc,
   where,
   runTransaction,
   serverTimestamp,
@@ -794,6 +796,9 @@ export async function pushWorkspaceToCloud(params: {
   pairedDevices?: PairedPosDevice[];
   hubs?: Record<string, unknown>;
   syncSourceRole?: 'cashier' | 'admin';
+  deletedIds?: Partial<
+    Record<'orders' | 'products' | 'customCategories' | 'recipes' | 'expenses', Set<string> | string[]>
+  >;
 }): Promise<void> {
   const {
     user,
@@ -813,6 +818,7 @@ export async function pushWorkspaceToCloud(params: {
     pairedDevices = [],
     hubs,
     syncSourceRole = 'admin',
+    deletedIds,
   } = params;
   const workspaceId = getActiveStoreCloudCode(user.uid);
   const docPath = `workspaces/${workspaceId}`;
@@ -821,18 +827,6 @@ export async function pushWorkspaceToCloud(params: {
   const safeBrand = (brandName || 'Simple Serve POS').slice(0, 120);
   const safeBranch = sanitizeId(branchId || 'b1', 64);
   const safeEmail = (user.email || 'owner@example.com').slice(0, 254);
-
-  const validOrders = orders.filter((o) => isOrderCountableSale(o));
-  const totalRevenue = roundMoney(
-    Math.max(
-      0,
-      validOrders.reduce((s, o) => addMoney(s, getEffectiveOrderTotal(o)), 0)
-    )
-  );
-  const activeTicketsCount = Math.max(
-    0,
-    kdsTickets.filter((t) => t.status !== 'delivered').length
-  );
 
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return;
@@ -873,9 +867,8 @@ export async function pushWorkspaceToCloud(params: {
         ? (existingSnap.data()?.syncPayload as WorkspaceCloudPayload | undefined)
         : undefined;
 
-      // Reassemble previous sharded products/pairedDevices if Cashier needs Master Catalog
+      // Reassemble previous sharded payload for ALL roles so existing records (orders, Z-reports, expenses, catalog) are never truncated
       if (
-        syncSourceRole === 'cashier' &&
         existingPayload &&
         Number(existingPayload.overflowChunkCount || 0) > 0 &&
         existingPayload.overflowVersion
@@ -890,22 +883,53 @@ export async function pushWorkspaceToCloud(params: {
             .map((d) => d.data())
             .filter((cd) => Number(cd.version) === Number(existingPayload?.overflowVersion))
             .sort((a, b) => Number(a.chunkIndex || 0) - Number(b.chunkIndex || 0));
-          const rebuiltProducts: Product[] = [];
-          const rebuiltDevices: PairedPosDevice[] = [];
-          for (const cd of matchingDocs) {
-            if (cd.collectionName === 'products' && Array.isArray(cd.items)) {
-              rebuiltProducts.push(...(cd.items as Product[]));
-            } else if (cd.collectionName === 'pairedDevices' && Array.isArray(cd.items)) {
-              rebuiltDevices.push(...(cd.items as PairedPosDevice[]));
+          const chunkedFields = Array.isArray(existingPayload.chunkedFields)
+            ? existingPayload.chunkedFields
+            : [];
+          const rebuilt = { ...existingPayload } as WorkspaceCloudPayload;
+          for (const fieldName of chunkedFields) {
+            if (fieldName === 'hubs') {
+              rebuilt.hubs = {};
+            } else {
+              (rebuilt as unknown as Record<string, unknown>)[fieldName] = [];
             }
           }
-          existingPayload = {
-            ...existingPayload,
-            products:
-              rebuiltProducts.length > 0 ? rebuiltProducts : existingPayload.products,
-            pairedDevices:
-              rebuiltDevices.length > 0 ? rebuiltDevices : existingPayload.pairedDevices,
-          };
+          const slicedHubBuckets: Record<
+            string,
+            Array<{ sliceIndex: number; items: unknown[] }>
+          > = {};
+          for (const cd of matchingDocs) {
+            const colName = String(cd.collectionName || '');
+            const items = Array.isArray(cd.items) ? cd.items : [];
+            if (colName === 'hubs') {
+              const targetHubs = (rebuilt.hubs || {}) as Record<string, unknown>;
+              for (const entry of items as Array<Record<string, unknown>>) {
+                const hubKey = typeof entry.hubKey === 'string' ? entry.hubKey : '';
+                if (!hubKey) continue;
+                if (Array.isArray(entry.itemsSlice)) {
+                  if (!slicedHubBuckets[hubKey]) slicedHubBuckets[hubKey] = [];
+                  slicedHubBuckets[hubKey].push({
+                    sliceIndex: Number(entry.sliceIndex || 0),
+                    items: entry.itemsSlice,
+                  });
+                } else if ('value' in entry) {
+                  targetHubs[hubKey] = entry.value;
+                }
+              }
+              rebuilt.hubs = targetHubs;
+            } else if (colName) {
+              const prevArr = (rebuilt as unknown as Record<string, unknown>)[colName];
+              (rebuilt as unknown as Record<string, unknown>)[colName] = Array.isArray(prevArr)
+                ? [...prevArr, ...items]
+                : [...items];
+            }
+          }
+          for (const [hubKey, slices] of Object.entries(slicedHubBuckets)) {
+            slices.sort((a, b) => a.sliceIndex - b.sliceIndex);
+            rebuilt.hubs = rebuilt.hubs || {};
+            rebuilt.hubs[hubKey] = slices.flatMap((s) => s.items);
+          }
+          existingPayload = rebuilt;
         } catch {
           // fallback to parent fields if chunk read fails
         }
@@ -913,17 +937,98 @@ export async function pushWorkspaceToCloud(params: {
 
       previousChunkCount = Number(existingPayload?.overflowChunkCount || 0);
 
+      const toDeadSet = (raw?: Set<string> | string[]): Set<string> | undefined => {
+        if (!raw) return undefined;
+        return raw instanceof Set ? raw : new Set(raw);
+      };
+      const deadOrders = toDeadSet(deletedIds?.orders);
+      const deadProducts = toDeadSet(deletedIds?.products);
+      const deadExpenses = toDeadSet(deletedIds?.expenses);
+
+      const mergeByIdPreferredLocal = <T extends { id?: string }>(
+        localArr: T[],
+        cloudArr: unknown,
+        dead?: Set<string>
+      ): T[] => {
+        const byId = new Map<string, T>();
+        for (const item of localArr) {
+          if (item && typeof item === 'object' && typeof item.id === 'string') {
+            if (!dead || !dead.has(item.id)) {
+              byId.set(item.id, item);
+            }
+          }
+        }
+        if (Array.isArray(cloudArr)) {
+          for (const item of cloudArr as T[]) {
+            if (
+              item &&
+              typeof item === 'object' &&
+              typeof item.id === 'string' &&
+              !byId.has(item.id) &&
+              !(dead && dead.has(item.id))
+            ) {
+              byId.set(item.id, item);
+            }
+          }
+        }
+        return Array.from(byId.values());
+      };
+
+      // Append-only union for Shift Z-Reports: existing closed Z-Reports are preserved immutably
+      const mergeZReportsAppendOnly = (
+        localReports: ShiftZReport[],
+        cloudReports: unknown
+      ): ShiftZReport[] => {
+        const byId = new Map<string, ShiftZReport>();
+        if (Array.isArray(cloudReports)) {
+          for (const r of cloudReports as ShiftZReport[]) {
+            if (r && typeof r === 'object' && typeof r.id === 'string') {
+              byId.set(r.id, r);
+            }
+          }
+        }
+        for (const r of localReports) {
+          if (r && typeof r === 'object' && typeof r.id === 'string' && !byId.has(r.id)) {
+            byId.set(r.id, r);
+          }
+        }
+        return Array.from(byId.values());
+      };
+
+      const mergedOrders = mergeByIdPreferredLocal(orders, existingPayload?.orders, deadOrders);
+      const mergedKdsTickets = mergeByIdPreferredLocal(kdsTickets, existingPayload?.kdsTickets);
+      const mergedTables = mergeByIdPreferredLocal(tables, existingPayload?.tables);
+      const mergedExpenses = mergeByIdPreferredLocal(
+        expenses,
+        existingPayload?.expenses,
+        deadExpenses
+      );
+      const mergedZReports = mergeZReportsAppendOnly(zReports, existingPayload?.zReports);
+      const mergedSuppliers = mergeByIdPreferredLocal(suppliers, existingPayload?.suppliers);
+      const mergedEmployees = mergeByIdPreferredLocal(employees, existingPayload?.employees);
+      const mergedWholesaleCustomers = mergeByIdPreferredLocal(
+        wholesaleCustomers,
+        existingPayload?.wholesaleCustomers
+      );
+      const mergedDeliveryCustomers = mergeByIdPreferredLocal(
+        deliveryCustomers,
+        existingPayload?.deliveryCustomers
+      );
+      const mergedDrivers = mergeByIdPreferredLocal(drivers, existingPayload?.drivers);
+
       const mergedProducts =
         syncSourceRole === 'cashier' &&
         existingPayload?.products &&
         existingPayload.products.length > 0
-          ? existingPayload.products.map((adminProd) => {
-              const localProd = products.find((p) => p.id === adminProd.id);
-              return localProd
-                ? { ...adminProd, stock: localProd.stock }
-                : adminProd;
-            })
-          : products;
+          ? existingPayload.products
+              .filter((p) => !(deadProducts && deadProducts.has(p.id)))
+              .map((adminProd) => {
+                const localProd = products.find((p) => p.id === adminProd.id);
+                return localProd
+                  ? { ...adminProd, stock: localProd.stock, branchStocks: localProd.branchStocks ?? adminProd.branchStocks }
+                  : adminProd;
+              })
+          : mergeByIdPreferredLocal(products, existingPayload?.products, deadProducts);
 
       const mergedDevices =
         syncSourceRole === 'cashier' &&
@@ -940,21 +1045,33 @@ export async function pushWorkspaceToCloud(params: {
                   }
                 : d;
             })
-          : pairedDevices;
+          : mergeByIdPreferredLocal(pairedDevices, existingPayload?.pairedDevices);
+
+      const mergedValidOrders = mergedOrders.filter((o) => isOrderCountableSale(o));
+      const mergedTotalRevenue = roundMoney(
+        Math.max(
+          0,
+          mergedValidOrders.reduce((s, o) => addMoney(s, getEffectiveOrderTotal(o)), 0)
+        )
+      );
+      const mergedActiveTicketsCount = Math.max(
+        0,
+        mergedKdsTickets.filter((t) => t.status !== 'delivered').length
+      );
 
       // Full uncapped datasets cleaned of undefined values and oversized base64 data URIs
       const fullPayload: WorkspaceCloudPayload = stripUndefinedDeep({
-        orders,
-        kdsTickets,
-        tables,
+        orders: mergedOrders,
+        kdsTickets: mergedKdsTickets,
+        tables: mergedTables,
         products: mergedProducts,
-        expenses,
-        zReports,
-        suppliers,
-        employees,
-        wholesaleCustomers,
-        deliveryCustomers,
-        drivers,
+        expenses: mergedExpenses,
+        zReports: mergedZReports,
+        suppliers: mergedSuppliers,
+        employees: mergedEmployees,
+        wholesaleCustomers: mergedWholesaleCustomers,
+        deliveryCustomers: mergedDeliveryCustomers,
+        drivers: mergedDrivers,
         pairedDevices: mergedDevices,
         hubs: effectiveHubs,
         overflowChunkCount: 0,
@@ -990,9 +1107,9 @@ export async function pushWorkspaceToCloud(params: {
           ownerEmail: safeEmail,
           brandName: safeBrand,
           branchId: safeBranch,
-          ordersCount: Math.max(0, orders.length),
-          totalRevenue,
-          activeTicketsCount,
+          ordersCount: Math.max(0, mergedOrders.length),
+          totalRevenue: mergedTotalRevenue,
+          activeTicketsCount: mergedActiveTicketsCount,
           syncPayload: parentPayload,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -1002,9 +1119,9 @@ export async function pushWorkspaceToCloud(params: {
           ownerEmail: safeEmail,
           brandName: safeBrand,
           branchId: safeBranch,
-          ordersCount: Math.max(0, orders.length),
-          totalRevenue,
-          activeTicketsCount,
+          ordersCount: Math.max(0, mergedOrders.length),
+          totalRevenue: mergedTotalRevenue,
+          activeTicketsCount: mergedActiveTicketsCount,
           syncPayload: parentPayload,
           updatedAt: serverTimestamp(),
         });
@@ -1487,7 +1604,7 @@ export interface StoreOutboxEventItem {
   payload: unknown;
 }
 
-const ensuredStoreCache = new Map<string, number>();
+const ensuredStoreCache = new Map<string, { atMs: number; storeId: string; storeOwnerId: string }>();
 
 export function getOrCreateLocalTerminalDeviceId(): string {
   try {
@@ -1570,19 +1687,19 @@ export function enqueueStoreOutboxEvent(item: Omit<StoreOutboxEventItem, 'create
   writeOutboxQueue(deduped);
 }
 
-export async function ensureStoreProfileExists(params: {
+export async function ensureStoreContextExists(params: {
   user: User;
   brandName: string;
   businessType: string;
   activeBranchesCount?: number;
-}): Promise<string> {
+}): Promise<{ storeId: string; storeOwnerId: string }> {
   const { user, brandName, businessType, activeBranchesCount = 1 } = params;
   const uid = sanitizeId(user.uid, 128);
   const storeId = getActiveStoreCloudCode(uid);
   const cacheKey = `${uid}:${storeId}:${brandName}:${businessType}`;
-  const lastEnsuredAt = ensuredStoreCache.get(cacheKey);
-  if (lastEnsuredAt && Date.now() - lastEnsuredAt < 5 * 60 * 1000) {
-    return storeId;
+  const cached = ensuredStoreCache.get(cacheKey);
+  if (cached && Date.now() - cached.atMs < 5 * 60 * 1000) {
+    return { storeId: cached.storeId, storeOwnerId: cached.storeOwnerId };
   }
 
   const storeRef = doc(db, 'stores', storeId);
@@ -1590,6 +1707,7 @@ export async function ensureStoreProfileExists(params: {
   const safeBrand = (brandName || 'حِسبة POS').trim().slice(0, 120) || 'حِسبة POS';
   const safeBiz = (businessType || 'restaurant_cafe').trim().slice(0, 64) || 'restaurant_cafe';
   const safeBranches = Math.max(1, Number(activeBranchesCount) || 1);
+  let resolvedOwnerId = uid;
 
   await runTransaction(db, async (tx) => {
     const snap = await tx.get(storeRef);
@@ -1604,12 +1722,15 @@ export async function ensureStoreProfileExists(params: {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
+      resolvedOwnerId = uid;
     } else {
       const existingData = snap.data();
+      resolvedOwnerId = String(existingData.ownerId || uid);
       if (
-        existingData.brandName !== safeBrand ||
-        existingData.businessType !== safeBiz ||
-        existingData.activeBranchesCount !== safeBranches
+        resolvedOwnerId === uid &&
+        (existingData.brandName !== safeBrand ||
+          existingData.businessType !== safeBiz ||
+          existingData.activeBranchesCount !== safeBranches)
       ) {
         tx.update(storeRef, {
           ownerEmail: safeEmail,
@@ -1622,8 +1743,18 @@ export async function ensureStoreProfileExists(params: {
     }
   });
 
-  ensuredStoreCache.set(cacheKey, Date.now());
-  return storeId;
+  ensuredStoreCache.set(cacheKey, { atMs: Date.now(), storeId, storeOwnerId: resolvedOwnerId });
+  return { storeId, storeOwnerId: resolvedOwnerId };
+}
+
+export async function ensureStoreProfileExists(params: {
+  user: User;
+  brandName: string;
+  businessType: string;
+  activeBranchesCount?: number;
+}): Promise<string> {
+  const ctx = await ensureStoreContextExists(params);
+  return ctx.storeId;
 }
 
 export async function pushStoreOrderRealtime(params: {
@@ -1648,8 +1779,11 @@ export async function pushStoreOrderRealtime(params: {
   }
 
   try {
-    const uid = sanitizeId(user.uid, 128);
-    const storeId = await ensureStoreProfileExists({ user, brandName, businessType });
+    const { storeId, storeOwnerId } = await ensureStoreContextExists({
+      user,
+      brandName,
+      businessType,
+    });
     const orderRef = doc(db, 'stores', storeId, 'orders', orderId);
     const createdIso = (order.createdAtIso && order.createdAtIso.length >= 10
       ? order.createdAtIso
@@ -1692,11 +1826,135 @@ export async function pushStoreOrderRealtime(params: {
           )
         : 1;
     const rawOrderTotal = Math.max(0, Number(order.total) || 0);
-    const effectiveTotal = roundMoney(Math.max(0, getEffectiveOrderTotal(order)));
-    const cashCollected = roundMoney(Math.max(0, getOrderCashCollection(order)));
-    const cardCollected = roundMoney(Math.max(0, getOrderCardCollection(order)));
-    const walletCollected = roundMoney(Math.max(0, getOrderWalletCollection(order)));
-    const creditCollected = roundMoney(Math.max(0, getOrderCreditReceivable(order)));
+    const isCountable = isOrderCountableSale(order);
+    const isFullRefund = !order.isRefundCreditNote && safeStatus === 'refunded';
+    const partialRefundAmount = roundMoney(Math.max(0, Number(order.partialRefundAmount) || 0));
+    const partialRefundTaxAmount = roundMoney(
+      Math.max(0, Number(order.partialRefundTaxAmount) || 0)
+    );
+    const partialRefundCashOutflow = roundMoney(
+      Math.max(0, Number(order.partialRefundCashOutflow) || 0)
+    );
+    const exchangeAdditionalCash = roundMoney(
+      Math.max(0, Number(order.exchangeAdditionalCash) || 0)
+    );
+
+    const netTotal = isCountable ? roundMoney(Math.max(0, getEffectiveOrderTotal(order))) : 0;
+    const cashCollected = isCountable ? roundMoney(Math.max(0, getOrderCashCollection(order))) : 0;
+    const cardCollected = isCountable ? roundMoney(Math.max(0, getOrderCardCollection(order))) : 0;
+    const walletCollected = isCountable
+      ? roundMoney(Math.max(0, getOrderWalletCollection(order)))
+      : 0;
+    const creditCollected = isCountable
+      ? roundMoney(Math.max(0, getOrderCreditReceivable(order)))
+      : 0;
+
+    const nextContrib = {
+      totalSales: netTotal,
+      cashSales: cashCollected,
+      cardSales: cardCollected,
+      walletSales: walletCollected,
+      creditSales: creditCollected,
+      refundsTotal: isFullRefund
+        ? rawOrderTotal
+        : !order.isRefundCreditNote && partialRefundAmount > 0
+        ? partialRefundAmount
+        : 0,
+      ordersCount: isCountable ? 1 : 0,
+      refundsCount: isFullRefund || (!order.isRefundCreditNote && partialRefundAmount > 0) ? 1 : 0,
+    };
+
+    const computePrevOrderContribution = (prevDoc: Record<string, unknown> | null) => {
+      if (!prevDoc) {
+        return {
+          totalSales: 0,
+          cashSales: 0,
+          cardSales: 0,
+          walletSales: 0,
+          creditSales: 0,
+          refundsTotal: 0,
+          ordersCount: 0,
+          refundsCount: 0,
+        };
+      }
+      const pStatus = String(prevDoc.status || 'completed');
+      const pTotal = Math.max(0, Number(prevDoc.total || 0));
+      const pPartialRefund = Math.max(0, Number(prevDoc.partialRefundAmount || 0));
+      const pIsRefunded = pStatus === 'refunded';
+
+      if (typeof prevDoc.netTotal === 'number') {
+        return {
+          totalSales: pStatus === 'completed' ? Math.max(0, Number(prevDoc.netTotal || 0)) : 0,
+          cashSales: pStatus === 'completed' ? Math.max(0, Number(prevDoc.cashCollected || 0)) : 0,
+          cardSales: pStatus === 'completed' ? Math.max(0, Number(prevDoc.cardCollected || 0)) : 0,
+          walletSales:
+            pStatus === 'completed' ? Math.max(0, Number(prevDoc.walletCollected || 0)) : 0,
+          creditSales:
+            pStatus === 'completed' ? Math.max(0, Number(prevDoc.creditCollected || 0)) : 0,
+          refundsTotal: pIsRefunded ? pTotal : pPartialRefund,
+          ordersCount: pStatus === 'completed' ? 1 : 0,
+          refundsCount: pIsRefunded || pPartialRefund > 0 ? 1 : 0,
+        };
+      }
+
+      // Legacy order document without cached netTotal/tender fields
+      if (pStatus === 'pending') {
+        return {
+          totalSales: 0,
+          cashSales: 0,
+          cardSales: 0,
+          walletSales: 0,
+          creditSales: 0,
+          refundsTotal: 0,
+          ordersCount: 0,
+          refundsCount: 0,
+        };
+      }
+      if (pIsRefunded) {
+        return {
+          totalSales: 0,
+          cashSales: 0,
+          cardSales: 0,
+          walletSales: 0,
+          creditSales: 0,
+          refundsTotal: pTotal,
+          ordersCount: 0,
+          refundsCount: 1,
+        };
+      }
+      const pm = String(prevDoc.paymentMethod || 'cash');
+      return {
+        totalSales: pTotal,
+        cashSales: pm === 'cash' ? pTotal : 0,
+        cardSales: pm === 'card' || pm === 'mada' || pm === 'visa' ? pTotal : 0,
+        walletSales:
+          pm === 'wallet' || pm === 'instapay' || pm === 'vodafone_cash' ? pTotal : 0,
+        creditSales: pm === 'credit' ? pTotal : 0,
+        refundsTotal: 0,
+        ordersCount: 1,
+        refundsCount: 0,
+      };
+    };
+
+    const paymentMethodClean = String(order.paymentMethod || 'cash').slice(0, 40) || 'cash';
+    const orderEventUpdates: Record<string, unknown> = {
+      status: safeStatus,
+      paymentMethod: paymentMethodClean,
+      netTotal,
+      cashCollected,
+      cardCollected,
+      walletCollected,
+      creditCollected,
+      partialRefundAmount,
+      partialRefundTaxAmount,
+      partialRefundCashOutflow,
+      exchangeAdditionalCash,
+      ...(order.refundedAtIso ? { refundedAtIso: String(order.refundedAtIso).slice(0, 40) } : {}),
+      ...(order.partialRefundAtIso
+        ? { partialRefundAtIso: String(order.partialRefundAtIso).slice(0, 40) }
+        : {}),
+      updatedAt: serverTimestamp(),
+    };
 
     await runTransaction(db, async (tx) => {
       const [existingOrderSnap, existingSummarySnap] = await Promise.all([
@@ -1705,18 +1963,21 @@ export async function pushStoreOrderRealtime(params: {
       ]);
 
       const wasAlreadyCreated = existingOrderSnap.exists();
-      const prevStatus = wasAlreadyCreated ? String(existingOrderSnap.data()?.status || '') : '';
+      const prevDocData = wasAlreadyCreated
+        ? (existingOrderSnap.data() as Record<string, unknown>)
+        : null;
+      const prevContrib = computePrevOrderContribution(prevDocData);
 
       if (!wasAlreadyCreated) {
         tx.set(orderRef, {
-          ownerId: uid,
+          ownerId: storeOwnerId,
           storeId,
           orderId,
           orderNumber: String(order.orderNumber || orderId).slice(0, 64) || orderId,
           branchName: String(order.branch || 'الفرع الرئيسي').slice(0, 120) || 'الفرع الرئيسي',
           cashierName: String(order.cashierName || 'الكاشير').slice(0, 120) || 'الكاشير',
           orderType: safeOrderType,
-          paymentMethod: String(order.paymentMethod || 'cash').slice(0, 40) || 'cash',
+          paymentMethod: paymentMethodClean,
           status: safeStatus,
           subtotal: Math.max(0, Number(order.subtotal) || rawOrderTotal),
           taxAmount: Math.max(0, Number(order.taxAmount) || 0),
@@ -1727,24 +1988,13 @@ export async function pushStoreOrderRealtime(params: {
           customerName: String(order.customerName || '').slice(0, 120),
           createdAtIso: createdIso,
           createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
+          ...orderEventUpdates,
         });
       } else {
-        tx.update(orderRef, {
-          status: safeStatus,
-          paymentMethod: String(order.paymentMethod || 'cash').slice(0, 40) || 'cash',
-          updatedAt: serverTimestamp(),
-        });
+        tx.update(orderRef, orderEventUpdates);
       }
 
       const prevSum = existingSummarySnap.exists() ? existingSummarySnap.data() : null;
-      const shouldAddSale =
-        isOrderCountableSale(order) && (!wasAlreadyCreated || prevStatus === 'pending');
-      const shouldRecordRefund =
-        (isRefundTransition || safeStatus === 'refunded') &&
-        prevStatus !== 'refunded' &&
-        !order.isRefundCreditNote;
-
       const prevTotalSales = Math.max(0, Number(prevSum?.totalSales || 0));
       const prevCash = Math.max(0, Number(prevSum?.cashSales || 0));
       const prevCard = Math.max(0, Number(prevSum?.cardSales || 0));
@@ -1755,17 +2005,23 @@ export async function pushStoreOrderRealtime(params: {
       const prevOrdersCount = Math.max(0, Number(prevSum?.ordersCount || 0));
       const prevRefundsCount = Math.max(0, Number(prevSum?.refundsCount || 0));
 
+      const applyDelta = (base: number, nextV: number, prevV: number) =>
+        roundMoney(Math.max(0, base + (nextV - prevV)));
+
       const nextSummaryFields = {
         branchName: String(order.branch || prevSum?.branchName || 'الفرع الرئيسي').slice(0, 120),
-        totalSales: shouldAddSale ? addMoney(prevTotalSales, effectiveTotal) : prevTotalSales,
-        cashSales: shouldAddSale ? addMoney(prevCash, cashCollected) : prevCash,
-        cardSales: shouldAddSale ? addMoney(prevCard, cardCollected) : prevCard,
-        walletSales: shouldAddSale ? addMoney(prevWallet, walletCollected) : prevWallet,
-        creditSales: shouldAddSale ? addMoney(prevCredit, creditCollected) : prevCredit,
+        totalSales: applyDelta(prevTotalSales, nextContrib.totalSales, prevContrib.totalSales),
+        cashSales: applyDelta(prevCash, nextContrib.cashSales, prevContrib.cashSales),
+        cardSales: applyDelta(prevCard, nextContrib.cardSales, prevContrib.cardSales),
+        walletSales: applyDelta(prevWallet, nextContrib.walletSales, prevContrib.walletSales),
+        creditSales: applyDelta(prevCredit, nextContrib.creditSales, prevContrib.creditSales),
         expensesTotal: prevExpenses,
-        refundsTotal: shouldRecordRefund ? addMoney(prevRefunds, rawOrderTotal) : prevRefunds,
-        ordersCount: shouldAddSale ? prevOrdersCount + 1 : prevOrdersCount,
-        refundsCount: shouldRecordRefund ? prevRefundsCount + 1 : prevRefundsCount,
+        refundsTotal: applyDelta(prevRefunds, nextContrib.refundsTotal, prevContrib.refundsTotal),
+        ordersCount: Math.max(0, prevOrdersCount + (nextContrib.ordersCount - prevContrib.ordersCount)),
+        refundsCount: Math.max(
+          0,
+          prevRefundsCount + (nextContrib.refundsCount - prevContrib.refundsCount)
+        ),
         lastOrderNumber: String(order.orderNumber || prevSum?.lastOrderNumber || '').slice(0, 64),
         lastEventAtIso: new Date().toISOString().slice(0, 40),
         updatedAt: serverTimestamp(),
@@ -1773,7 +2029,7 @@ export async function pushStoreOrderRealtime(params: {
 
       if (!existingSummarySnap.exists()) {
         tx.set(summaryRef, {
-          ownerId: uid,
+          ownerId: storeOwnerId,
           storeId,
           dateKey,
           ...nextSummaryFields,
@@ -1826,15 +2082,18 @@ export async function pushStoreZReportRealtime(params: {
   }
 
   try {
-    const uid = sanitizeId(user.uid, 128);
-    const storeId = await ensureStoreProfileExists({ user, brandName, businessType });
+    const { storeId, storeOwnerId } = await ensureStoreContextExists({
+      user,
+      brandName,
+      businessType,
+    });
     const reportRef = doc(db, 'stores', storeId, 'z_reports', reportId);
 
     await runTransaction(db, async (tx) => {
       const snap = await tx.get(reportRef);
       if (snap.exists()) return; // Immutable append-only Z-Report per rules
       tx.set(reportRef, {
-        ownerId: uid,
+        ownerId: storeOwnerId,
         storeId,
         reportId,
         shiftNumber: String(report.shiftNumber || reportId).slice(0, 64) || reportId,
@@ -1902,8 +2161,11 @@ export async function pushStoreExpenseRealtime(params: {
   }
 
   try {
-    const uid = sanitizeId(user.uid, 128);
-    const storeId = await ensureStoreProfileExists({ user, brandName, businessType });
+    const { storeId, storeOwnerId } = await ensureStoreContextExists({
+      user,
+      brandName,
+      businessType,
+    });
     const expRef = doc(db, 'stores', storeId, 'expenses', expenseId);
     const dateKey = getDateKeyFromIso(expense.date);
     const summaryRef = doc(db, 'stores', storeId, 'daily_summaries', dateKey);
@@ -1915,7 +2177,7 @@ export async function pushStoreExpenseRealtime(params: {
 
       if (!expSnap.exists()) {
         tx.set(expRef, {
-          ownerId: uid,
+          ownerId: storeOwnerId,
           storeId,
           expenseId,
           title: String(expense.title || 'مصروف تشغيل').slice(0, 200) || 'مصروف تشغيل',
@@ -1945,7 +2207,7 @@ export async function pushStoreExpenseRealtime(params: {
 
       if (!sumSnap.exists()) {
         tx.set(summaryRef, {
-          ownerId: uid,
+          ownerId: storeOwnerId,
           storeId,
           dateKey,
           branchName: String(expense.branch || 'الفرع الرئيسي').slice(0, 120),
@@ -2012,8 +2274,11 @@ export async function pushStoreAuditLogRealtime(params: {
   }
 
   try {
-    const uid = sanitizeId(user.uid, 128);
-    const storeId = await ensureStoreProfileExists({ user, brandName, businessType });
+    const { storeId, storeOwnerId } = await ensureStoreContextExists({
+      user,
+      brandName,
+      businessType,
+    });
     const logRef = doc(db, 'stores', storeId, 'audit_logs', logId);
     const createdAtIso = new Date().toISOString().slice(0, 40);
 
@@ -2021,7 +2286,7 @@ export async function pushStoreAuditLogRealtime(params: {
       const snap = await tx.get(logRef);
       if (snap.exists()) return;
       tx.set(logRef, {
-        ownerId: uid,
+        ownerId: storeOwnerId,
         storeId,
         logId,
         actionType: String(entry.actionType || 'void_item').slice(0, 48) || 'void_item',
@@ -2085,8 +2350,11 @@ export async function pushDeviceHeartbeatRealtime(params: {
   if (typeof navigator !== 'undefined' && !navigator.onLine) return;
 
   try {
-    const uid = sanitizeId(user.uid, 128);
-    const storeId = await ensureStoreProfileExists({ user, brandName, businessType });
+    const { storeId, storeOwnerId } = await ensureStoreContextExists({
+      user,
+      brandName,
+      businessType,
+    });
     const cleanDevId = sanitizeId(deviceId, 128);
     const devRef = doc(db, 'stores', storeId, 'devices', cleanDevId);
 
@@ -2105,7 +2373,7 @@ export async function pushDeviceHeartbeatRealtime(params: {
       };
       if (!snap.exists()) {
         tx.set(devRef, {
-          ownerId: uid,
+          ownerId: storeOwnerId,
           storeId,
           deviceId: cleanDevId,
           ...fields,
@@ -2275,9 +2543,12 @@ function incrementalFeed<T>(
 export function subscribeToStoreRealtimeFeed(
   user: User,
   onFeedUpdate: (partial: Partial<StoreRealtimeFeedState>) => void,
-  onErrorCallback?: (err: string) => void
+  onErrorCallback?: (err: string) => void,
+  options?: { ownerId?: string; staffRole?: CloudStaffRole | 'owner' }
 ): () => void {
   const uid = sanitizeId(user.uid, 128);
+  const feedOwnerId = sanitizeId(options?.ownerId || uid, 128);
+  const role: CloudStaffRole | 'owner' = options?.staffRole || 'owner';
   const storeId = getActiveStoreCloudCode(uid);
   const summariesCache = new Map<string, StoreDailySummary>();
   const ordersCache = new Map<string, Order>();
@@ -2285,6 +2556,13 @@ export function subscribeToStoreRealtimeFeed(
   const expensesCache = new Map<string, Expense>();
   const auditLogsCache = new Map<string, AuditLogEntry>();
   const devicesCache = new Map<string, StoreDeviceHeartbeat>();
+
+  const canReadDailySummaries =
+    role === 'owner' || role === 'manager' || role === 'accountant' || role === 'cashier';
+  const canReadZReports = role === 'owner' || role === 'manager' || role === 'accountant';
+  const canReadExpenses = role === 'owner' || role === 'manager' || role === 'accountant';
+  const canReadAuditLogs = role === 'owner' || role === 'manager' || role === 'accountant';
+  const canReadDevices = role === 'owner' || role === 'manager';
 
   const handleSubErr = (subPath: string) => (error: unknown) => {
     if (isOfflineOrUnavailableError(error)) return;
@@ -2296,46 +2574,52 @@ export function subscribeToStoreRealtimeFeed(
     } catch {}
   };
 
-  const qSummaries = storeFeedQuery(storeId, uid, 'dailySummaries');
-  const unsubSummaries = onSnapshot(
-    qSummaries,
-    (snap) => {
-      const dailySummaries: StoreDailySummary[] = incrementalFeed(snap, summariesCache, (d) => {
-          const data = d.data();
-          return {
-            ownerId: String(data.ownerId || uid),
-            storeId: String(data.storeId || storeId),
-            dateKey: String(data.dateKey || d.id),
-            branchName: String(data.branchName || 'الفرع الرئيسي'),
-            totalSales: Number(data.totalSales || 0),
-            cashSales: Number(data.cashSales || 0),
-            cardSales: Number(data.cardSales || 0),
-            walletSales: Number(data.walletSales || 0),
-            creditSales: Number(data.creditSales || 0),
-            expensesTotal: Number(data.expensesTotal || 0),
-            refundsTotal: Number(data.refundsTotal || 0),
-            ordersCount: Number(data.ordersCount || 0),
-            refundsCount: Number(data.refundsCount || 0),
-            lastOrderNumber: String(data.lastOrderNumber || ''),
-            lastEventAtIso: String(data.lastEventAtIso || new Date().toISOString()),
-          };
-        })
-        .sort((a, b) => b.dateKey.localeCompare(a.dateKey));
-      onFeedUpdate({
-        storeId,
-        dailySummaries,
-        feedTruncation: { dailySummaries: snap.size >= FEED_LIMITS.dailySummaries },
-        lastEventAtIso: new Date().toISOString(),
-      });
-    },
-    handleSubErr(`stores/${storeId}/daily_summaries`)
-  );
+  const unsubs: Array<() => void> = [];
 
-  const qOrders = storeFeedQuery(storeId, uid, 'orders');
-  const unsubOrders = onSnapshot(
-    qOrders,
-    (snap) => {
-      const recentOrders: Order[] = incrementalFeed(snap, ordersCache, (d) => {
+  if (canReadDailySummaries) {
+    const qSummaries = storeFeedQuery(storeId, feedOwnerId, 'dailySummaries');
+    unsubs.push(
+      onSnapshot(
+        qSummaries,
+        (snap) => {
+          const dailySummaries: StoreDailySummary[] = incrementalFeed(snap, summariesCache, (d) => {
+            const data = d.data();
+            return {
+              ownerId: String(data.ownerId || feedOwnerId),
+              storeId: String(data.storeId || storeId),
+              dateKey: String(data.dateKey || d.id),
+              branchName: String(data.branchName || 'الفرع الرئيسي'),
+              totalSales: Number(data.totalSales || 0),
+              cashSales: Number(data.cashSales || 0),
+              cardSales: Number(data.cardSales || 0),
+              walletSales: Number(data.walletSales || 0),
+              creditSales: Number(data.creditSales || 0),
+              expensesTotal: Number(data.expensesTotal || 0),
+              refundsTotal: Number(data.refundsTotal || 0),
+              ordersCount: Number(data.ordersCount || 0),
+              refundsCount: Number(data.refundsCount || 0),
+              lastOrderNumber: String(data.lastOrderNumber || ''),
+              lastEventAtIso: String(data.lastEventAtIso || new Date().toISOString()),
+            };
+          }).sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+          onFeedUpdate({
+            storeId,
+            dailySummaries,
+            feedTruncation: { dailySummaries: snap.size >= FEED_LIMITS.dailySummaries },
+            lastEventAtIso: new Date().toISOString(),
+          });
+        },
+        handleSubErr(`stores/${storeId}/daily_summaries`)
+      )
+    );
+  }
+
+  const qOrders = storeFeedQuery(storeId, feedOwnerId, 'orders');
+  unsubs.push(
+    onSnapshot(
+      qOrders,
+      (snap) => {
+        const recentOrders: Order[] = incrementalFeed(snap, ordersCache, (d) => {
           const data = d.data();
           const summaryItems = Array.isArray(data.itemsSummary) ? data.itemsSummary : [];
           return {
@@ -2376,158 +2660,496 @@ export function subscribeToStoreRealtimeFeed(
               },
             })),
           };
-        })
-        .sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
-      onFeedUpdate({
-        storeId,
-        recentOrders,
-        feedTruncation: { orders: snap.size >= FEED_LIMITS.orders },
-        lastEventAtIso: new Date().toISOString(),
-      });
-    },
-    handleSubErr(`stores/${storeId}/orders`)
+        }).sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
+        onFeedUpdate({
+          storeId,
+          recentOrders,
+          feedTruncation: { orders: snap.size >= FEED_LIMITS.orders },
+          lastEventAtIso: new Date().toISOString(),
+        });
+      },
+      handleSubErr(`stores/${storeId}/orders`)
+    )
   );
 
-  const qZReports = storeFeedQuery(storeId, uid, 'zReports');
-  const unsubZReports = onSnapshot(
-    qZReports,
-    (snap) => {
-      const recentZReports: ShiftZReport[] = incrementalFeed(snap, zReportsCache, (d) => {
-          const data = d.data();
-          return {
-            id: String(data.reportId || d.id),
-            shiftNumber: String(data.shiftNumber || ''),
-            date: String(data.dateStr || ''),
-            branch: String(data.branchName || 'الفرع الرئيسي'),
-            cashierName: String(data.cashierName || 'الكاشير'),
-            openingCash: Number(data.openingCash || 0),
-            drawerPayouts: Number(data.drawerPayouts || 0),
-            expectedCash: Number(data.expectedCash || 0),
-            actualCashCounted: Number(data.actualCashCounted || 0),
-            difference: Number(data.cashDifference || 0),
-            visaTotal: Number(data.visaTotal || 0),
-            actualVisaCounted: Number(data.actualVisaCounted || 0),
-            instapayTotal: Number(data.instapayTotal || 0),
-            actualInstapayCounted: Number(data.actualInstapayCounted || 0),
-            totalExpectedAllMethods: Number(data.totalExpectedAllMethods || 0),
-            totalActualAllMethods: Number(data.totalActualAllMethods || 0),
-            totalDifferenceAllMethods: Number(data.totalDifferenceAllMethods || 0),
-            ordersCount: Number(data.ordersCount || 0),
-            totalShiftSales: Number(data.totalShiftSales || 0),
-            refundsTotal: Number(data.refundsTotal || 0),
-            notes: String(data.notes || ''),
-          };
-        })
-        .sort((a, b) => b.id.localeCompare(a.id));
-      onFeedUpdate({
-        storeId,
-        recentZReports,
-        feedTruncation: { zReports: snap.size >= FEED_LIMITS.zReports },
-        lastEventAtIso: new Date().toISOString(),
-      });
-    },
-    handleSubErr(`stores/${storeId}/z_reports`)
-  );
+  if (canReadZReports) {
+    const qZReports = storeFeedQuery(storeId, feedOwnerId, 'zReports');
+    unsubs.push(
+      onSnapshot(
+        qZReports,
+        (snap) => {
+          const recentZReports: ShiftZReport[] = incrementalFeed(snap, zReportsCache, (d) => {
+            const data = d.data();
+            return {
+              id: String(data.reportId || d.id),
+              shiftNumber: String(data.shiftNumber || ''),
+              date: String(data.dateStr || ''),
+              branch: String(data.branchName || 'الفرع الرئيسي'),
+              cashierName: String(data.cashierName || 'الكاشير'),
+              openingCash: Number(data.openingCash || 0),
+              drawerPayouts: Number(data.drawerPayouts || 0),
+              expectedCash: Number(data.expectedCash || 0),
+              actualCashCounted: Number(data.actualCashCounted || 0),
+              difference: Number(data.cashDifference || 0),
+              visaTotal: Number(data.visaTotal || 0),
+              actualVisaCounted: Number(data.actualVisaCounted || 0),
+              instapayTotal: Number(data.instapayTotal || 0),
+              actualInstapayCounted: Number(data.actualInstapayCounted || 0),
+              totalExpectedAllMethods: Number(data.totalExpectedAllMethods || 0),
+              totalActualAllMethods: Number(data.totalActualAllMethods || 0),
+              totalDifferenceAllMethods: Number(data.totalDifferenceAllMethods || 0),
+              ordersCount: Number(data.ordersCount || 0),
+              totalShiftSales: Number(data.totalShiftSales || 0),
+              refundsTotal: Number(data.refundsTotal || 0),
+              notes: String(data.notes || ''),
+            };
+          }).sort((a, b) => b.id.localeCompare(a.id));
+          onFeedUpdate({
+            storeId,
+            recentZReports,
+            feedTruncation: { zReports: snap.size >= FEED_LIMITS.zReports },
+            lastEventAtIso: new Date().toISOString(),
+          });
+        },
+        handleSubErr(`stores/${storeId}/z_reports`)
+      )
+    );
+  }
 
-  const qExpenses = storeFeedQuery(storeId, uid, 'expenses');
-  const unsubExpenses = onSnapshot(
-    qExpenses,
-    (snap) => {
-      const recentExpenses: Expense[] = incrementalFeed(snap, expensesCache, (d) => {
-          const data = d.data();
-          return {
-            id: String(data.expenseId || d.id),
-            title: String(data.title || 'مصروف'),
-            category: String(data.category || 'utilities'),
-            amount: Number(data.amount || 0),
-            date: String(data.dateStr || ''),
-            branch: String(data.branchName || 'الفرع الرئيسي'),
-            paymentMethod: String(data.paymentMethod || 'خزينة الدرج'),
-            approvedBy: String(data.approvedBy || 'الإدارة'),
-            isEdited: Boolean(data.isEdited),
-          };
-        })
-        .sort((a, b) => b.id.localeCompare(a.id));
-      onFeedUpdate({
-        storeId,
-        recentExpenses,
-        feedTruncation: { expenses: snap.size >= FEED_LIMITS.expenses },
-        lastEventAtIso: new Date().toISOString(),
-      });
-    },
-    handleSubErr(`stores/${storeId}/expenses`)
-  );
+  if (canReadExpenses) {
+    const qExpenses = storeFeedQuery(storeId, feedOwnerId, 'expenses');
+    unsubs.push(
+      onSnapshot(
+        qExpenses,
+        (snap) => {
+          const recentExpenses: Expense[] = incrementalFeed(snap, expensesCache, (d) => {
+            const data = d.data();
+            return {
+              id: String(data.expenseId || d.id),
+              title: String(data.title || 'مصروف'),
+              category: String(data.category || 'utilities'),
+              amount: Number(data.amount || 0),
+              date: String(data.dateStr || ''),
+              branch: String(data.branchName || 'الفرع الرئيسي'),
+              paymentMethod: String(data.paymentMethod || 'خزينة الدرج'),
+              approvedBy: String(data.approvedBy || 'الإدارة'),
+              isEdited: Boolean(data.isEdited),
+            };
+          }).sort((a, b) => b.id.localeCompare(a.id));
+          onFeedUpdate({
+            storeId,
+            recentExpenses,
+            feedTruncation: { expenses: snap.size >= FEED_LIMITS.expenses },
+            lastEventAtIso: new Date().toISOString(),
+          });
+        },
+        handleSubErr(`stores/${storeId}/expenses`)
+      )
+    );
+  }
 
-  const qAuditLogs = storeFeedQuery(storeId, uid, 'auditLogs');
-  const unsubAuditLogs = onSnapshot(
-    qAuditLogs,
-    (snap) => {
-      const recentAuditLogs: AuditLogEntry[] = incrementalFeed(snap, auditLogsCache, (d) => {
-          const data = d.data();
-          return {
-            id: String(data.logId || d.id),
-            timestamp: String(data.timestampLabel || ''),
-            actionType: (data.actionType || 'void_item') as AuditLogEntry['actionType'],
-            title: String(data.title || ''),
-            description: String(data.description || ''),
-            reason: String(data.reason || ''),
-            cashierName: String(data.cashierName || ''),
-            approvedBy: data.approvedBy ? String(data.approvedBy) : undefined,
-            orderNumber: data.orderNumber ? String(data.orderNumber) : undefined,
-            amountImpact: Number(data.amountImpact || 0),
-            isWaste: Boolean(data.isWaste),
-          };
-        })
-        .sort((a, b) => b.id.localeCompare(a.id));
-      onFeedUpdate({
-        storeId,
-        recentAuditLogs,
-        feedTruncation: { auditLogs: snap.size >= FEED_LIMITS.auditLogs },
-        lastEventAtIso: new Date().toISOString(),
-      });
-    },
-    handleSubErr(`stores/${storeId}/audit_logs`)
-  );
+  if (canReadAuditLogs) {
+    const qAuditLogs = storeFeedQuery(storeId, feedOwnerId, 'auditLogs');
+    unsubs.push(
+      onSnapshot(
+        qAuditLogs,
+        (snap) => {
+          const recentAuditLogs: AuditLogEntry[] = incrementalFeed(snap, auditLogsCache, (d) => {
+            const data = d.data();
+            return {
+              id: String(data.logId || d.id),
+              timestamp: String(data.timestampLabel || ''),
+              actionType: (data.actionType || 'void_item') as AuditLogEntry['actionType'],
+              title: String(data.title || ''),
+              description: String(data.description || ''),
+              reason: String(data.reason || ''),
+              cashierName: String(data.cashierName || ''),
+              approvedBy: data.approvedBy ? String(data.approvedBy) : undefined,
+              orderNumber: data.orderNumber ? String(data.orderNumber) : undefined,
+              amountImpact: Number(data.amountImpact || 0),
+              isWaste: Boolean(data.isWaste),
+            };
+          }).sort((a, b) => b.id.localeCompare(a.id));
+          onFeedUpdate({
+            storeId,
+            recentAuditLogs,
+            feedTruncation: { auditLogs: snap.size >= FEED_LIMITS.auditLogs },
+            lastEventAtIso: new Date().toISOString(),
+          });
+        },
+        handleSubErr(`stores/${storeId}/audit_logs`)
+      )
+    );
+  }
 
-  const qDevices = storeFeedQuery(storeId, uid, 'devices');
-  const unsubDevices = onSnapshot(
-    qDevices,
-    (snap) => {
-      const connectedDevices: StoreDeviceHeartbeat[] = incrementalFeed(snap, devicesCache, (d) => {
-          const data = d.data();
-          return {
-            ownerId: String(data.ownerId || uid),
-            storeId: String(data.storeId || storeId),
-            deviceId: String(data.deviceId || d.id),
-            deviceName: String(data.deviceName || 'جهاز حِسبة'),
-            deviceRole: (data.deviceRole || 'pos') as StoreDeviceHeartbeat['deviceRole'],
-            platform: (data.platform || 'web') as StoreDeviceHeartbeat['platform'],
-            branchName: String(data.branchName || 'الفرع الرئيسي'),
-            activeCashierName: String(data.activeCashierName || ''),
-            isOnline: Boolean(data.isOnline),
-            pendingOutboxCount: Number(data.pendingOutboxCount || 0),
-            lastHeartbeatIso: String(data.lastHeartbeatIso || ''),
-          };
-        })
-        .sort((a, b) => b.lastHeartbeatIso.localeCompare(a.lastHeartbeatIso));
-      onFeedUpdate({
-        storeId,
-        connectedDevices,
-        lastEventAtIso: new Date().toISOString(),
-      });
-    },
-    handleSubErr(`stores/${storeId}/devices`)
-  );
+  if (canReadDevices) {
+    const qDevices = storeFeedQuery(storeId, feedOwnerId, 'devices');
+    unsubs.push(
+      onSnapshot(
+        qDevices,
+        (snap) => {
+          const connectedDevices: StoreDeviceHeartbeat[] = incrementalFeed(snap, devicesCache, (d) => {
+            const data = d.data();
+            return {
+              ownerId: String(data.ownerId || feedOwnerId),
+              storeId: String(data.storeId || storeId),
+              deviceId: String(data.deviceId || d.id),
+              deviceName: String(data.deviceName || 'جهاز حِسبة'),
+              deviceRole: (data.deviceRole || 'pos') as StoreDeviceHeartbeat['deviceRole'],
+              platform: (data.platform || 'web') as StoreDeviceHeartbeat['platform'],
+              branchName: String(data.branchName || 'الفرع الرئيسي'),
+              activeCashierName: String(data.activeCashierName || ''),
+              isOnline: Boolean(data.isOnline),
+              pendingOutboxCount: Number(data.pendingOutboxCount || 0),
+              lastHeartbeatIso: String(data.lastHeartbeatIso || ''),
+            };
+          }).sort((a, b) => b.lastHeartbeatIso.localeCompare(a.lastHeartbeatIso));
+          onFeedUpdate({
+            storeId,
+            connectedDevices,
+            lastEventAtIso: new Date().toISOString(),
+          });
+        },
+        handleSubErr(`stores/${storeId}/devices`)
+      )
+    );
+  }
 
   return () => {
-    unsubSummaries();
-    unsubOrders();
-    unsubZReports();
-    unsubExpenses();
-    unsubAuditLogs();
-    unsubDevices();
+    for (const unsub of unsubs) {
+      unsub();
+    }
   };
 }
+
+// ============================================================================
+// MULTI-STAFF FIREBASE AUTHENTICATION & FIRESTORE RBAC MANAGEMENT
+// ============================================================================
+
+export type CloudStaffRole = 'manager' | 'accountant' | 'cashier' | 'kds';
+
+export interface StoreStaffInviteRecord {
+  inviteId: string;
+  storeId: string;
+  ownerId: string;
+  emailLower: string;
+  displayName: string;
+  role: CloudStaffRole;
+  branchId: string;
+  active: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface StoreStaffMemberRecord {
+  uid: string;
+  storeId: string;
+  ownerId: string;
+  emailLower: string;
+  displayName: string;
+  role: CloudStaffRole;
+  branchId: string;
+  inviteCode: string;
+  active: boolean;
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+function generateSecureInviteCode(): string {
+  const bytes = new Uint8Array(6);
+  if (typeof globalThis !== 'undefined' && globalThis.crypto?.getRandomValues) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+  return `INV_${hex}`;
+}
+
+export async function createStoreStaffInvite(params: {
+  user: User;
+  storeId?: string;
+  brandName: string;
+  businessType: string;
+  email: string;
+  displayName: string;
+  role: CloudStaffRole;
+  branchId?: string;
+}): Promise<StoreStaffInviteRecord> {
+  const { user, brandName, businessType } = params;
+  const emailLower = String(params.email || '').trim().toLowerCase().slice(0, 254);
+  if (!emailLower || !emailLower.includes('@')) {
+    throw new Error('يرجى إدخال بريد Google صحيح للموظف.');
+  }
+  const cleanName = String(params.displayName || '').trim().slice(0, 120);
+  if (!cleanName) {
+    throw new Error('يرجى إدخال اسم الموظف.');
+  }
+
+  const uid = sanitizeId(user.uid, 128);
+  const resolvedStoreId = params.storeId
+    ? sanitizeId(params.storeId, 128)
+    : await ensureStoreProfileExists({ user, brandName, businessType });
+  if (params.storeId) {
+    await ensureStoreProfileExists({ user, brandName, businessType });
+  }
+
+  const inviteId = generateSecureInviteCode();
+  const safeBranchId = sanitizeId(params.branchId || 'b1', 64);
+  const path = `stores/${resolvedStoreId}/staff_invites/${inviteId}`;
+
+  try {
+    await setDoc(doc(db, 'stores', resolvedStoreId, 'staff_invites', inviteId), {
+      inviteId,
+      storeId: resolvedStoreId,
+      ownerId: uid,
+      emailLower,
+      displayName: cleanName,
+      role: params.role,
+      branchId: safeBranchId,
+      active: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    const now = Date.now();
+    return {
+      inviteId,
+      storeId: resolvedStoreId,
+      ownerId: uid,
+      emailLower,
+      displayName: cleanName,
+      role: params.role,
+      branchId: safeBranchId,
+      active: true,
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function setStoreStaffInviteActive(params: {
+  storeId: string;
+  inviteId: string;
+  active: boolean;
+}): Promise<void> {
+  const cleanStoreId = sanitizeId(params.storeId, 128);
+  const cleanInviteId = sanitizeId(params.inviteId, 64);
+  const path = `stores/${cleanStoreId}/staff_invites/${cleanInviteId}`;
+  try {
+    await updateDoc(doc(db, 'stores', cleanStoreId, 'staff_invites', cleanInviteId), {
+      active: Boolean(params.active),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function setStoreStaffMemberAccess(params: {
+  storeId: string;
+  staffUid: string;
+  active: boolean;
+  role?: CloudStaffRole;
+  branchId?: string;
+}): Promise<void> {
+  const cleanStoreId = sanitizeId(params.storeId, 128);
+  const cleanStaffUid = sanitizeId(params.staffUid, 128);
+  const path = `stores/${cleanStoreId}/staff/${cleanStaffUid}`;
+  const updates: Record<string, unknown> = {
+    active: Boolean(params.active),
+    updatedAt: serverTimestamp(),
+  };
+  if (params.role) updates.role = params.role;
+  if (params.branchId) updates.branchId = sanitizeId(params.branchId, 64);
+
+  try {
+    await updateDoc(doc(db, 'stores', cleanStoreId, 'staff', cleanStaffUid), updates);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function listStoreStaffAndInvites(params: {
+  user: User;
+  storeId?: string;
+}): Promise<{
+  invites: StoreStaffInviteRecord[];
+  members: StoreStaffMemberRecord[];
+}> {
+  const uid = sanitizeId(params.user.uid, 128);
+  const cleanStoreId = sanitizeId(params.storeId || getActiveStoreCloudCode(uid), 128);
+  try {
+    const [invSnap, memSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, 'stores', cleanStoreId, 'staff_invites'),
+          where('ownerId', '==', uid),
+          limit(50)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, 'stores', cleanStoreId, 'staff'),
+          where('ownerId', '==', uid),
+          limit(50)
+        )
+      ),
+    ]);
+
+    const invites: StoreStaffInviteRecord[] = invSnap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          inviteId: String(data.inviteId || d.id),
+          storeId: String(data.storeId || cleanStoreId),
+          ownerId: String(data.ownerId || uid),
+          emailLower: String(data.emailLower || ''),
+          displayName: String(data.displayName || ''),
+          role: (data.role || 'cashier') as CloudStaffRole,
+          branchId: String(data.branchId || 'b1'),
+          active: Boolean(data.active),
+          createdAtMs: toTimestampMs(data.createdAt),
+          updatedAtMs: toTimestampMs(data.updatedAt),
+        };
+      })
+      .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+
+    const members: StoreStaffMemberRecord[] = memSnap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          uid: String(data.uid || d.id),
+          storeId: String(data.storeId || cleanStoreId),
+          ownerId: String(data.ownerId || uid),
+          emailLower: String(data.emailLower || ''),
+          displayName: String(data.displayName || ''),
+          role: (data.role || 'cashier') as CloudStaffRole,
+          branchId: String(data.branchId || 'b1'),
+          inviteCode: String(data.inviteCode || ''),
+          active: Boolean(data.active),
+          createdAtMs: toTimestampMs(data.createdAt),
+          updatedAtMs: toTimestampMs(data.updatedAt),
+        };
+      })
+      .sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+
+    return { invites, members };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `stores/${cleanStoreId}/staff`);
+  }
+}
+
+export async function claimStoreStaffInvite(params: {
+  user: User;
+  storeId: string;
+  inviteCode: string;
+}): Promise<StoreStaffMemberRecord> {
+  const { user } = params;
+  if (!user.email || !user.emailVerified) {
+    throw new Error('يجب تسجيل الدخول بحساب Google موثق البريد لقبول دعوة الموظف.');
+  }
+  const emailLower = user.email.trim().toLowerCase().slice(0, 254);
+  const cleanStoreId = sanitizeId(params.storeId, 128);
+  const cleanInviteCode = sanitizeId(params.inviteCode.trim().toUpperCase(), 64);
+  const uid = sanitizeId(user.uid, 128);
+  const invitePath = `stores/${cleanStoreId}/staff_invites/${cleanInviteCode}`;
+  const staffPath = `stores/${cleanStoreId}/staff/${uid}`;
+
+  let inviteData: Record<string, unknown> | undefined;
+  try {
+    const inviteSnap = await getDoc(doc(db, 'stores', cleanStoreId, 'staff_invites', cleanInviteCode));
+    if (!inviteSnap.exists()) {
+      throw new Error('كود الدعوة غير موجود أو لا يطابق بريدك الإلكتروني.');
+    }
+    inviteData = inviteSnap.data() as Record<string, unknown>;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('كود الدعوة غير موجود')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.GET, invitePath);
+  }
+
+  if (!inviteData || inviteData.active !== true) {
+    throw new Error('تم إيقاف أو انتهاء صلاحية هذه الدعوة من قِبل المالك.');
+  }
+  if (String(inviteData.emailLower || '').toLowerCase() !== emailLower) {
+    throw new Error('هذه الدعوة مخصصة لبريد Google آخر غير البريد المسجل حالياً.');
+  }
+
+  const ownerId = sanitizeId(String(inviteData.ownerId || ''), 128);
+  const displayName = String(inviteData.displayName || user.displayName || emailLower).slice(0, 120);
+  const role = String(inviteData.role || 'cashier') as CloudStaffRole;
+  const branchId = sanitizeId(String(inviteData.branchId || 'b1'), 64);
+
+  try {
+    await setDoc(doc(db, 'stores', cleanStoreId, 'staff', uid), {
+      uid,
+      storeId: cleanStoreId,
+      ownerId,
+      emailLower,
+      displayName,
+      role,
+      branchId,
+      inviteCode: cleanInviteCode,
+      active: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    setActiveStoreCloudCode(cleanStoreId);
+    const now = Date.now();
+    return {
+      uid,
+      storeId: cleanStoreId,
+      ownerId,
+      emailLower,
+      displayName,
+      role,
+      branchId,
+      inviteCode: cleanInviteCode,
+      active: true,
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, staffPath);
+  }
+}
+
+export async function resolveSignedInStoreMembership(params: {
+  user: User;
+  storeId?: string;
+}): Promise<StoreStaffMemberRecord | null> {
+  const uid = sanitizeId(params.user.uid, 128);
+  const cleanStoreId = sanitizeId(params.storeId || getActiveStoreCloudCode(uid), 128);
+  try {
+    const snap = await getDoc(doc(db, 'stores', cleanStoreId, 'staff', uid));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    return {
+      uid: String(data.uid || uid),
+      storeId: String(data.storeId || cleanStoreId),
+      ownerId: String(data.ownerId || ''),
+      emailLower: String(data.emailLower || ''),
+      displayName: String(data.displayName || ''),
+      role: (data.role || 'cashier') as CloudStaffRole,
+      branchId: String(data.branchId || 'b1'),
+      inviteCode: String(data.inviteCode || ''),
+      active: Boolean(data.active),
+      createdAtMs: toTimestampMs(data.createdAt),
+      updatedAtMs: toTimestampMs(data.updatedAt),
+    };
+  } catch {
+    return null;
+  }
+}
+
 
 
 

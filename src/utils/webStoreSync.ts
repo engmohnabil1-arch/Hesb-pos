@@ -420,19 +420,46 @@ export function subscribeWebStoreSyncStream(params: {
     return () => {};
   }
   const base = resolveWebSyncApiBase(params.session.apiOrigin);
-  const streamUrl = `${base}/api/store-sync/stream?storeCode=${encodeURIComponent(
-    params.session.storeCode
-  )}&sectorKey=${encodeURIComponent(params.session.sectorKey)}&token=${encodeURIComponent(
-    params.session.sessionToken
-  )}&deviceId=${encodeURIComponent(getOrCreateWebSyncDeviceId())}`;
+  const deviceId = getOrCreateWebSyncDeviceId();
 
   let closed = false;
   let es: EventSource | null = null;
   let reconnectTimer: number | null = null;
 
-  const connect = () => {
+  const connect = async () => {
     if (closed) return;
     try {
+      const ticketResp = await fetch(`${base}/api/store-sync/sse-ticket`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-hesba-sync-token': params.session.sessionToken,
+        },
+        body: JSON.stringify({
+          storeCode: params.session.storeCode,
+          sectorKey: params.session.sectorKey,
+          deviceId,
+        }),
+      });
+      const ticketData = (await ticketResp.json().catch(() => null)) as {
+        ok?: boolean;
+        ticket?: string;
+      } | null;
+      if (closed) return;
+      if (!ticketResp.ok || !ticketData?.ok || !ticketData.ticket) {
+        params.onConnectionChange?.(false);
+        reconnectTimer = window.setTimeout(() => {
+          void connect();
+        }, 5000);
+        return;
+      }
+
+      const streamUrl = `${base}/api/store-sync/stream?storeCode=${encodeURIComponent(
+        params.session.storeCode
+      )}&sectorKey=${encodeURIComponent(params.session.sectorKey)}&ticket=${encodeURIComponent(
+        ticketData.ticket
+      )}&deviceId=${encodeURIComponent(deviceId)}`;
+
       es = new EventSource(streamUrl);
       es.onopen = () => {
         params.onConnectionChange?.(true);
@@ -453,15 +480,22 @@ export function subscribeWebStoreSyncStream(params: {
           es?.close();
         } catch {}
         if (!closed) {
-          reconnectTimer = window.setTimeout(connect, 5000);
+          reconnectTimer = window.setTimeout(() => {
+            void connect();
+          }, 5000);
         }
       };
     } catch {
       params.onConnectionChange?.(false);
+      if (!closed) {
+        reconnectTimer = window.setTimeout(() => {
+          void connect();
+        }, 5000);
+      }
     }
   };
 
-  connect();
+  void connect();
 
   return () => {
     closed = true;

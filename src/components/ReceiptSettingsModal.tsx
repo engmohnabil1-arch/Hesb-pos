@@ -555,6 +555,34 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       </div>
                     </div>
                   </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 text-xs">
+                    <label className="flex items-center justify-between gap-2 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 cursor-pointer">
+                      <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
+                        خضوع رسوم الخدمة للضريبة (VAT)
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(localSettings.serviceChargeTaxable)}
+                        onChange={(e) =>
+                          setLocalSettings((p) => ({ ...p, serviceChargeTaxable: e.target.checked }))
+                        }
+                        className="accent-emerald-600 rounded"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between gap-2 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 cursor-pointer">
+                      <span className="font-semibold text-[var(--md-sys-color-on-surface)]">
+                        خضوع رسوم التوصيل للضريبة (VAT)
+                      </span>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(localSettings.deliveryTaxable)}
+                        onChange={(e) =>
+                          setLocalSettings((p) => ({ ...p, deliveryTaxable: e.target.checked }))
+                        }
+                        className="accent-emerald-600 rounded"
+                      />
+                    </label>
+                  </div>
                 </div>
 
                 {/* Country-Specific Integration Credentials */}

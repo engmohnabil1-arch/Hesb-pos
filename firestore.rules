@@ -58,6 +58,23 @@ service cloud.firestore {
          getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid)
       );
     }
+    function storeParentOwnerId(storeId) {
+      return get(/databases/$(database)/documents/stores/$(storeId)).data.ownerId;
+    }
+    function storeStaffDocPath(storeId, uid) {
+      return /databases/$(database)/documents/stores/$(storeId)/staff/$(uid);
+    }
+    function storeInviteDocPath(storeId, inviteId) {
+      return /databases/$(database)/documents/stores/$(storeId)/staff_invites/$(inviteId);
+    }
+    function hasActiveStoreRole(storeId, allowedRoles) {
+      return isSignedIn() &&
+        isValidId(storeId) &&
+        exists(storeStaffDocPath(storeId, request.auth.uid)) &&
+        get(storeStaffDocPath(storeId, request.auth.uid)).data.active == true &&
+        get(storeStaffDocPath(storeId, request.auth.uid)).data.storeId == storeId &&
+        get(storeStaffDocPath(storeId, request.auth.uid)).data.role in allowedRoles;
+    }
 
     // 3. Entity Validation Blueprints
     function isValidWorkspaceSync(data) {
@@ -256,10 +273,21 @@ service cloud.firestore {
         'taxAmount',
         'discountAmount',
         'total',
+        'netTotal',
+        'cashCollected',
+        'cardCollected',
+        'walletCollected',
+        'creditCollected',
+        'partialRefundAmount',
+        'partialRefundTaxAmount',
+        'partialRefundCashOutflow',
+        'exchangeAdditionalCash',
         'itemsCount',
         'itemsSummary',
         'customerName',
         'createdAtIso',
+        'refundedAtIso',
+        'partialRefundAtIso',
         'createdAt',
         'updatedAt'
       ]) &&
@@ -276,10 +304,21 @@ service cloud.firestore {
       data.taxAmount is number && data.taxAmount >= 0 &&
       data.discountAmount is number && data.discountAmount >= 0 &&
       data.total is number && data.total >= 0 &&
+      (!('netTotal' in data) || (data.netTotal is number && data.netTotal >= 0)) &&
+      (!('cashCollected' in data) || (data.cashCollected is number && data.cashCollected >= 0)) &&
+      (!('cardCollected' in data) || (data.cardCollected is number && data.cardCollected >= 0)) &&
+      (!('walletCollected' in data) || (data.walletCollected is number && data.walletCollected >= 0)) &&
+      (!('creditCollected' in data) || (data.creditCollected is number && data.creditCollected >= 0)) &&
+      (!('partialRefundAmount' in data) || (data.partialRefundAmount is number && data.partialRefundAmount >= 0)) &&
+      (!('partialRefundTaxAmount' in data) || (data.partialRefundTaxAmount is number && data.partialRefundTaxAmount >= 0)) &&
+      (!('partialRefundCashOutflow' in data) || (data.partialRefundCashOutflow is number && data.partialRefundCashOutflow >= 0)) &&
+      (!('exchangeAdditionalCash' in data) || (data.exchangeAdditionalCash is number && data.exchangeAdditionalCash >= 0)) &&
       data.itemsCount is number && data.itemsCount >= 1 &&
       data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 100 && data.itemsSummary[0] is map &&
       data.customerName is string && data.customerName.size() <= 120 &&
       data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40 &&
+      (!('refundedAtIso' in data) || (data.refundedAtIso is string && data.refundedAtIso.size() >= 10 && data.refundedAtIso.size() <= 40)) &&
+      (!('partialRefundAtIso' in data) || (data.partialRefundAtIso is string && data.partialRefundAtIso.size() >= 10 && data.partialRefundAtIso.size() <= 40)) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -510,6 +549,83 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    function isValidStoreStaffInvite(data) {
+      return data.keys().hasAll([
+        'inviteId',
+        'storeId',
+        'ownerId',
+        'emailLower',
+        'displayName',
+        'role',
+        'branchId',
+        'active',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'inviteId',
+        'storeId',
+        'ownerId',
+        'emailLower',
+        'displayName',
+        'role',
+        'branchId',
+        'active',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.inviteId) && data.inviteId.size() >= 4 && data.inviteId.size() <= 64 &&
+      isValidId(data.storeId) &&
+      isValidId(data.ownerId) &&
+      data.emailLower is string && data.emailLower.size() >= 3 && data.emailLower.size() <= 254 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+      data.role is string && data.role in ['manager', 'accountant', 'cashier', 'kds'] &&
+      isValidId(data.branchId) && data.branchId.size() <= 64 &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidStoreStaffMember(data) {
+      return data.keys().hasAll([
+        'uid',
+        'storeId',
+        'ownerId',
+        'emailLower',
+        'displayName',
+        'role',
+        'branchId',
+        'inviteCode',
+        'active',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'uid',
+        'storeId',
+        'ownerId',
+        'emailLower',
+        'displayName',
+        'role',
+        'branchId',
+        'inviteCode',
+        'active',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      isValidId(data.uid) &&
+      isValidId(data.storeId) &&
+      isValidId(data.ownerId) &&
+      data.emailLower is string && data.emailLower.size() >= 3 && data.emailLower.size() <= 254 &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+      data.role is string && data.role in ['manager', 'accountant', 'cashier', 'kds'] &&
+      isValidId(data.branchId) && data.branchId.size() <= 64 &&
+      isValidId(data.inviteCode) && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 64 &&
+      data.active is bool &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
     function isValidAdminUser(data) {
       return data.keys().hasAll(['uid', 'email', 'createdAt']) &&
         data.keys().hasOnly(['uid', 'email', 'createdAt']) &&
@@ -674,7 +790,8 @@ service cloud.firestore {
     match /stores/{storeId} {
       allow get: if isSignedIn() && isValidId(storeId) && (
         existing().ownerId == request.auth.uid ||
-        isAdmin()
+        isAdmin() ||
+        hasActiveStoreRole(storeId, ['manager', 'accountant', 'cashier', 'kds'])
       );
 
       allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
@@ -710,22 +827,33 @@ service cloud.firestore {
 
       // 5a. Daily Sales Rollups (/stores/{storeId}/daily_summaries/{dateKey})
       match /daily_summaries/{dateKey} {
-        allow get: if isValidDateKey(dateKey) && isStoreParentOwnerOrAdmin(storeId);
-        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+        allow get: if isValidDateKey(dateKey) && (
+          isStoreParentOwnerOrAdmin(storeId) ||
+          hasActiveStoreRole(storeId, ['manager', 'accountant', 'cashier'])
+        );
+        allow list: if isSignedIn() && (
+          existing().ownerId == request.auth.uid ||
+          hasActiveStoreRole(storeId, ['manager', 'accountant', 'cashier'])
+        );
 
         allow create: if isSignedIn() &&
           isValidDateKey(dateKey) &&
-          isStoreParentOwnerOrAdmin(storeId) &&
+          (
+            (isStoreParentOwnerOrAdmin(storeId) && incoming().ownerId == request.auth.uid) ||
+            (hasActiveStoreRole(storeId, ['manager', 'cashier']) && incoming().ownerId == storeParentOwnerId(storeId))
+          ) &&
           incoming().storeId == storeId &&
           incoming().dateKey == dateKey &&
-          incoming().ownerId == request.auth.uid &&
           isValidStoreDailySummary(incoming()) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
 
         allow update: if isSignedIn() &&
           isValidDateKey(dateKey) &&
-          isStoreParentOwnerOrAdmin(storeId) &&
+          (
+            isStoreParentOwnerOrAdmin(storeId) ||
+            hasActiveStoreRole(storeId, ['manager', 'cashier'])
+          ) &&
           isValidStoreDailySummary(incoming()) &&
           incoming().storeId == existing().storeId &&
           incoming().dateKey == existing().dateKey &&
@@ -753,22 +881,38 @@ service cloud.firestore {
 
       // 5b. Individual Orders (/stores/{storeId}/orders/{orderId})
       match /orders/{orderId} {
-        allow get: if isValidId(orderId) && isStoreParentOwnerOrAdmin(storeId);
-        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(orderId) && (
+          isStoreParentOwnerOrAdmin(storeId) ||
+          hasActiveStoreRole(storeId, ['manager', 'accountant', 'cashier', 'kds'])
+        );
+        allow list: if isSignedIn() && (
+          existing().ownerId == request.auth.uid ||
+          hasActiveStoreRole(storeId, ['manager', 'accountant', 'cashier', 'kds'])
+        );
 
         allow create: if isSignedIn() &&
           isValidId(orderId) &&
-          isStoreParentOwnerOrAdmin(storeId) &&
+          (
+            (isStoreParentOwnerOrAdmin(storeId) && incoming().ownerId == request.auth.uid) ||
+            (hasActiveStoreRole(storeId, ['manager', 'cashier']) && incoming().ownerId == storeParentOwnerId(storeId))
+          ) &&
           incoming().storeId == storeId &&
           incoming().orderId == orderId &&
-          incoming().ownerId == request.auth.uid &&
           isValidStoreOrderEvent(incoming()) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
 
         allow update: if isSignedIn() &&
           isValidId(orderId) &&
-          isStoreParentOwnerOrAdmin(storeId) &&
+          (
+            isStoreParentOwnerOrAdmin(storeId) ||
+            hasActiveStoreRole(storeId, ['manager']) ||
+            (
+              hasActiveStoreRole(storeId, ['cashier']) &&
+              incoming().status != 'refunded' &&
+              (!('partialRefundAmount' in incoming()) || incoming().partialRefundAmount == 0)
+            )
+          ) &&
           isValidStoreOrderEvent(incoming()) &&
           incoming().storeId == existing().storeId &&
           incoming().orderId == existing().orderId &&
@@ -779,6 +923,17 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly([
             'status',
             'paymentMethod',
+            'netTotal',
+            'cashCollected',
+            'cardCollected',
+            'walletCollected',
+            'creditCollected',
+            'partialRefundAmount',
+            'partialRefundTaxAmount',
+            'partialRefundCashOutflow',
+            'exchangeAdditionalCash',
+            'refundedAtIso',
+            'partialRefundAtIso',
             'updatedAt'
           ]);
 
@@ -787,15 +942,23 @@ service cloud.firestore {
 
       // 5c. Shift Z-Reports (/stores/{storeId}/z_reports/{reportId})
       match /z_reports/{reportId} {
-        allow get: if isValidId(reportId) && isStoreParentOwnerOrAdmin(storeId);
-        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(reportId) && (
+          isStoreParentOwnerOrAdmin(storeId) ||
+          hasActiveStoreRole(storeId, ['manager', 'accountant', 'cashier'])
+        );
+        allow list: if isSignedIn() && (
+          existing().ownerId == request.auth.uid ||
+          hasActiveStoreRole(storeId, ['manager', 'accountant'])
+        );
 
         allow create: if isSignedIn() &&
           isValidId(reportId) &&
-          isStoreParentOwnerOrAdmin(storeId) &&
+          (
+            (isStoreParentOwnerOrAdmin(storeId) && incoming().ownerId == request.auth.uid) ||
+            (hasActiveStoreRole(storeId, ['manager', 'cashier']) && incoming().ownerId == storeParentOwnerId(storeId))
+          ) &&
           incoming().storeId == storeId &&
           incoming().reportId == reportId &&
-          incoming().ownerId == request.auth.uid &&
           isValidStoreZReportEvent(incoming()) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
@@ -806,22 +969,33 @@ service cloud.firestore {
 
       // 5d. Branch Expenses (/stores/{storeId}/expenses/{expenseId})
       match /expenses/{expenseId} {
-        allow get: if isValidId(expenseId) && isStoreParentOwnerOrAdmin(storeId);
-        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(expenseId) && (
+          isStoreParentOwnerOrAdmin(storeId) ||
+          hasActiveStoreRole(storeId, ['manager', 'accountant'])
+        );
+        allow list: if isSignedIn() && (
+          existing().ownerId == request.auth.uid ||
+          hasActiveStoreRole(storeId, ['manager', 'accountant'])
+        );
 
         allow create: if isSignedIn() &&
           isValidId(expenseId) &&
-          isStoreParentOwnerOrAdmin(storeId) &&
+          (
+            (isStoreParentOwnerOrAdmin(storeId) && incoming().ownerId == request.auth.uid) ||
+            (hasActiveStoreRole(storeId, ['manager', 'accountant']) && incoming().ownerId == storeParentOwnerId(storeId))
+          ) &&
           incoming().storeId == storeId &&
           incoming().expenseId == expenseId &&
-          incoming().ownerId == request.auth.uid &&
           isValidStoreExpenseEvent(incoming()) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
 
         allow update: if isSignedIn() &&
           isValidId(expenseId) &&
-          isStoreParentOwnerOrAdmin(storeId) &&
+          (
+            isStoreParentOwnerOrAdmin(storeId) ||
+            hasActiveStoreRole(storeId, ['manager', 'accountant'])
+          ) &&
           isValidStoreExpenseEvent(incoming()) &&
           incoming().storeId == existing().storeId &&
           incoming().expenseId == existing().expenseId &&
@@ -841,15 +1015,23 @@ service cloud.firestore {
 
       // 5e. Append-Only Security Audit Logs (/stores/{storeId}/audit_logs/{logId})
       match /audit_logs/{logId} {
-        allow get: if isValidId(logId) && isStoreParentOwnerOrAdmin(storeId);
-        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(logId) && (
+          isStoreParentOwnerOrAdmin(storeId) ||
+          hasActiveStoreRole(storeId, ['manager', 'accountant'])
+        );
+        allow list: if isSignedIn() && (
+          existing().ownerId == request.auth.uid ||
+          hasActiveStoreRole(storeId, ['manager', 'accountant'])
+        );
 
         allow create: if isSignedIn() &&
           isValidId(logId) &&
-          isStoreParentOwnerOrAdmin(storeId) &&
+          (
+            (isStoreParentOwnerOrAdmin(storeId) && incoming().ownerId == request.auth.uid) ||
+            (hasActiveStoreRole(storeId, ['manager', 'cashier']) && incoming().ownerId == storeParentOwnerId(storeId))
+          ) &&
           incoming().storeId == storeId &&
           incoming().logId == logId &&
-          incoming().ownerId == request.auth.uid &&
           isValidStoreAuditLogEvent(incoming()) &&
           incoming().createdAt == request.time;
 
@@ -859,22 +1041,33 @@ service cloud.firestore {
 
       // 5f. Live Terminal Heartbeats (/stores/{storeId}/devices/{deviceId})
       match /devices/{deviceId} {
-        allow get: if isValidId(deviceId) && isStoreParentOwnerOrAdmin(storeId);
-        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+        allow get: if isValidId(deviceId) && (
+          isStoreParentOwnerOrAdmin(storeId) ||
+          hasActiveStoreRole(storeId, ['manager', 'cashier', 'kds'])
+        );
+        allow list: if isSignedIn() && (
+          existing().ownerId == request.auth.uid ||
+          hasActiveStoreRole(storeId, ['manager'])
+        );
 
         allow create: if isSignedIn() &&
           isValidId(deviceId) &&
-          isStoreParentOwnerOrAdmin(storeId) &&
+          (
+            (isStoreParentOwnerOrAdmin(storeId) && incoming().ownerId == request.auth.uid) ||
+            (hasActiveStoreRole(storeId, ['manager', 'cashier', 'kds']) && incoming().ownerId == storeParentOwnerId(storeId))
+          ) &&
           incoming().storeId == storeId &&
           incoming().deviceId == deviceId &&
-          incoming().ownerId == request.auth.uid &&
           isValidStoreDeviceHeartbeat(incoming()) &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
 
         allow update: if isSignedIn() &&
           isValidId(deviceId) &&
-          isStoreParentOwnerOrAdmin(storeId) &&
+          (
+            isStoreParentOwnerOrAdmin(storeId) ||
+            hasActiveStoreRole(storeId, ['manager', 'cashier', 'kds'])
+          ) &&
           isValidStoreDeviceHeartbeat(incoming()) &&
           incoming().storeId == existing().storeId &&
           incoming().deviceId == existing().deviceId &&
@@ -895,6 +1088,102 @@ service cloud.firestore {
 
         allow delete: if isValidId(deviceId) && isStoreParentOwnerOrAdmin(storeId);
       }
+
+      // 5g. Email-Bound Staff Invites (/stores/{storeId}/staff_invites/{inviteId})
+      match /staff_invites/{inviteId} {
+        allow get: if isSignedIn() && isValidId(inviteId) && (
+          isStoreParentOwnerOrAdmin(storeId) ||
+          (existing().active == true &&
+           request.auth.token.email != null &&
+           existing().emailLower == request.auth.token.email.lower())
+        );
+
+        allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+          isValidId(inviteId) &&
+          isStoreParentOwnerOrAdmin(storeId) &&
+          incoming().storeId == storeId &&
+          incoming().inviteId == inviteId &&
+          incoming().ownerId == request.auth.uid &&
+          isValidStoreStaffInvite(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isSignedIn() &&
+          isValidId(inviteId) &&
+          isStoreParentOwnerOrAdmin(storeId) &&
+          isValidStoreStaffInvite(incoming()) &&
+          incoming().storeId == existing().storeId &&
+          incoming().inviteId == existing().inviteId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'role',
+            'branchId',
+            'active',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(inviteId) && isStoreParentOwnerOrAdmin(storeId);
+      }
+
+      // 5h. Claimed Staff RBAC Memberships (/stores/{storeId}/staff/{staffUid})
+      match /staff/{staffUid} {
+        allow get: if isSignedIn() && isValidId(staffUid) && (
+          isStoreParentOwnerOrAdmin(storeId) ||
+          staffUid == request.auth.uid
+        );
+
+        allow list: if isSignedIn() && (
+          existing().ownerId == request.auth.uid ||
+          existing().uid == request.auth.uid
+        );
+
+        allow create: if isSignedIn() &&
+          isValidId(staffUid) &&
+          incoming().uid == staffUid &&
+          incoming().storeId == storeId &&
+          isValidStoreStaffMember(incoming()) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time && (
+            (isStoreParentOwnerOrAdmin(storeId) && incoming().ownerId == request.auth.uid) ||
+            (
+              staffUid == request.auth.uid &&
+              isValidId(incoming().inviteCode) &&
+              exists(storeInviteDocPath(storeId, incoming().inviteCode)) &&
+              get(storeInviteDocPath(storeId, incoming().inviteCode)).data.active == true &&
+              request.auth.token.email != null &&
+              get(storeInviteDocPath(storeId, incoming().inviteCode)).data.emailLower == request.auth.token.email.lower() &&
+              incoming().emailLower == request.auth.token.email.lower() &&
+              incoming().ownerId == get(storeInviteDocPath(storeId, incoming().inviteCode)).data.ownerId &&
+              incoming().role == get(storeInviteDocPath(storeId, incoming().inviteCode)).data.role &&
+              incoming().branchId == get(storeInviteDocPath(storeId, incoming().inviteCode)).data.branchId &&
+              incoming().active == true
+            )
+          );
+
+        allow update: if isSignedIn() &&
+          isValidId(staffUid) &&
+          isStoreParentOwnerOrAdmin(storeId) &&
+          isValidStoreStaffMember(incoming()) &&
+          incoming().uid == existing().uid &&
+          incoming().storeId == existing().storeId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName',
+            'role',
+            'branchId',
+            'active',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(staffUid) && isStoreParentOwnerOrAdmin(storeId);
+      }
     }
 
     // 6. Collection Rules: /admins/{adminId}
@@ -912,7 +1201,7 @@ service cloud.firestore {
 
     // 7. Collection Rules: /device_activations/{deviceSerial} (Zero-PII Signed Token Delivery)
     match /device_activations/{deviceSerial} {
-      allow get: if isValidDeviceSerialId(deviceSerial);
+      allow get: if isSignedIn() && isValidDeviceSerialId(deviceSerial);
       allow list: if isBootstrappedOwner() && existing().updatedBy == request.auth.uid;
 
       allow create: if isAdmin() &&

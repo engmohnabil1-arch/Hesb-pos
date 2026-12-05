@@ -60,6 +60,7 @@ export interface AuditLogEntry {
   amountImpact?: number;
   isWaste?: boolean;
   branch?: string;
+  branchId?: string;
 }
 
 export type OrderType = 'takeaway' | 'dine_in' | 'delivery';
@@ -136,6 +137,8 @@ export interface ReceiptSettings {
   taxRatePercent?: number;
   serviceChargePercent?: number;
   enableServiceCharge?: boolean;
+  serviceChargeTaxable?: boolean;
+  deliveryTaxable?: boolean;
   eInvoiceSystem?: 'eta_egypt' | 'zatca_sa' | 'standard';
   lockAfterPrint?: boolean;
   showHijriDate?: boolean;
@@ -214,6 +217,7 @@ export interface Invoice {
   timestamp: string;
   createdAtIso?: string;
   branch: string;
+  branchId?: string;
   cashierName: string;
   orderType: OrderType;
   tableNumber?: string;
@@ -323,6 +327,7 @@ export interface Expense {
   date: string;
   createdAtIso?: string;
   branch: string;
+  branchId?: string;
   paidTo?: string;
   paymentMethod?: string;
   vaultId?: 'cashier_drawer' | 'main_safe' | 'bank_account' | 'digital_wallet';
@@ -341,7 +346,9 @@ export interface ShiftZReport {
   createdAtIso?: string;
   openedAtIso?: string;
   shiftDurationHours?: number;
+  isShortShift?: boolean;
   branch: string;
+  branchId?: string;
   cashierName: string;
   openingCash: number;
   drawerPayouts?: number;

@@ -19,14 +19,21 @@ import {
   sumMoney,
 } from '../src/utils/money';
 import { calculateOrderTaxes } from '../src/utils/taxAndEInvoicingEngine';
-import { calculateShiftExpectedSummary } from '../src/services/posService';
 import {
+  calculateShiftExpectedSummary,
+  clearActiveShiftSession,
+  closeShiftSessionAndBuildZReport,
+  openShiftSession,
+} from '../src/services/posService';
+import {
+  doesRecordMatchBranch,
   getEffectiveOrderTotal,
   getOrderCardCollection,
   getOrderCashCollection,
   getOrderCreditReceivable,
   getOrderWalletCollection,
   isOrderCountableSale,
+  resolveCanonicalOrderDate,
 } from '../src/utils/accountingEngine';
 import { buildCompletedInvoice } from '../src/services/invoiceService';
 import { analyzeBusinessAdvisor } from '../src/utils/businessAdvisorEngine';
@@ -522,6 +529,277 @@ test('analyzeBusinessAdvisor counts only completed non-credit-note sales for bur
     2,
     'excludes pending, refunded, and credit note orders'
   );
+});
+
+test('prior-shift partial refund deducts drawer cash outflow without double-subtracting current shift sales/tax', () => {
+  const closedShiftZ = {
+    id: 'z-1',
+    shiftNumber: 'SH-1',
+    date: '2026-11-30',
+    createdAtIso: '2026-11-30T10:00:00.000Z',
+    branch: 'الفرع الرئيسي',
+    branchId: 'b-main',
+    cashierName: 'أحمد',
+    openingCash: 500,
+    drawerPayouts: 0,
+    expectedCash: 500,
+    actualCashCounted: 500,
+    difference: 0,
+    ordersCount: 0,
+    totalShiftSales: 0,
+  };
+
+  const priorOrderPartiallyRefundedToday = invoice({
+    id: 'ord-prev',
+    branch: 'الفرع الرئيسي',
+    branchId: 'b-main',
+    total: 200,
+    taxAmount: 28,
+    paymentMethod: 'cash',
+    createdAtIso: '2026-11-30T08:00:00.000Z',
+    partialRefundAmount: 50,
+    partialRefundTaxAmount: 7,
+    partialRefundCashOutflow: 50,
+    partialRefundAtIso: '2026-11-30T12:00:00.000Z',
+  });
+
+  const currentShiftSale = invoice({
+    id: 'ord-curr',
+    branch: 'الفرع الرئيسي',
+    branchId: 'b-main',
+    total: 300,
+    taxAmount: 42,
+    paymentMethod: 'cash',
+    createdAtIso: '2026-11-30T11:00:00.000Z',
+  });
+
+  const otherBranchSale = invoice({
+    id: 'ord-other-br',
+    branch: 'فرع المعادي',
+    branchId: 'b-maadi',
+    total: 999,
+    paymentMethod: 'cash',
+    createdAtIso: '2026-11-30T11:30:00.000Z',
+  });
+
+  const summary = calculateShiftExpectedSummary({
+    orders: [priorOrderPartiallyRefundedToday, currentShiftSale, otherBranchSale],
+    zReports: [closedShiftZ as any],
+    branchName: 'اسم مختلف بالعرض',
+    branchId: 'b-main',
+    openingFloat: 500,
+    totalExpensesAndPayouts: 0,
+  });
+
+  assertMoney(summary.totalShiftSales, 300, 'current shift net sales unaffected by prior-shift refund');
+  assertMoney(summary.taxTotalCollected, 42, 'current shift tax unaffected by prior-shift refund');
+  assertMoney(summary.refundsTotal, 50, 'prior-shift partial refund tracked in shift refunds total');
+  assertMoney(summary.expectedCashInDrawer, 750, '500 float + 300 sale - 50 prior cash refund');
+  assertEqual(summary.completedOrders.length, 1, 'branchId isolates from b-maadi even if branchName differs');
+});
+
+test('cashier discount ceiling combines percentage discount and discretionary cashback', async () => {
+  const { executeAtomicSale } = await import('../src/services/posService');
+  const { resetCommittedTransactionLog } = await import('../src/services/inventoryService');
+  resetCommittedTransactionLog();
+
+  const itemProd = {
+    id: 'p-disc-1',
+    nameAr: 'لاتيه',
+    nameEg: 'لاتيه',
+    price: 100,
+    cost: 30,
+    stock: 20,
+    unit: 'كوب',
+    category: 'coffee',
+  } as unknown as Product;
+
+  const res = executeAtomicSale({
+    isLicenseActivated: true,
+    existingInvoices: [],
+    products: [itemProd],
+    cart: [{ product: itemProd, quantity: 1 }],
+    branchName: 'الفرع الرئيسي',
+    branchId: 'b1',
+    taxNumber: '',
+    cashierName: 'كاشير',
+    userRole: 'cashier',
+    maxDiscountPercent: 10,
+    orderType: 'takeaway',
+    paymentMethod: 'cash',
+    discountPercent: 8,
+    cashbackDiscount: 10, // 8% + 10 = 18% > 10% cap!
+    taxRatePercent: 0,
+    cashTenderedRaw: '100',
+    splitCashRaw: '',
+    creditPaidNowRaw: '',
+    receiptSettings: { cafeName: 'اختبار' } as any,
+  });
+
+  assertEqual(res.ok, false, 'rejects combined discretionary discount + cashback > maxDiscountPercent');
+  assertEqual(
+    res.ok ? false : Boolean(res.errorMessage?.includes('يتجاوز سقف صلاحية الكاشير')),
+    true,
+    'returns cashier discount ceiling error message'
+  );
+});
+
+test('validateOrderStockAvailability checks branch-specific stock balances', async () => {
+  const { validateOrderStockAvailability } = await import('../src/services/inventoryService');
+  const prod = {
+    id: 'p-br-stock',
+    nameAr: 'بن',
+    nameEg: 'بن',
+    price: 100,
+    cost: 50,
+    stock: 50,
+    unit: 'كيس',
+    category: 'beans',
+    branchStocks: {
+      'b-1': { stock: 1 },
+      'b-2': { stock: 20 },
+    },
+  } as unknown as Product;
+
+  const checkB1 = validateOrderStockAvailability({
+    products: [prod],
+    items: [{ product: prod, quantity: 3 }],
+    branchId: 'b-1',
+  });
+  const checkB2 = validateOrderStockAvailability({
+    products: [prod],
+    items: [{ product: prod, quantity: 3 }],
+    branchId: 'b-2',
+  });
+
+  assertEqual(checkB1.ok, false, 'b-1 rejects qty 3 when branch stock is 1');
+  assertEqual(checkB2.ok, true, 'b-2 allows qty 3 when branch stock is 20');
+});
+
+// ---------------------------------------------------------------------------
+// Wave 4 Financial & Integrity Checks: Taxable fees, Branch filtering,
+// Canonical date parsing, and Shift duration / short-shift detection
+// ---------------------------------------------------------------------------
+
+test('serviceChargeTaxable and deliveryTaxable toggle VAT across exclusive and inclusive pricing', () => {
+  const exclusiveTaxedFees = calculateInvoiceTotals({
+    subtotal: 100,
+    taxRatePercent: 14,
+    enableServiceCharge: true,
+    serviceChargePercent: 10,
+    serviceChargeTaxable: true,
+    deliveryFee: 20,
+    deliveryTaxable: true,
+    taxPricingMode: 'tax_exclusive',
+  });
+  // Taxable base = 100 + 10 + 20 = 130 -> VAT = 18.20, Total = 130 + 18.20 = 148.20
+  assertMoney(exclusiveTaxedFees.taxableAmount, 130, 'exclusive combined taxable base');
+  assertMoney(exclusiveTaxedFees.taxAmount, 18.2, 'exclusive VAT includes service & delivery');
+  assertMoney(exclusiveTaxedFees.total, 148.2, 'exclusive grand total');
+
+  const inclusiveTaxedFees = calculateInvoiceTotals({
+    subtotal: 100,
+    taxRatePercent: 14,
+    enableServiceCharge: true,
+    serviceChargePercent: 12,
+    serviceChargeTaxable: true,
+    deliveryFee: 28,
+    deliveryTaxable: true,
+    taxPricingMode: 'tax_inclusive',
+  });
+  // Combined gross = 100 + 12 + 28 = 140 -> taxable net = round(140 / 1.14) = 122.81, VAT = 17.19
+  assertMoney(inclusiveTaxedFees.taxAmount, 17.19, 'inclusive VAT extracted from gross + fees');
+  assertMoney(inclusiveTaxedFees.total, 140, 'inclusive grand total stays 140');
+});
+
+test('doesRecordMatchBranch strictly excludes unbranched records when a branch filter is active', () => {
+  const unbranched = { branch: undefined, branchId: undefined };
+  const br1 = { branch: 'فرع المعادي', branchId: 'b-maadi' };
+
+  assertEqual(
+    doesRecordMatchBranch(unbranched, 'فرع المعادي', 'b-maadi', false),
+    false,
+    'unbranched excluded when filtering for a specific branch by default'
+  );
+  assertEqual(
+    doesRecordMatchBranch(unbranched, 'فرع المعادي', 'b-maadi', true),
+    true,
+    'unbranched included only when explicitly requested'
+  );
+  assertEqual(
+    doesRecordMatchBranch(br1, 'فرع المعادي', 'b-maadi', false),
+    true,
+    'matching branch passes'
+  );
+});
+
+test('resolveCanonicalOrderDate rejects time-only strings without fabricating today', () => {
+  const timeOnly = invoice({ id: 'legacy-1', timestamp: '10:30 ص', createdAtIso: undefined });
+  assertEqual(resolveCanonicalOrderDate(timeOnly), null, 'time-only timestamp returns null instead of new Date()');
+
+  const withIso = invoice({
+    id: 'legacy-2',
+    timestamp: '10:30 ص',
+    createdAtIso: '2026-09-15T10:30:00.000Z',
+  });
+  const parsed = resolveCanonicalOrderDate(withIso);
+  assertEqual(parsed?.toISOString(), '2026-09-15T10:30:00.000Z', 'ISO timestamp resolves accurately');
+});
+
+test('closeShiftSessionAndBuildZReport records shiftDurationHours and flags short shifts', () => {
+  const store = new Map<string, string>();
+  const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  (globalThis as { localStorage?: Storage }).localStorage = {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(k: string) {
+      return store.has(k) ? store.get(k)! : null;
+    },
+    key(idx: number) {
+      return Array.from(store.keys())[idx] ?? null;
+    },
+    removeItem(k: string) {
+      store.delete(k);
+    },
+    setItem(k: string, v: string) {
+      store.set(k, String(v));
+    },
+  };
+
+  try {
+    clearActiveShiftSession();
+    openShiftSession({
+      cashierName: 'سارة',
+      role: 'cashier',
+      branchName: 'الفرع الرئيسي',
+      openingCash: 500,
+    });
+    const zReport = closeShiftSessionAndBuildZReport({
+      orders: [],
+      zReports: [],
+      branchName: 'الفرع الرئيسي',
+      cashierName: 'سارة',
+      openingFloat: 500,
+      totalExpensesAndPayouts: 0,
+      expensesSummary: '',
+      actualCashCounted: 500,
+      actualVisaCounted: 0,
+      actualInstapayCounted: 0,
+      notes: '',
+    });
+    assertEqual(typeof zReport.shiftDurationHours === 'number', true, 'shiftDurationHours populated');
+    assertEqual(zReport.isShortShift, true, 'newly opened & closed shift flagged as short shift (< 15m)');
+  } finally {
+    if (prevStorage === undefined) {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    } else {
+      (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    }
+  }
 });
 
 suite.run();

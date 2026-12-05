@@ -33,7 +33,9 @@ import {
   readQrSelfOrders,
   subscribeToQrOrders,
   updateQrSelfOrderStatus,
+  validateAndRepriceQrOrderItems,
 } from '../utils/qrOrderBridge';
+import { validateOrderStockAvailability } from '../services/inventoryService';
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { getSectorCategoryLabels } from '../data/sectorsCatalog';
@@ -235,6 +237,7 @@ interface PosViewProps {
     refundReason: string;
     totalRefundAmount: number;
     refundMode?: 'cash' | 'store_credit';
+    refundTender?: 'original_tender' | 'cash_drawer';
   }) => { ok: boolean; errorMessage?: string } | void;
   onApplyInstantExchangeStock?: (params: {
     order: Order;
@@ -577,6 +580,9 @@ export const PosView: React.FC<PosViewProps> = ({
   const [exchangeProductId, setExchangeProductId] = useState<string>('');
   const [exchangeQty, setExchangeQty] = useState<number>(1);
   const [refundReason, setRefundReason] = useState<string>('');
+  const [refundTenderChoice, setRefundTenderChoice] = useState<'original_tender' | 'cash_drawer'>(
+    'original_tender'
+  );
   const [isMoreToolsOpen, setIsMoreToolsOpen] = useState<boolean>(false);
 
   // Beauty Salon & Barbershop Activity Specialization (Strictly 'men_barber' OR 'women_salon' — Never Mixed!)
@@ -1721,6 +1727,10 @@ export const PosView: React.FC<PosViewProps> = ({
         orderType === 'delivery' && deliveryTargetBranch
           ? deliveryTargetBranch
           : currentBranch.name;
+      const resolvedBranchObj =
+        orderType === 'delivery' && deliveryTargetBranch
+          ? branches.find((b) => b.name === deliveryTargetBranch) || currentBranch
+          : currentBranch;
 
       const saleResult = executeAtomicSale({
         isLicenseActivated,
@@ -1729,7 +1739,8 @@ export const PosView: React.FC<PosViewProps> = ({
         editingOrderNumber,
         cart,
         branchName: resolvedOrderBranch,
-        taxNumber: currentBranch.taxNumber,
+        branchId: resolvedBranchObj.id,
+        taxNumber: resolvedBranchObj.taxNumber || currentBranch.taxNumber,
         cashierName,
         orderType,
         paymentMethod: effectivePaymentMethod,
@@ -1897,6 +1908,7 @@ export const PosView: React.FC<PosViewProps> = ({
       existingInvoices: orders,
       paidItems,
       branchName: currentBranch.name,
+      branchId: currentBranch.id,
       taxNumber: currentBranch.taxNumber,
       cashierName,
       orderType,
@@ -3938,6 +3950,7 @@ export const PosView: React.FC<PosViewProps> = ({
                           onChange={(e) => {
                             setSelectedRefundOrderId(e.target.value);
                             setRefundQuantities({});
+                            setRefundTenderChoice('original_tender');
                             setRefundSuccessMsg('');
                             setRefundErrorMsg('');
                           }}
@@ -4380,6 +4393,33 @@ export const PosView: React.FC<PosViewProps> = ({
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end gap-2">
+                      {targetRefundOrder.paymentMethod !== 'cash' &&
+                        targetRefundOrder.paymentMethod !== 'credit' && (
+                          <div className="flex items-center gap-1 bg-[var(--md-sys-color-surface-container-lowest)] p-1 rounded-full border border-[var(--md-sys-color-outline-variant)]">
+                            <button
+                              type="button"
+                              onClick={() => setRefundTenderChoice('original_tender')}
+                              className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                                refundTenderChoice === 'original_tender'
+                                  ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)]'
+                                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
+                              }`}
+                            >
+                              الاسترداد على وسيلة الدفع الأصلية
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setRefundTenderChoice('cash_drawer')}
+                              className={`px-2.5 py-1.5 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                                refundTenderChoice === 'cash_drawer'
+                                  ? 'bg-rose-600 text-white'
+                                  : 'text-[var(--md-sys-color-on-surface-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
+                              }`}
+                            >
+                              رد نقدي من درج الكاشير
+                            </button>
+                          </div>
+                        )}
                       <button
                         type="button"
                         onClick={() => {
@@ -4452,17 +4492,23 @@ export const PosView: React.FC<PosViewProps> = ({
                             refundReason: refundReason || activityRefundReasons[0],
                             totalRefundAmount: totalRefundVal,
                             refundMode: 'cash',
+                            refundTender: refundTenderChoice,
                           });
                           if (refundResult && refundResult.ok === false) {
                             setRefundErrorMsg(
-                              refundResult.errorMessage || 'تعذر تنفيذ الاسترداد النقدي.'
+                              refundResult.errorMessage || 'تعذر تنفيذ الاسترداد.'
                             );
                             return;
                           }
                           if (emitAuditLog) {
                             emitAuditLog({
                               actionType: 'refund_order',
-                              title: `مرتجع جزئي نقدي من فاتورة (${targetRefundOrder.orderNumber})`,
+                              title: `مرتجع جزئي (${
+                                targetRefundOrder.paymentMethod === 'cash' ||
+                                refundTenderChoice === 'cash_drawer'
+                                  ? 'نقدي من الدرج'
+                                  : 'على وسيلة الدفع'
+                              }) من فاتورة (${targetRefundOrder.orderNumber})`,
                               details: `قيمة المرتجع: ${totalRefundVal.toFixed(
                                 2
                               )} ج.م — الحالة: ${
@@ -4487,7 +4533,11 @@ export const PosView: React.FC<PosViewProps> = ({
                         }}
                         className="px-4 py-2.5 rounded-full bg-rose-600 hover:bg-rose-700 disabled:opacity-40 text-white font-bold text-xs transition cursor-pointer"
                       >
-                        استرداد نقدي للعميل
+                        {targetRefundOrder.paymentMethod === 'cash' ||
+                        targetRefundOrder.paymentMethod === 'credit' ||
+                        refundTenderChoice === 'cash_drawer'
+                          ? 'استرداد نقدي للعميل'
+                          : 'استرداد على وسيلة الدفع'}
                       </button>
 
                       <button
@@ -5213,6 +5263,18 @@ export const PosView: React.FC<PosViewProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
+              {stockAlertMessage && (
+                <div className="rounded-2xl bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-2">
+                  <span>{stockAlertMessage}</span>
+                  <button
+                    type="button"
+                    onClick={() => setStockAlertMessage(null)}
+                    className="underline cursor-pointer"
+                  >
+                    إخفاء
+                  </button>
+                </div>
+              )}
               {activeQrQueue.length === 0 ? (
                 <div className="py-10 text-center text-xs text-[var(--md-sys-color-on-surface-variant)] font-semibold">
                   لا توجد طلبات QR جديدة أو قيد التحضير حالياً.
@@ -5275,6 +5337,25 @@ export const PosView: React.FC<PosViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            const repriced = validateAndRepriceQrOrderItems({
+                              items: qr.items,
+                              catalogProducts: products,
+                              branchId: activeBranch?.id,
+                            });
+                            if (!repriced.ok) {
+                              setStockAlertMessage(repriced.errorMessage || 'تعذر التحقق من أسعار أو أصناف طلب QR.');
+                              return;
+                            }
+                            const stockCheck = validateOrderStockAvailability({
+                              products,
+                              items: repriced.verifiedItems,
+                              recipes,
+                              branchId: activeBranch?.id,
+                            });
+                            if (!stockCheck.ok) {
+                              setStockAlertMessage(stockCheck.errorMessage || 'الرصيد غير كافٍ لاعتماد طلب QR.');
+                              return;
+                            }
                             const matchedTable =
                               tables.find(
                                 (t) =>
@@ -5287,7 +5368,7 @@ export const PosView: React.FC<PosViewProps> = ({
                             if (matchedTable) {
                               onHoldTableOrder(
                                 matchedTable.id,
-                                qr.items,
+                                repriced.verifiedItems,
                                 2,
                                 qr.customerName || qr.qrOrderNumber
                               );
@@ -5310,7 +5391,26 @@ export const PosView: React.FC<PosViewProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            setCart(qr.items);
+                            const repriced = validateAndRepriceQrOrderItems({
+                              items: qr.items,
+                              catalogProducts: products,
+                              branchId: activeBranch?.id,
+                            });
+                            if (!repriced.ok) {
+                              setStockAlertMessage(repriced.errorMessage || 'تعذر التحقق من أسعار أو أصناف طلب QR.');
+                              return;
+                            }
+                            const stockCheck = validateOrderStockAvailability({
+                              products,
+                              items: repriced.verifiedItems,
+                              recipes,
+                              branchId: activeBranch?.id,
+                            });
+                            if (!stockCheck.ok) {
+                              setStockAlertMessage(stockCheck.errorMessage || 'الرصيد غير كافٍ لتحميل طلب QR في الكاشير.');
+                              return;
+                            }
+                            setCart(repriced.verifiedItems);
                             setOrderType(qr.orderType);
                             setCustomerName(qr.customerName || '');
                             setCustomerPhone(qr.customerPhone || '');
@@ -5356,6 +5456,7 @@ export const PosView: React.FC<PosViewProps> = ({
         drawerPayoutsTotal={sumMoney(shiftDrawerExpenses.map((e) => e.amount || 0))}
         cashierName={cashierName}
         branchName={currentBranch.name}
+        branchId={currentBranch.id}
         currency={currency}
         dialect={dialect}
         receiptSettings={receiptSettings}

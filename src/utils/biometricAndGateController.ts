@@ -314,9 +314,16 @@ export async function triggerTurnstileRelayPulse(
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 1600);
+      const hwToken =
+        typeof window !== 'undefined'
+          ? String((window as unknown as { __HESBA_HW_TOKEN__?: string }).__HESBA_HW_TOKEN__ || '')
+          : '';
       const netRes = await fetch('/api/hardware/gate-test', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(hwToken ? { 'x-hesba-hw-token': hwToken } : {}),
+        },
         body: JSON.stringify({ ip: cfg.networkGateIp, port: 80 }),
         signal: ctrl.signal,
       });
@@ -398,9 +405,16 @@ export async function testNetworkGateConnection(
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 1600);
+    const hwToken =
+      typeof window !== 'undefined'
+        ? String((window as unknown as { __HESBA_HW_TOKEN__?: string }).__HESBA_HW_TOKEN__ || '')
+        : '';
     const res = await fetch('/api/hardware/gate-test', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(hwToken ? { 'x-hesba-hw-token': hwToken } : {}),
+      },
       body: JSON.stringify({ ip: cleanIp, port: 80 }),
       signal: ctrl.signal,
     });
@@ -772,9 +786,16 @@ export async function testBiometricDeviceConnection(
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 1800);
+    const hwToken =
+      typeof window !== 'undefined'
+        ? String((window as unknown as { __HESBA_HW_TOKEN__?: string }).__HESBA_HW_TOKEN__ || '')
+        : '';
     const res = await fetch('/api/hardware/biometric-test', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(hwToken ? { 'x-hesba-hw-token': hwToken } : {}),
+      },
       body: JSON.stringify({ ip: cleanIp, port: cleanPort }),
       signal: ctrl.signal,
     });

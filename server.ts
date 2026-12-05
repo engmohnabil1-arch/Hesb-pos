@@ -170,6 +170,7 @@ async function requireVerifiedOwner(req: Request, res: Response, next: NextFunct
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+  const LOCAL_HARDWARE_TOKEN = crypto.randomBytes(24).toString('hex');
 
   // AgentMail signs every delivery, so the webhook must see the raw request body:
   // mount it before express.json() replaces req.body with a parsed object.
@@ -303,6 +304,21 @@ async function startServer() {
     }
     if (secFetchSite === 'cross-site' && !origin) {
       res.status(403).json({ ok: false, error: 'Cross-site hardware request denied' });
+      return;
+    }
+    if (req.method === 'OPTIONS') {
+      next();
+      return;
+    }
+    const hwToken = String(req.get('x-hesba-hw-token') || '').trim();
+    const expectedBuf = Buffer.from(LOCAL_HARDWARE_TOKEN, 'utf8');
+    const receivedBuf = Buffer.from(hwToken, 'utf8');
+    if (
+      !hwToken ||
+      receivedBuf.length !== expectedBuf.length ||
+      !crypto.timingSafeEqual(receivedBuf, expectedBuf)
+    ) {
+      res.status(403).json({ ok: false, error: 'Hardware session token missing or invalid' });
       return;
     }
     next();
@@ -492,7 +508,13 @@ async function startServer() {
 
   const injectPublicKeyIntoHtml = (html: string): string => {
     const { publicKeyHex } = getSigningKeyStatus();
-    const tag = `<script>window.__HESBA_LICENSE_PUBLIC_KEY__=${JSON.stringify(publicKeyHex)};</script>`;
+    const tag = `<script>(function(){try{Object.defineProperty(window,'__HESBA_LICENSE_PUBLIC_KEY__',{value:${JSON.stringify(
+      publicKeyHex
+    )},writable:false,configurable:false});Object.defineProperty(window,'__HESBA_HW_TOKEN__',{value:${JSON.stringify(
+      LOCAL_HARDWARE_TOKEN
+    )},writable:false,configurable:false});}catch(e){window.__HESBA_LICENSE_PUBLIC_KEY__=${JSON.stringify(
+      publicKeyHex
+    )};window.__HESBA_HW_TOKEN__=${JSON.stringify(LOCAL_HARDWARE_TOKEN)};}})();</script>`;
     if (html.includes('__HESBA_LICENSE_PUBLIC_KEY__')) {
       return html.replace(
         /<script>window\.__HESBA_LICENSE_PUBLIC_KEY__=[^<]*<\/script>/i,
@@ -1932,18 +1954,14 @@ async function startServer() {
 
   const authenticateStoreRequest = (
     req: Request,
-    res: Response,
-    options: { allowQueryToken?: boolean } = {}
+    res: Response
   ): StoredSyncRoom | null => {
     const storeCode = sanitizeRoomCode(req.query.storeCode || req.body?.storeCode);
     const sectorKey = sanitizeSectorKey(req.query.sectorKey || req.body?.sectorKey);
     const authHeader = String(req.headers.authorization || '');
     const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     const token = String(
-      bearerMatch?.[1] ||
-        req.headers['x-hesba-sync-token'] ||
-        (options.allowQueryToken ? req.query.token : '') ||
-        ''
+      bearerMatch?.[1] || req.headers['x-hesba-sync-token'] || ''
     ).trim();
 
     if (!storeCode || !token) {
@@ -1991,7 +2009,7 @@ async function startServer() {
   });
 
   app.get('/api/store-sync/state', (req: Request, res: Response) => {
-    const room = authenticateStoreRequest(req, res, { allowQueryToken: false });
+    const room = authenticateStoreRequest(req, res);
     if (!room) return;
     res.json({
       ok: true,
@@ -2008,7 +2026,7 @@ async function startServer() {
   });
 
   app.post('/api/store-sync/push', (req: Request, res: Response) => {
-    const room = authenticateStoreRequest(req, res, { allowQueryToken: false });
+    const room = authenticateStoreRequest(req, res);
     if (!room) return;
     try {
       const nowIso = new Date().toISOString();
@@ -2191,9 +2209,51 @@ async function startServer() {
     }
   });
 
-  app.get('/api/store-sync/stream', (req: Request, res: Response) => {
-    const room = authenticateStoreRequest(req, res, { allowQueryToken: true });
+  const sseTickets = new Map<
+    string,
+    { storeCode: string; sectorKey: string; deviceId: string; expiresAtMs: number }
+  >();
+
+  app.post('/api/store-sync/sse-ticket', (req: Request, res: Response) => {
+    const room = authenticateStoreRequest(req, res);
     if (!room) return;
+    const now = Date.now();
+    for (const [k, v] of sseTickets.entries()) {
+      if (v.expiresAtMs <= now) sseTickets.delete(k);
+    }
+    const ticket = crypto.randomBytes(24).toString('hex');
+    const deviceId = String(req.body?.deviceId || 'DEV-WEB').trim().slice(0, 64);
+    sseTickets.set(ticket, {
+      storeCode: room.storeCode,
+      sectorKey: room.sectorKey,
+      deviceId,
+      expiresAtMs: now + 30_000,
+    });
+    res.json({ ok: true, ticket });
+  });
+
+  app.get('/api/store-sync/stream', (req: Request, res: Response) => {
+    const storeCode = sanitizeRoomCode(req.query.storeCode);
+    const sectorKey = sanitizeSectorKey(req.query.sectorKey);
+    const ticket = String(req.query.ticket || '').trim();
+    const ticketEntry = ticket ? sseTickets.get(ticket) : undefined;
+    if (ticket) sseTickets.delete(ticket);
+
+    if (
+      !ticketEntry ||
+      Date.now() > ticketEntry.expiresAtMs ||
+      ticketEntry.storeCode !== storeCode ||
+      ticketEntry.sectorKey !== sectorKey
+    ) {
+      res.status(401).json({ ok: false, error: 'تذكرة البث المباشر منتهية أو غير صالحة.' });
+      return;
+    }
+
+    const room = readSyncRoom(storeCode, sectorKey);
+    if (!room) {
+      res.status(404).json({ ok: false, error: 'غرفة المزامنة غير موجودة.' });
+      return;
+    }
 
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -2508,7 +2568,167 @@ async function startServer() {
     const existingList = Array.isArray(existingHubs[hubKey])
       ? (existingHubs[hubKey] as Array<Record<string, unknown>>)
       : [];
-    const deduped = [order as Record<string, unknown>, ...existingList.filter((x) => x?.id !== order.id)].slice(0, 150);
+
+    const roomProducts = Array.isArray(room.data?.products)
+      ? (room.data.products as Array<Record<string, unknown>>)
+      : [];
+    const rawItems = Array.isArray((order as Record<string, unknown>).items)
+      ? ((order as Record<string, unknown>).items as Array<Record<string, unknown>>)
+      : [];
+    const isServiceCallOnly =
+      rawItems.length === 0 &&
+      Boolean(
+        (order as Record<string, unknown>).waiterCalled ||
+          (order as Record<string, unknown>).billRequested ||
+          (order as Record<string, unknown>).notes
+      );
+
+    if (rawItems.length === 0 && !isServiceCallOnly) {
+      res.status(400).json({ ok: false, error: 'لا يمكن إرسال طلب QR فارغ بدون أصناف.' });
+      return;
+    }
+
+    // Track active held quantities across uncompleted QR orders in this room (excluding idempotent update of same order.id)
+    const heldByProductId = new Map<string, number>();
+    for (const prevQr of existingList) {
+      if (!prevQr || prevQr.id === order.id) continue;
+      if (prevQr.status !== 'pending_cashier' && prevQr.status !== 'sent_to_kitchen') continue;
+      const prevItems = Array.isArray(prevQr.items) ? (prevQr.items as Array<Record<string, unknown>>) : [];
+      for (const pit of prevItems) {
+        const pid = String((pit?.product as Record<string, unknown> | undefined)?.id || '');
+        const pqty = Math.max(0, Number(pit?.quantity) || 0);
+        if (pid && pqty > 0) {
+          heldByProductId.set(pid, (heldByProductId.get(pid) || 0) + pqty);
+        }
+      }
+    }
+
+    const roundCents = (n: number) => Math.round((Number.isFinite(n) ? n : 0) * 100) / 100;
+    const verifiedItems: Array<Record<string, unknown>> = [];
+    const reqTotalsByProd = new Map<string, number>();
+    const branchId = typeof (order as Record<string, unknown>).branchId === 'string'
+      ? String((order as Record<string, unknown>).branchId)
+      : '';
+
+    let subtotalCents = 0;
+    let taxableSubtotalCents = 0;
+
+    for (const item of rawItems) {
+      const qty = Math.min(250, Math.round((Number(item?.quantity) || 0) * 1000) / 1000);
+      if (!Number.isFinite(qty) || qty <= 0) {
+        res.status(400).json({ ok: false, error: 'كمية الصنف في الطلب غير صالحة.' });
+        return;
+      }
+
+      const itemProduct = (item?.product && typeof item.product === 'object'
+        ? (item.product as Record<string, unknown>)
+        : {}) as Record<string, unknown>;
+      const prodId = String(itemProduct.id || '');
+      const catalogProd = roomProducts.length > 0
+        ? roomProducts.find((p) => String(p?.id || '') === prodId)
+        : itemProduct;
+
+      if (!catalogProd || !prodId) {
+        res.status(400).json({ ok: false, error: 'يوجد صنف غير مدرج في منيو المتجر المعتمد.' });
+        return;
+      }
+      if (catalogProd.isOutOfStock86 === true) {
+        res.status(409).json({
+          ok: false,
+          error: `عذراً، الصنف "${String(catalogProd.nameEg || catalogProd.nameAr || prodId)}" غير متوفر حالياً (86).`,
+        });
+        return;
+      }
+
+      const nextProdTotal = (reqTotalsByProd.get(prodId) || 0) + qty;
+      reqTotalsByProd.set(prodId, nextProdTotal);
+
+      if (roomProducts.length > 0) {
+        const branchStocks =
+          catalogProd.branchStocks && typeof catalogProd.branchStocks === 'object'
+            ? (catalogProd.branchStocks as Record<string, Record<string, unknown>>)
+            : null;
+        const branchEntry = branchId && branchStocks ? branchStocks[branchId] : undefined;
+        const availableStock = branchEntry ? Number(branchEntry.stock ?? 0) : Number(catalogProd.stock ?? 0);
+        const held = heldByProductId.get(prodId) || 0;
+        const netRemaining = Math.max(0, availableStock - held);
+        if (nextProdTotal > netRemaining + 0.0001) {
+          res.status(409).json({
+            ok: false,
+            error: `الكمية المطلوبة من "${String(catalogProd.nameEg || catalogProd.nameAr || prodId)}" (${nextProdTotal}) تتجاوز الرصيد المتاح (${netRemaining}).`,
+          });
+          return;
+        }
+      }
+
+      // Derive authoritative price strictly from catalog product + variant + modifiers
+      let unitPrice = Number(catalogProd.price) || 0;
+      const selVarId = typeof item?.selectedVariantId === 'string' ? item.selectedVariantId : '';
+      let selVarLabel = typeof item?.selectedVariantLabel === 'string' ? item.selectedVariantLabel : undefined;
+      if (selVarId && Array.isArray(catalogProd.variants)) {
+        const matchedVar = (catalogProd.variants as Array<Record<string, unknown>>).find(
+          (v) => String(v?.id || '') === selVarId
+        );
+        if (matchedVar) {
+          unitPrice = Number(matchedVar.price) || unitPrice;
+          if (typeof matchedVar.label === 'string') selVarLabel = matchedVar.label;
+        }
+      }
+
+      const rawMods = Array.isArray(item?.selectedModifiers)
+        ? (item.selectedModifiers as Array<Record<string, unknown>>)
+        : undefined;
+      const verifiedMods = rawMods
+        ? rawMods.map((mod) => {
+            let delta = Number(mod?.priceDelta) || 0;
+            if (Array.isArray(catalogProd.modifiers)) {
+              const grp = (catalogProd.modifiers as Array<Record<string, unknown>>).find(
+                (g) => g?.name === mod?.groupName
+              );
+              const opts = Array.isArray(grp?.options)
+                ? (grp!.options as Array<Record<string, unknown>>)
+                : [];
+              const matchedOpt = opts.find((o) => o?.name === mod?.optionName);
+              if (matchedOpt) delta = Number(matchedOpt.priceDelta) || 0;
+            }
+            unitPrice += delta;
+            return { ...mod, priceDelta: roundCents(delta) };
+          })
+        : undefined;
+
+      const safeUnitPrice = roundCents(Math.max(0, unitPrice));
+      const lineCents = Math.round(safeUnitPrice * 100 * qty);
+      subtotalCents += lineCents;
+      if (!catalogProd.isTaxExempt) {
+        taxableSubtotalCents += lineCents;
+      }
+
+      verifiedItems.push({
+        ...item,
+        product: { ...catalogProd, cost: 0 },
+        quantity: qty,
+        selectedVariantLabel: selVarLabel,
+        selectedModifiers: verifiedMods,
+        appliedUnitPrice: safeUnitPrice,
+      });
+    }
+
+    const subtotal = roundCents(subtotalCents / 100);
+    const taxRate = 14;
+    const taxAmount = roundCents((taxableSubtotalCents * taxRate) / 10000);
+    const total = roundCents(subtotal + taxAmount);
+
+    const verifiedOrder: Record<string, unknown> = {
+      ...(order as Record<string, unknown>),
+      items: verifiedItems,
+      subtotal,
+      taxAmount,
+      total,
+      status: 'pending_cashier',
+      updatedAtIso: new Date().toISOString(),
+    };
+
+    const deduped = [verifiedOrder, ...existingList.filter((x) => x?.id !== order.id)].slice(0, 150);
     existingHubs[hubKey] = deduped;
 
     room.data = {
@@ -2536,7 +2756,7 @@ async function startServer() {
       });
     }
 
-    res.json({ ok: true, orderId: order.id, syncVersion: room.syncVersion });
+    res.json({ ok: true, orderId: verifiedOrder.id, order: verifiedOrder, syncVersion: room.syncVersion });
   });
 
   app.get('/api/store-sync/qr-order-status', (req: Request, res: Response) => {
@@ -2593,6 +2813,7 @@ async function startServer() {
     transferReference?: string;
     externalTransactionId?: string;
     signedToken?: string;
+    claimTokenHash?: string;
     createdAtIso: string;
     paidAtIso?: string;
   }
@@ -2607,6 +2828,7 @@ async function startServer() {
     revoked: boolean;
     expiresAtIso: string | null;
     signedToken: string;
+    claimTokenHashes?: string[];
     updatedAtIso: string;
   }
 
@@ -2668,9 +2890,9 @@ async function startServer() {
     }
     const payload: Record<string, unknown> = {
       v: 2,
-      id: `LIC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${Math.random()
-        .toString(36)
-        .slice(2, 6)
+      id: `LIC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto
+        .randomBytes(3)
+        .toString('hex')
         .toUpperCase()}`,
       ser: cleanSerial,
       act: cleanAct,
@@ -2723,7 +2945,9 @@ async function startServer() {
         return;
       }
 
-      const orderId = `SAAS-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+      const orderId = `SAAS-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+      const claimToken = crypto.randomBytes(24).toString('hex');
+      const claimTokenHash = sha256Hex(claimToken);
       const record: SaasOrderRecord = {
         id: orderId,
         deviceSerial: serial,
@@ -2735,6 +2959,7 @@ async function startServer() {
         amountEgp: plan.priceEgp,
         gateway,
         status: 'pending_payment',
+        claimTokenHash,
         createdAtIso: new Date().toISOString(),
       };
 
@@ -2866,9 +3091,11 @@ async function startServer() {
       store.orders = [record, ...store.orders].slice(0, 500);
       writeSaasStoreAtomic(store);
 
+      const { claimTokenHash: _omittedClaimHash, ...publicOrder } = record;
       res.json({
         ok: true,
-        order: record,
+        order: publicOrder,
+        claimToken,
         paymentUrl,
         fawryReference,
       });
@@ -2973,6 +3200,11 @@ async function startServer() {
         days: plan.days,
       });
       if (signed.ok && signed.token) {
+        const existingDev = store.devices[order.deviceSerial];
+        const nextClaimHashes = [
+          ...(existingDev?.claimTokenHashes || []),
+          ...(order.claimTokenHash ? [order.claimTokenHash] : []),
+        ].slice(-10);
         order.status = 'paid';
         order.paidAtIso = new Date().toISOString();
         order.signedToken = signed.token;
@@ -2986,6 +3218,7 @@ async function startServer() {
           revoked: false,
           expiresAtIso: signed.expiresAtIso ?? null,
           signedToken: signed.token,
+          claimTokenHashes: nextClaimHashes,
           updatedAtIso: new Date().toISOString(),
         };
         writeSaasStoreAtomic(store);
@@ -2997,7 +3230,7 @@ async function startServer() {
     res.json({ ok: true });
   });
 
-  app.get('/api/saas/device-status', (req: Request, res: Response) => {
+  app.get('/api/saas/device-status', async (req: Request, res: Response) => {
     const serial = String(req.query.deviceSerial || '').trim().toUpperCase();
     if (!/^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(serial)) {
       res.status(400).json({ ok: false, error: 'Invalid deviceSerial' });
@@ -3006,6 +3239,35 @@ async function startServer() {
     const store = readSaasStore();
     const dev = store.devices[serial];
     const recentOrder = store.orders.find((o) => o.deviceSerial === serial);
+
+    const claimToken = String(req.get('x-hesba-claim-token') || '').trim();
+    let authorizedForSignedToken = false;
+    if (claimToken) {
+      const providedHashBuf = Buffer.from(sha256Hex(claimToken), 'hex');
+      const allowedHashes = [
+        ...(dev?.claimTokenHashes || []),
+        ...(recentOrder?.claimTokenHash ? [recentOrder.claimTokenHash] : []),
+      ];
+      authorizedForSignedToken = allowedHashes.some((h) => {
+        try {
+          const b = Buffer.from(h, 'hex');
+          return b.length === providedHashBuf.length && crypto.timingSafeEqual(providedHashBuf, b);
+        } catch {
+          return false;
+        }
+      });
+    }
+    if (!authorizedForSignedToken) {
+      const authHeader = String(req.headers.authorization || '');
+      const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+      if (bearerMatch?.[1]) {
+        const verifiedOwner = await verifyOwnerFirebaseIdToken(bearerMatch[1]);
+        if (verifiedOwner) {
+          authorizedForSignedToken = true;
+        }
+      }
+    }
+
     res.setHeader('Cache-Control', 'no-store');
     if (!dev) {
       res.json({
@@ -3024,7 +3286,8 @@ async function startServer() {
       planId: dev.planId,
       planLabel: dev.planLabel,
       expiresAtIso: dev.expiresAtIso,
-      signedToken: dev.status === 'active' && !dev.revoked ? dev.signedToken : null,
+      signedToken:
+        authorizedForSignedToken && dev.status === 'active' && !dev.revoked ? dev.signedToken : null,
       latestOrderStatus: recentOrder?.status || null,
     });
   });
@@ -3064,6 +3327,11 @@ async function startServer() {
       res.status(412).json({ ok: false, error: signed.error || 'تعذر توقيع الترخيص.' });
       return;
     }
+    const existingDev = store.devices[order.deviceSerial];
+    const nextClaimHashes = [
+      ...(existingDev?.claimTokenHashes || []),
+      ...(order.claimTokenHash ? [order.claimTokenHash] : []),
+    ].slice(-10);
     order.status = 'paid';
     order.paidAtIso = new Date().toISOString();
     order.signedToken = signed.token;
@@ -3077,6 +3345,7 @@ async function startServer() {
       revoked: false,
       expiresAtIso: signed.expiresAtIso ?? null,
       signedToken: signed.token,
+      claimTokenHashes: nextClaimHashes,
       updatedAtIso: new Date().toISOString(),
     };
     writeSaasStoreAtomic(store);
@@ -3146,12 +3415,21 @@ async function startServer() {
     res.json({ ok: true, device: store.devices[serial] });
   });
 
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ ok: true, mode: IS_PROD ? 'production' : 'development' });
+  });
+
   // 4. FRONTEND STATIC / VITE MIDDLEWARE
+  let activeViteServer: Awaited<ReturnType<typeof createViteServer>> | null = null;
   if (!IS_PROD) {
     const vitePromise = createViteServer({
       root: __dirname,
       server: { middlewareMode: true, hmr: false, ws: false },
       appType: 'mpa',
+    }).then((vite) => {
+      activeViteServer = vite;
+      return vite;
     });
 
     vitePromise.catch((err) => {
@@ -3332,25 +3610,51 @@ async function startServer() {
     console.log(
       `[Hesba Server] Listening on http://${HOST}:${PORT} (${IS_PROD ? 'production' : 'development'})`
     );
-    setTimeout(() => {
-      ensurePrivateCoreTemplateBuilt(__dirname, { rebuildIfStale: true })
-        .then((res) => {
-          if (res.rebuilt) {
-            console.log(
-              `[Hesba Vault] Rebuilt hesba-core-tpl.bin (${Math.round(res.sizeBytes / 1024)} KB, hash ${res.coreBundleHash})`
-            );
-          }
-        })
-        .catch((err) => {
-          console.warn('[Hesba Vault] Background core template warm-up skipped:', err);
-        });
-    }, 1500);
+    if (process.env.HESBA_WARM_VAULT_ON_BOOT === '1') {
+      setTimeout(() => {
+        ensurePrivateCoreTemplateBuilt(__dirname, { rebuildIfStale: true })
+          .then((res) => {
+            if (res.rebuilt) {
+              console.log(
+                `[Hesba Vault] Rebuilt hesba-core-tpl.bin (${Math.round(res.sizeBytes / 1024)} KB, hash ${res.coreBundleHash})`
+              );
+            }
+          })
+          .catch((err) => {
+            console.warn('[Hesba Vault] Background core template warm-up skipped:', err);
+          });
+      }, 1500);
+    }
   });
 
   httpServer.on('error', (err) => {
     console.error('[Hesba Server] Listen error:', err);
     process.exit(1);
   });
+
+  let shuttingDown = false;
+  const gracefulShutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[Hesba Server] Received ${signal}, shutting down cleanly...`);
+    const forceTimer = setTimeout(() => {
+      process.exit(0);
+    }, 2500);
+    forceTimer.unref();
+
+    Promise.resolve()
+      .then(() => (activeViteServer ? activeViteServer.close() : undefined))
+      .catch(() => {})
+      .finally(() => {
+        httpServer.close(() => {
+          clearTimeout(forceTimer);
+          process.exit(0);
+        });
+      });
+  };
+
+  process.once('SIGTERM', () => gracefulShutdown('SIGTERM'));
+  process.once('SIGINT', () => gracefulShutdown('SIGINT'));
 }
 
 startServer().catch((err) => {

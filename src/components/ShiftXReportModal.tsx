@@ -26,6 +26,7 @@ interface ShiftXReportModalProps {
   drawerPayoutsTotal: number;
   cashierName: string;
   branchName: string;
+  branchId?: string;
   currency: Currency;
   dialect: Dialect;
   receiptSettings?: ReceiptSettings;
@@ -40,6 +41,7 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
   drawerPayoutsTotal,
   cashierName,
   branchName,
+  branchId,
   currency,
   dialect,
   receiptSettings,
@@ -54,6 +56,7 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
     drawerPayouts: drawerPayoutsTotal,
     cashierName,
     branchName,
+    branchId,
     shiftNumber: `X-${new Date().getHours()}${new Date().getMinutes()}`,
     isXReport: true,
   });

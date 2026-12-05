@@ -86,6 +86,8 @@ test('every collection the client uses has an explicit match block', () => {
     'expenses',
     'audit_logs',
     'devices',
+    'staff_invites',
+    'staff',
     'admins',
     'device_activations',
     'issued_licenses',
@@ -142,6 +144,28 @@ test('store subcollections scope access to the parent store owner', () => {
       true,
       `${path} uses isStoreParentOwnerOrAdmin`
     );
+  }
+});
+
+test('staff invites and staff memberships enforce verified email claim & owner-only revocation', () => {
+  const invitesBlock = body('staff_invites/{inviteId}');
+  assertEqual(/isStoreParentOwnerOrAdmin\(storeId\)/.test(invitesBlock), true, 'invites owner-guarded');
+  assertEqual(/emailLower == request\.auth\.token\.email\.lower\(\)/.test(invitesBlock), true, 'invite get bound to verified email');
+
+  const staffBlock = body('staff/{staffUid}');
+  assertEqual(/incoming\(\)\.role == get\(storeInviteDocPath\(storeId, incoming\(\)\.inviteCode\)\)\.data\.role/.test(staffBlock), true, 'staff self-claim cannot escalate role');
+  assertEqual(/allow update: if isSignedIn\(\)[\s\S]*isStoreParentOwnerOrAdmin\(storeId\)/.test(staffBlock), true, 'only store owner/admin can update staff access');
+  assertEqual(/allow delete: if isValidId\(staffUid\) && isStoreParentOwnerOrAdmin\(storeId\)/.test(staffBlock), true, 'only store owner/admin can delete staff');
+});
+
+test('least-privilege RBAC restricts plain cashiers from refunds and blocks KDS from accounting collections', () => {
+  const ordersBlock = body('orders');
+  assertEqual(/hasActiveStoreRole\(storeId, \['cashier'\]\)[\s\S]*incoming\(\)\.status != 'refunded'/.test(ordersBlock), true, 'cashier cannot update order status to refunded');
+  assertEqual(/partialRefundAmount == 0/.test(ordersBlock), true, 'cashier cannot issue partialRefundAmount > 0');
+
+  for (const restricted of ['daily_summaries', 'z_reports', 'expenses', 'audit_logs']) {
+    const blk = body(restricted);
+    assertEqual(blk.includes("'kds'"), false, `kds excluded from ${restricted}`);
   }
 });
 

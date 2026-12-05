@@ -21,9 +21,10 @@ ed.hashes.sha512 = sha512;
 export const DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX =
   '8e662f5f2109cf05c716a2c49cb1fbe4dd315fb47c97ccd12b86fc439e03b6be';
 
-const ACTIVE_PUBLIC_KEY_STORAGE = 'hisba_active_license_pk_v1';
+let _runtimePublicKeyHex: string | null = null;
 
 const DEVICE_SERIAL_STORAGE_KEY = 'hisba_device_serial_v1';
+const DEVICE_ANCHOR_STORAGE_KEY = 'hisba_device_anchor_v1';
 const LICENSE_RECORD_STORAGE_KEY = 'hisba_license_record_v2';
 const LEGACY_LICENSE_KEY_STORAGE = 'hisba_license_key_v1';
 const TRIAL_START_STORAGE_KEY = 'hisba_trial_start_v1';
@@ -69,17 +70,11 @@ export function getActiveLicensePublicKeyHex(): string {
         return injected;
       }
     }
-    if (typeof localStorage !== 'undefined') {
-      const stored = (localStorage.getItem(ACTIVE_PUBLIC_KEY_STORAGE) || '')
-        .trim()
-        .toLowerCase()
-        .replace(/[^0-9a-f]/g, '');
-      if (stored.length === 64) {
-        return stored;
-      }
+    if (_runtimePublicKeyHex && _runtimePublicKeyHex.length === 64) {
+      return _runtimePublicKeyHex;
     }
   } catch {
-    // ignore storage errors
+    // ignore runtime errors
   }
   return DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX;
 }
@@ -90,17 +85,18 @@ export function setActiveLicensePublicKeyHex(pkHex: string): void {
     .toLowerCase()
     .replace(/[^0-9a-f]/g, '');
   if (clean.length !== 64) return;
+  _runtimePublicKeyHex = clean;
   try {
     if (typeof window !== 'undefined') {
-      (
-        window as unknown as { __HESBA_LICENSE_PUBLIC_KEY__?: string }
-      ).__HESBA_LICENSE_PUBLIC_KEY__ = clean;
-    }
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(ACTIVE_PUBLIC_KEY_STORAGE, clean);
+      const desc = Object.getOwnPropertyDescriptor(window, '__HESBA_LICENSE_PUBLIC_KEY__');
+      if (!desc || desc.writable) {
+        (
+          window as unknown as { __HESBA_LICENSE_PUBLIC_KEY__?: string }
+        ).__HESBA_LICENSE_PUBLIC_KEY__ = clean;
+      }
     }
   } catch {
-    // ignore storage errors
+    // ignore frozen property error when server-injected
   }
 }
 
@@ -136,24 +132,10 @@ function verifyEd25519WithKnownKeys(
 ): boolean {
   const activeHex = getActiveLicensePublicKeyHex();
   try {
-    if (ed.verify(sigBytes, msgBytes, hexToBytes(activeHex))) {
-      return true;
-    }
+    return ed.verify(sigBytes, msgBytes, hexToBytes(activeHex));
   } catch {
-    // try fallback
+    return false;
   }
-  if (activeHex !== DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX) {
-    try {
-      return ed.verify(
-        sigBytes,
-        msgBytes,
-        hexToBytes(DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX)
-      );
-    } catch {
-      return false;
-    }
-  }
-  return false;
 }
 
 export function isClientBundleLocked(): boolean {
@@ -320,6 +302,7 @@ export interface CustomerLicenseRecord {
   customerName?: string;
   expiresAt?: string | null;
   durationLabelAr?: string;
+  recordIntegritySeal?: string;
 }
 
 export interface DeviceLicenseState {
@@ -336,25 +319,94 @@ export interface DeviceLicenseState {
   durationLabelAr: string;
 }
 
+function computeDeviceAnchorTag(serial: string): string {
+  return bytesToHex(sha256(new TextEncoder().encode(`HSB_DEV_ANCHOR_V1::${serial}`))).slice(0, 16);
+}
+
+function mirrorDeviceSerialToAnchorStore(serial: string): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(DEVICE_ANCHOR_STORAGE_KEY, `${serial}|${computeDeviceAnchorTag(serial)}`);
+    }
+    if (typeof indexedDB !== 'undefined') {
+      const req = indexedDB.open('hesba_device_anchor_db', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('anchors')) {
+          db.createObjectStore('anchors');
+        }
+      };
+      req.onsuccess = () => {
+        try {
+          const db = req.result;
+          const tx = db.transaction('anchors', 'readwrite');
+          tx.objectStore('anchors').put(
+            { serial, tag: computeDeviceAnchorTag(serial) },
+            'device_serial'
+          );
+        } catch {}
+      };
+    }
+  } catch {
+    // ignore best-effort anchor errors
+  }
+}
+
+function computeLicenseRecordSeal(
+  deviceSerial: string,
+  record: {
+    licenseKey: string;
+    provisionedActivity: BusinessActivityMode;
+    activatedAt: string;
+    expiresAt?: string | null;
+  }
+): string {
+  const cleanSerial = deviceSerial.trim().toUpperCase();
+  const payload = `HSB_LIC_REC_V1|${cleanSerial}|${record.licenseKey}|${record.provisionedActivity}|${record.activatedAt}|${record.expiresAt ?? ''}`;
+  return bytesToHex(sha256(new TextEncoder().encode(payload))).slice(0, 32);
+}
+
 export function getOrCreateDeviceSerial(): string {
   try {
-    const existing = localStorage.getItem(DEVICE_SERIAL_STORAGE_KEY);
-    if (existing && /^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(existing)) {
-      return existing;
+    if (typeof localStorage !== 'undefined') {
+      const existing = localStorage.getItem(DEVICE_SERIAL_STORAGE_KEY);
+      if (existing && /^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(existing)) {
+        if (!localStorage.getItem(DEVICE_ANCHOR_STORAGE_KEY)) {
+          mirrorDeviceSerialToAnchorStore(existing);
+        }
+        return existing;
+      }
+      const anchorRaw = localStorage.getItem(DEVICE_ANCHOR_STORAGE_KEY) || '';
+      const [anchoredSerial, anchoredTag] = anchorRaw.split('|');
+      if (
+        anchoredSerial &&
+        /^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(anchoredSerial) &&
+        anchoredTag === computeDeviceAnchorTag(anchoredSerial)
+      ) {
+        localStorage.setItem(DEVICE_SERIAL_STORAGE_KEY, anchoredSerial);
+        return anchoredSerial;
+      }
     }
   } catch (_e) {
     // ignore
   }
 
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const randomBlock = () =>
-    Array.from({ length: 4 }, () =>
-      chars.charAt(Math.floor(Math.random() * chars.length))
-    ).join('');
+  const randBytes = new Uint8Array(8);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(randBytes);
+  } else {
+    throw new Error('Secure Web Crypto CSPRNG unavailable');
+  }
+  const block1 = Array.from(randBytes.subarray(0, 4), (b) => chars.charAt(b % chars.length)).join('');
+  const block2 = Array.from(randBytes.subarray(4, 8), (b) => chars.charAt(b % chars.length)).join('');
 
-  const newSerial = `HSB-${randomBlock()}-${randomBlock()}`;
+  const newSerial = `HSB-${block1}-${block2}`;
   try {
-    localStorage.setItem(DEVICE_SERIAL_STORAGE_KEY, newSerial);
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(DEVICE_SERIAL_STORAGE_KEY, newSerial);
+      mirrorDeviceSerialToAnchorStore(newSerial);
+    }
   } catch (_e) {
     // ignore
   }
@@ -932,11 +984,22 @@ export function getSavedLicenseState(
   }
 
   if (savedRecord && savedRecord.licenseKey) {
+    if (savedRecord.recordIntegritySeal) {
+      const expectedSeal = computeLicenseRecordSeal(deviceSerial, savedRecord);
+      if (savedRecord.recordIntegritySeal !== expectedSeal) {
+        savedRecord = null;
+      }
+    }
+  }
+
+  if (savedRecord && savedRecord.licenseKey) {
     const verification = verifyCustomerLicenseKey(deviceSerial, savedRecord.licenseKey);
     if (
       verification.valid &&
       verification.activityMode &&
-      (!normalizedTarget || verification.activityMode === normalizedTarget)
+      (!normalizedTarget ||
+        (verification.activityMode === normalizedTarget &&
+          savedRecord.provisionedActivity === normalizedTarget))
     ) {
       return {
         deviceSerial,
@@ -955,7 +1018,9 @@ export function getSavedLicenseState(
 
     if (
       verification.isExpired &&
-      (!normalizedTarget || verification.activityMode === normalizedTarget)
+      (!normalizedTarget ||
+        (verification.activityMode === normalizedTarget &&
+          savedRecord.provisionedActivity === normalizedTarget))
     ) {
       return {
         deviceSerial,
@@ -1024,9 +1089,20 @@ export async function syncCloudActivationForDevice(
 }> {
   // 1. Check automated SaaS Subscription Portal API first when running online
   try {
+    const cleanSerial = deviceSerial.trim().toUpperCase();
+    let claimToken = '';
+    try {
+      if (typeof localStorage !== 'undefined') {
+        claimToken = String(localStorage.getItem(`hisba_saas_claim_token_${cleanSerial}`) || '').trim();
+      }
+    } catch {}
+    const portalHeaders: Record<string, string> = {};
+    if (claimToken) {
+      portalHeaders['x-hesba-claim-token'] = claimToken;
+    }
     const portalResp = await fetch(
-      `/api/saas/device-status?deviceSerial=${encodeURIComponent(deviceSerial)}`,
-      { cache: 'no-store' }
+      `/api/saas/device-status?deviceSerial=${encodeURIComponent(cleanSerial)}`,
+      { cache: 'no-store', headers: portalHeaders }
     );
     if (portalResp.ok) {
       const portalData = (await portalResp.json()) as {
@@ -1550,13 +1626,22 @@ export function saveActivatedCustomerLicense(
       // ignore token inspection fallback errors
     }
   }
+  const activatedAt = new Date().toISOString();
+  const normalizedExpiresAt = expiresAt ?? null;
+  const deviceSerial = getOrCreateDeviceSerial();
   const record: CustomerLicenseRecord = {
     licenseKey: cleanToken,
     provisionedActivity,
-    activatedAt: new Date().toISOString(),
+    activatedAt,
     customerName: customerName?.trim() || undefined,
-    expiresAt: expiresAt ?? null,
+    expiresAt: normalizedExpiresAt,
     durationLabelAr: durationLabelAr || 'ترخيص نهائي مدى الحياة',
+    recordIntegritySeal: computeLicenseRecordSeal(deviceSerial, {
+      licenseKey: cleanToken,
+      provisionedActivity,
+      activatedAt,
+      expiresAt: normalizedExpiresAt,
+    }),
   };
   try {
     localStorage.setItem(LICENSE_RECORD_STORAGE_KEY, JSON.stringify(record));

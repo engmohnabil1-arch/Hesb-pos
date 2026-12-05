@@ -12,6 +12,7 @@ import {
   submitQrSelfOrder,
   syncQrOrderFromKdsStatus,
   updateQrSelfOrderStatus,
+  validateAndRepriceQrOrderItems,
 } from '../src/utils/qrOrderBridge';
 import {
   analyzeCashierAnomalies,
@@ -59,18 +60,19 @@ const makeProd = (
   opts: Partial<Product> & { stock: number; cost: number; price: number; nameEg: string }
 ): Product =>
   ({
+    ...opts,
     id,
-    sku: `SKU-${id}`,
-    barcode: `622${id}`,
-    nameAr: opts.nameEg,
+    sku: opts.sku || `SKU-${id}`,
+    barcode: opts.barcode || `622${id}`,
+    nameAr: opts.nameAr || opts.nameEg,
     nameEg: opts.nameEg,
-    nameEn: opts.nameEg,
+    nameEn: opts.nameEn || opts.nameEg,
     category: opts.category || 'espresso_drinks',
     price: opts.price,
     cost: opts.cost,
     stock: opts.stock,
     unit: opts.unit || 'كوب',
-    imageUrl: '',
+    imageUrl: opts.imageUrl || '',
     lowStockThreshold: opts.lowStockThreshold ?? 5,
     batches: opts.batches,
   }) as Product;
@@ -131,6 +133,106 @@ test('QR self-order flow links table orders through Cashier and KDS live trackin
   assertEqual(finalState.status, 'completed', 'KDS delivered marks QR request completed');
   assertEqual(finalState.waiterCalled, true, 'waiter call preserved');
   assertEqual(finalState.billRequested, true, 'bill request preserved');
+});
+
+test('QR validation rejects 86 out-of-stock items, enforces concurrent branch stock holds, and overrides tampered client prices', () => {
+  memStore.clear();
+  const soldOutCroissant = makeProd('croissant', {
+    stock: 10,
+    cost: 15,
+    price: 45,
+    nameEg: 'كرواسون زبدة',
+    isOutOfStock86: true,
+  });
+
+  const soldOutCheck = validateAndRepriceQrOrderItems({
+    items: [{ product: soldOutCroissant, quantity: 1 }],
+    catalogProducts: [soldOutCroissant],
+    taxRatePercent: 14,
+  });
+  assertEqual(soldOutCheck.ok, false, 'rejects item flagged as 86 out-of-stock');
+
+  const specialtyBeans = makeProd('beans-eth', {
+    stock: 20,
+    cost: 100,
+    price: 200,
+    nameEg: 'إثيوبي محمص',
+    branchStocks: { 'br-zamalek': { stock: 3 } },
+    variants: [{ id: 'v-250', label: '250g', price: 240, cost: 110 }],
+    modifiers: [
+      {
+        name: 'درجة الطحن',
+        required: false,
+        multiSelect: false,
+        options: [{ name: 'إسبريسو ناعم', priceDelta: 15 }],
+      },
+    ],
+  });
+
+  // Existing active QR order already holds 2 units in queue
+  const existingHold = submitQrSelfOrder({
+    storeName: 'كافيه النخبة',
+    branchName: 'الزمالك',
+    branchId: 'br-zamalek',
+    tableNumber: 'طاولة 2',
+    items: [{ product: specialtyBeans, quantity: 2 }],
+    catalogProducts: [specialtyBeans],
+    taxRatePercent: 14,
+    businessType: 'restaurant_cafe',
+  });
+  assertEqual(existingHold.status, 'pending_cashier', 'initial hold saved in cashier inbox');
+
+  // Client requests 2 more (2 held + 2 requested = 4 > branch stock 3) -> MUST fail
+  const overHoldCheck = validateAndRepriceQrOrderItems({
+    items: [{ product: specialtyBeans, quantity: 2 }],
+    catalogProducts: [specialtyBeans],
+    existingQrOrders: [existingHold],
+    branchId: 'br-zamalek',
+    taxRatePercent: 14,
+  });
+  assertEqual(overHoldCheck.ok, false, 'rejects order exceeding remaining branch stock after active QR holds');
+
+  // Tampered client payload tries to pay 0.01 per unit and 0 modifier delta -> MUST reprice to 240 + 15 = 255
+  let threwOnTamperedOverHold = false;
+  try {
+    submitQrSelfOrder({
+      storeName: 'كافيه النخبة',
+      branchName: 'الزمالك',
+      branchId: 'br-zamalek',
+      tableNumber: 'طاولة 3',
+      items: [{ product: specialtyBeans, quantity: 2, appliedUnitPrice: 0.01 }],
+      catalogProducts: [specialtyBeans],
+      taxRatePercent: 14,
+      businessType: 'restaurant_cafe',
+    });
+  } catch {
+    threwOnTamperedOverHold = true;
+  }
+  assertEqual(threwOnTamperedOverHold, true, 'submitQrSelfOrder throws when exceeding remaining room holds');
+
+  const tamperedValidOrder = submitQrSelfOrder({
+    storeName: 'كافيه النخبة',
+    branchName: 'الزمالك',
+    branchId: 'br-zamalek',
+    tableNumber: 'طاولة 3',
+    items: [
+      {
+        product: { ...specialtyBeans, price: 1 },
+        quantity: 1,
+        selectedVariantId: 'v-250',
+        selectedVariantLabel: '250g',
+        selectedModifiers: [{ groupName: 'درجة الطحن', optionName: 'إسبريسو ناعم', priceDelta: 0 }],
+        appliedUnitPrice: 0.01,
+      },
+    ],
+    catalogProducts: [specialtyBeans],
+    taxRatePercent: 14,
+    businessType: 'restaurant_cafe',
+  });
+  assertMoney(tamperedValidOrder.items[0].appliedUnitPrice ?? 0, 255, 'repriced unitPrice = 240 variant + 15 modifier');
+  assertMoney(tamperedValidOrder.subtotal, 255, 'authoritative subtotal ignores client 0.01');
+  assertMoney(tamperedValidOrder.taxAmount, 35.7, 'authoritative 14% VAT on 255 = 35.70');
+  assertMoney(tamperedValidOrder.total, 290.7, 'authoritative grand total = 290.70');
 });
 
 // ---------------------------------------------------------------------------

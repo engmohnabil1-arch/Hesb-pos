@@ -7,6 +7,8 @@ export interface InvoiceTotalsInput {
   taxPricingMode?: 'tax_inclusive' | 'tax_exclusive';
   serviceChargePercent?: number;
   enableServiceCharge?: boolean;
+  serviceChargeTaxable?: boolean;
+  deliveryTaxable?: boolean;
   deliveryFee?: number;
 }
 
@@ -118,15 +120,21 @@ export function calculateInvoiceTotals(input: InvoiceTotalsInput): InvoiceTotals
       ? Math.min(netAfterDiscount, roundMoney(netAfterDiscount * taxExemptRatio))
       : 0;
   const netTaxablePortion = Math.max(0, subtractMoney(netAfterDiscount, exemptAfterDiscount));
+  const taxableService = input.serviceChargeTaxable ? serviceChargeAmount : 0;
+  const taxableDelivery = input.deliveryTaxable ? deliveryAmount : 0;
+  const combinedTaxableBase = addMoney(
+    addMoney(netTaxablePortion, taxableService),
+    taxableDelivery
+  );
 
-  let taxableAmount = netTaxablePortion;
+  let taxableAmount = combinedTaxableBase;
   let taxAmount = 0;
 
-  if (effectiveTaxRate > 0 && netTaxablePortion > 0) {
+  if (effectiveTaxRate > 0 && combinedTaxableBase > 0) {
     if (taxMode === 'tax_inclusive') {
       const taxDivisor = 1 + effectiveTaxRate / 100;
-      const baseWithoutVat = roundMoney(netTaxablePortion / taxDivisor);
-      taxAmount = Math.max(0, subtractMoney(netTaxablePortion, baseWithoutVat));
+      const baseWithoutVat = roundMoney(combinedTaxableBase / taxDivisor);
+      taxAmount = Math.max(0, subtractMoney(combinedTaxableBase, baseWithoutVat));
       taxableAmount = baseWithoutVat;
       const total = addMoney(addMoney(netAfterDiscount, serviceChargeAmount), deliveryAmount);
       return {

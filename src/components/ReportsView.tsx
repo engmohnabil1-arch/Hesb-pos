@@ -202,44 +202,51 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const [tableDensity, setTableDensity] = useState<'standard' | 'compact'>('standard');
   const [selectedInvoice, setSelectedInvoice] = useState<Order | null>(null);
 
+  const activeBranchId = activeBranch?.id || '';
   const activeBranchName = activeBranch?.name || '';
+  const isSingleBranch = branches.length <= 1;
+  const matchesSelectedBranch = React.useCallback(
+    (rec: { branch?: string; branchId?: string }) => {
+      if (branchScope === 'all_branches' || (!activeBranchName && !activeBranchId)) return true;
+      if (activeBranchId && rec.branchId) return rec.branchId === activeBranchId;
+      if (rec.branch) return rec.branch === activeBranchName;
+      return isSingleBranch;
+    },
+    [branchScope, activeBranchId, activeBranchName, isSingleBranch]
+  );
+
   const scopedOrders = React.useMemo(
-    () =>
-      branchScope === 'all_branches' || !activeBranchName
-        ? orders
-        : orders.filter((o) => !o.branch || o.branch === activeBranchName),
-    [orders, branchScope, activeBranchName]
+    () => orders.filter(matchesSelectedBranch),
+    [orders, matchesSelectedBranch]
   );
   const scopedExpenses = React.useMemo(
-    () =>
-      branchScope === 'all_branches' || !activeBranchName
-        ? expenses
-        : expenses.filter((e) => !e.branch || e.branch === activeBranchName),
-    [expenses, branchScope, activeBranchName]
+    () => expenses.filter(matchesSelectedBranch),
+    [expenses, matchesSelectedBranch]
   );
   const scopedZReports = React.useMemo(
-    () =>
-      branchScope === 'all_branches' || !activeBranchName
-        ? zReports
-        : zReports.filter((z) => !z.branch || z.branch === activeBranchName),
-    [zReports, branchScope, activeBranchName]
+    () => zReports.filter(matchesSelectedBranch),
+    [zReports, matchesSelectedBranch]
   );
   const scopedAuditLogs = React.useMemo(
-    () =>
-      branchScope === 'all_branches' || !activeBranchName
-        ? auditLogs
-        : auditLogs.filter((a) => !a.branch || a.branch === activeBranchName),
-    [auditLogs, branchScope, activeBranchName]
+    () => auditLogs.filter(matchesSelectedBranch),
+    [auditLogs, matchesSelectedBranch]
   );
 
   const isDateInPeriod = (
     d: Date | null,
     period: 'today' | 'yesterday' | 'week' | 'month'
   ): boolean => {
-    if (!d || isNaN(d.getTime())) return period === 'today';
+    if (!d || isNaN(d.getTime())) return false;
     const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const endOfToday = startOfToday + 24 * 60 * 60 * 1000 - 1;
+    const endOfToday = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      23,
+      59,
+      59,
+      999
+    ).getTime();
     const targetMs = d.getTime();
     if (period === 'today') {
       return d.toDateString() === now.toDateString();
@@ -250,11 +257,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       return d.toDateString() === y.toDateString();
     }
     if (period === 'week') {
-      const startOfWeek = startOfToday - 6 * 24 * 60 * 60 * 1000;
-      return targetMs >= startOfWeek && targetMs <= endOfToday;
+      // Calendar week starting Saturday (Egypt/GCC standard)
+      const dayOfWeek = now.getDay(); // 0=Sun .. 6=Sat
+      const daysSinceSaturday = (dayOfWeek + 1) % 7;
+      const startOfCalendarWeek = new Date(
+        now.getFullYear(),
+        now.getMonth(),
+        now.getDate() - daysSinceSaturday
+      ).getTime();
+      return targetMs >= startOfCalendarWeek && targetMs <= endOfToday;
     }
-    const startOfMonth = startOfToday - 29 * 24 * 60 * 60 * 1000;
-    return targetMs >= startOfMonth && targetMs <= endOfToday;
+    // Calendar month from day 1 at 00:00:00
+    const startOfCalendarMonth = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    return targetMs >= startOfCalendarMonth && targetMs <= endOfToday;
   };
 
   // Owner Email & Alert Thresholds Configuration

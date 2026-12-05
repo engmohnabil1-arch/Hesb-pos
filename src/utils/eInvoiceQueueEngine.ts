@@ -165,7 +165,7 @@ export function generateZatcaPhase2QrTags1To9(params: {
   const encoder = new TextEncoder();
   const baseTags: { tag: number; bytes: Uint8Array }[] = [
     { tag: 1, bytes: encoder.encode((params.sellerName || 'متجر معتمد').trim()) },
-    { tag: 2, bytes: encoder.encode((params.vatNumber || '300000000000003').replace(/\D/g, '') || '300000000000003') },
+    { tag: 2, bytes: encoder.encode((params.vatNumber || '').replace(/\D/g, '') || '000000000000000') },
     { tag: 3, bytes: encoder.encode(params.timestampIso || new Date().toISOString()) },
     { tag: 4, bytes: encoder.encode(Number(params.totalWithVat || 0).toFixed(2)) },
     { tag: 5, bytes: encoder.encode(Number(params.vatAmount || 0).toFixed(2)) },
@@ -313,7 +313,7 @@ export async function buildEInvoiceQueueItem(params: {
     zatcaPhase2QrBase64 = digitalSignatureBase64
       ? generateZatcaPhase2QrTags1To9({
           sellerName: settings.zatcaSellerName || settings.cafeName || 'متجر معتمد',
-          vatNumber: settings.zatcaVatNumber || settings.taxNumber || '300000000000003',
+          vatNumber: settings.zatcaVatNumber || settings.taxNumber || '',
           timestampIso: order.createdAtIso || new Date().toISOString(),
           totalWithVat: order.total || 0,
           vatAmount: order.taxAmount || 0,
@@ -323,7 +323,7 @@ export async function buildEInvoiceQueueItem(params: {
         })
       : generateZatcaTlvBase64({
           sellerName: settings.zatcaSellerName || settings.cafeName || 'متجر معتمد',
-          vatNumber: settings.zatcaVatNumber || settings.taxNumber || '300000000000003',
+          vatNumber: settings.zatcaVatNumber || settings.taxNumber || '',
           timestampIso: order.createdAtIso || new Date().toISOString(),
           totalWithVat: order.total || 0,
           vatAmount: order.taxAmount || 0,

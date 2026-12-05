@@ -425,6 +425,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
         storeName,
         storeCode: resolvedStoreCode || undefined,
         branchName: branch.name,
+        branchId: branch.id,
         tableNumber: customerTableNum || tableLabel || 'طاولة 1',
         customerName: customerName.trim() || undefined,
         orderType:
@@ -434,11 +435,16 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
             ? 'dine_in'
             : 'takeaway',
         items: [...customerCart],
+        catalogProducts: products,
         taxRatePercent: 14,
         businessType,
       });
       if (resolvedStoreCode) {
-        await pushQrSelfOrderRemote(qrReq, getModeStorageKeySuffix(businessType)).catch(() => {});
+        const remoteRes = await pushQrSelfOrderRemote(qrReq, getModeStorageKeySuffix(businessType));
+        if (!remoteRes.ok && remoteRes.error && remoteRes.error !== 'NO_STORE_CODE') {
+          setCustomerOrderError(remoteRes.error);
+          return;
+        }
       }
       setCustomerCart([]);
       setCustomerOrderSuccess(

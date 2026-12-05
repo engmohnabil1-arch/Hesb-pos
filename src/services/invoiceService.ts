@@ -60,11 +60,12 @@ export function getOrCreateTerminalPrefix(): string {
     }
     const syncDeviceId = (localStorage.getItem('hisba_web_sync_device_id_v1') || '').trim();
     const deviceSerial = (localStorage.getItem('hisba_device_serial_v1') || '').trim();
-    const seed =
-      syncDeviceId ||
-      deviceSerial ||
-      `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-    const generated = syncDeviceId || deviceSerial ? deriveShortTerminalHash(seed) : 'T1';
+    const entropy =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+    const seed = syncDeviceId || deviceSerial || entropy;
+    const generated = deriveShortTerminalHash(seed);
     localStorage.setItem(TERMINAL_CODE_STORAGE_KEY, generated);
     return generated;
   } catch {
@@ -190,6 +191,7 @@ export interface BuildInvoiceParams {
   editingOrderNumber?: string | null;
   items: readonly CartItem[];
   branchName: string;
+  branchId?: string;
   taxNumber: string;
   cashierName: string;
   orderType: OrderType;
@@ -249,15 +251,17 @@ export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
     taxPricingMode: params.receiptSettings?.taxPricingMode ?? 'tax_exclusive',
     serviceChargePercent: params.receiptSettings?.serviceChargePercent ?? 0,
     enableServiceCharge: Boolean(params.receiptSettings?.enableServiceCharge),
+    serviceChargeTaxable: Boolean(params.receiptSettings?.serviceChargeTaxable),
+    deliveryTaxable: Boolean(params.receiptSettings?.deliveryTaxable),
     deliveryFee: effectiveDeliveryFee,
   });
 
   const sellerName = params.receiptSettings?.cafeName || params.branchName;
-  const sellerTaxNumber = params.receiptSettings?.taxNumber || params.taxNumber || '300000000000003';
+  const sellerTaxNumber = (params.receiptSettings?.taxNumber || params.taxNumber || '').trim();
 
   const invoiceQrData = generateInvoiceQrData(
     params.branchName,
-    sellerTaxNumber,
+    sellerTaxNumber || 'UNREGISTERED',
     createdAtIso,
     totals.total,
     totals.taxAmount
@@ -306,8 +310,13 @@ export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
       ? DEFAULT_VIRTUAL_BRANDS.find((brand) => brand.id === params.virtualBrandId)
       : undefined;
 
+  const orderSuffix =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.floor(100000 + Math.random() * 900000).toString(36);
+
   return {
-    id: `ord-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`,
+    id: `ord-${Date.now()}-${orderSuffix}`,
     orderNumber: invoiceNumber,
     timestamp: now.toLocaleTimeString('ar-EG', {
       hour: '2-digit',
@@ -316,6 +325,7 @@ export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
     }),
     createdAtIso,
     branch: params.branchName,
+    branchId: params.branchId,
     cashierName: params.cashierName,
     orderType: params.orderType,
     tableNumber: params.orderType === 'dine_in' ? params.tableNumber || 'T1' : undefined,
