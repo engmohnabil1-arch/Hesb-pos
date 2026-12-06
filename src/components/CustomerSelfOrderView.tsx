@@ -44,6 +44,7 @@ import {
   requestQrTableBillOrWaiter,
   submitQrSelfOrder,
   subscribeToQrOrders,
+  updateQrSelfOrderStatus,
 } from '../utils/qrOrderBridge';
 
 export const CustomerSelfOrderView: React.FC = () => {

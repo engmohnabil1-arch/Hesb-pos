@@ -157,14 +157,15 @@ test('QR validation rejects 86 out-of-stock items, enforces concurrent branch st
     cost: 100,
     price: 200,
     nameEg: 'إثيوبي محمص',
-    branchStocks: { 'br-zamalek': { stock: 3 } },
+    branchStocks: { 'br-zamalek': { stock: 3, avgCost: 100 } },
     variants: [{ id: 'v-250', label: '250g', price: 240, cost: 110 }],
     modifiers: [
       {
+        id: 'grp-grind',
         name: 'درجة الطحن',
         required: false,
-        multiSelect: false,
-        options: [{ name: 'إسبريسو ناعم', priceDelta: 15 }],
+        maxSelect: 1,
+        options: [{ id: 'mod-fine', name: 'إسبريسو ناعم', priceDelta: 15 }],
       },
     ],
   });

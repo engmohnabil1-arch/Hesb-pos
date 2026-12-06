@@ -1321,7 +1321,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                           </span>
                         </div>
                         <StatusIndicator
-                          tone={myStaffMembership.active ? 'success' : 'error'}
+                          tone={myStaffMembership.active ? 'success' : 'danger'}
                           label={myStaffMembership.active ? 'صلاحية نشطة' : 'تم إيقاف الصلاحية'}
                         />
                       </div>

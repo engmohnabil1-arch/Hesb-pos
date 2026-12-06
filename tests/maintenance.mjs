@@ -125,7 +125,7 @@ const indexesConfig = JSON.parse(readFileSync(new URL("../firestore.indexes.json
 const firebaseConfig = JSON.parse(readFileSync(new URL("../firebase.json", import.meta.url), "utf8"));
 const syncSource = readFileSync(new URL("../src/utils/firebaseSync.ts", import.meta.url), "utf8");
 
-const feedNames = [...syncSource.matchAll(/storeFeedQuery\(storeId, uid, '([a-zA-Z]+)'\)/g)].map((m) => m[1]);
+const feedNames = [...syncSource.matchAll(/storeFeedQuery\(storeId, [a-zA-Z0-9_]+, '([a-zA-Z]+)'\)/g)].map((m) => m[1]);
 const collectionsBlock = syncSource.match(/const FEED_COLLECTIONS[^{]*{([\s\S]*?)};/);
 const feedToCollection = new Map(
   [...(collectionsBlock ? collectionsBlock[1] : "").matchAll(/([a-zA-Z]+):\s*'([a-z_]+)'/g)].map((m) => [

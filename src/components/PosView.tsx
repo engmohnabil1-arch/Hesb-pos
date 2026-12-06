@@ -364,6 +364,7 @@ export const PosView: React.FC<PosViewProps> = ({
   );
   const [isQrOrdersModalOpen, setIsQrOrdersModalOpen] = useState(false);
   const [activeQrOrderId, setActiveQrOrderId] = useState<string | null>(null);
+  const [qrOrderAlertMessage, setQrOrderAlertMessage] = useState<string | null>(null);
 
   useEffect(() => {
     const refresh = () => {
@@ -5263,12 +5264,12 @@ export const PosView: React.FC<PosViewProps> = ({
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {stockAlertMessage && (
+              {qrOrderAlertMessage && (
                 <div className="rounded-2xl bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-2">
-                  <span>{stockAlertMessage}</span>
+                  <span>{qrOrderAlertMessage}</span>
                   <button
                     type="button"
-                    onClick={() => setStockAlertMessage(null)}
+                    onClick={() => setQrOrderAlertMessage(null)}
                     className="underline cursor-pointer"
                   >
                     إخفاء
@@ -5340,20 +5341,20 @@ export const PosView: React.FC<PosViewProps> = ({
                             const repriced = validateAndRepriceQrOrderItems({
                               items: qr.items,
                               catalogProducts: products,
-                              branchId: activeBranch?.id,
+                              branchId: currentBranch?.id,
                             });
                             if (!repriced.ok) {
-                              setStockAlertMessage(repriced.errorMessage || 'تعذر التحقق من أسعار أو أصناف طلب QR.');
+                              setQrOrderAlertMessage(repriced.errorMessage || 'تعذر التحقق من أسعار أو أصناف طلب QR.');
                               return;
                             }
                             const stockCheck = validateOrderStockAvailability({
                               products,
                               items: repriced.verifiedItems,
                               recipes,
-                              branchId: activeBranch?.id,
+                              branchId: currentBranch?.id,
                             });
                             if (!stockCheck.ok) {
-                              setStockAlertMessage(stockCheck.errorMessage || 'الرصيد غير كافٍ لاعتماد طلب QR.');
+                              setQrOrderAlertMessage(stockCheck.errorMessage || 'الرصيد غير كافٍ لاعتماد طلب QR.');
                               return;
                             }
                             const matchedTable =
@@ -5394,20 +5395,20 @@ export const PosView: React.FC<PosViewProps> = ({
                             const repriced = validateAndRepriceQrOrderItems({
                               items: qr.items,
                               catalogProducts: products,
-                              branchId: activeBranch?.id,
+                              branchId: currentBranch?.id,
                             });
                             if (!repriced.ok) {
-                              setStockAlertMessage(repriced.errorMessage || 'تعذر التحقق من أسعار أو أصناف طلب QR.');
+                              setQrOrderAlertMessage(repriced.errorMessage || 'تعذر التحقق من أسعار أو أصناف طلب QR.');
                               return;
                             }
                             const stockCheck = validateOrderStockAvailability({
                               products,
                               items: repriced.verifiedItems,
                               recipes,
-                              branchId: activeBranch?.id,
+                              branchId: currentBranch?.id,
                             });
                             if (!stockCheck.ok) {
-                              setStockAlertMessage(stockCheck.errorMessage || 'الرصيد غير كافٍ لتحميل طلب QR في الكاشير.');
+                              setQrOrderAlertMessage(stockCheck.errorMessage || 'الرصيد غير كافٍ لتحميل طلب QR في الكاشير.');
                               return;
                             }
                             setCart(repriced.verifiedItems);

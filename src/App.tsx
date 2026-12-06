@@ -6868,30 +6868,21 @@ export default function App() {
         {activeTab === 'kds' && (
           <KdsView
             tickets={kdsTickets.map((ticket) => ({
-              ...ticket,
+              id: ticket.id,
+              orderNumber: ticket.orderNumber,
+              branch: ticket.branch,
+              customerName: ticket.customerName,
+              timestamp: ticket.timestamp,
+              createdAtIso: ticket.createdAtIso,
+              elapsedMinutes: ticket.elapsedMinutes,
+              status: ticket.status,
               items: (ticket.items || []).map((item) => ({
+                name: item.name,
                 quantity: item.quantity,
+                category: item.category,
+                grind: item.grind,
+                modifiersText: item.modifiersText,
                 notes: item.notes,
-                selectedModifiers: item.selectedModifiers,
-                selectedVariantName: item.selectedVariantName,
-                selectedSizeLabel: item.selectedSizeLabel,
-                selectedExtras: item.selectedExtras,
-                selectedAdditions: item.selectedAdditions,
-                product: {
-                  id: item.product.id,
-                  sku: item.product.sku || '',
-                  barcode: '',
-                  nameAr: item.product.nameAr,
-                  nameEg: item.product.nameEg,
-                  nameEn: item.product.nameEn,
-                  category: item.product.category,
-                  price: 0,
-                  cost: 0,
-                  stock: 0,
-                  unit: item.product.unit,
-                  imageUrl: item.product.imageUrl,
-                  lowStockThreshold: 0,
-                },
               })),
             }))}
             branches={branches}
