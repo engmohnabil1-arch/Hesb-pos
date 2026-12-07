@@ -321,6 +321,11 @@ export function getOpenShiftDrawerExpenses(
   return expenses.filter((expense) => {
     if (!isDrawerFundedExpense(expense)) return false;
     if (!doesRecordMatchBranch(expense, branchName, branchId)) return false;
+    // ACCOUNTING (audit H-09/H-10): an exp-close-* row IS the closing shift's own drawer outflow
+    // and it is written a moment AFTER that shift's Z-report timestamp. The date filter below
+    // therefore saw it as "newer than the last close" and charged it again to the next shift,
+    // which opened with a phantom shortage. Closing rows never belong to an open shift.
+    if (expense.id.startsWith('exp-close-')) return false;
     if (lastClosedShiftMs > 0) {
       const ts = getExpenseTimestampMs(expense);
       return Number.isFinite(ts) && ts > lastClosedShiftMs;

@@ -16,7 +16,7 @@
  */
 
 import { getOrCreateLocalBridgeToken } from './directPrinter';
-import { signBootRoleAndMode } from './securityEngine';
+import { computeBootModeSignature } from './securityEngine';
 import { auth } from './firebaseSync';
 import {
   getActiveLicensePublicKeyHex,
@@ -907,7 +907,9 @@ export async function buildStandaloneBundleHtmlString(
   // SECURITY (audit S-04 boot integrity): `computeBootModeSignature` binds mode + role to the
   // activity code, so both verifiers need it. The generated page publishes it as
   // __HESBA_BOOT_ACT_CODE__, otherwise a signed bundle could carry a tampered mode/role.
-  const bootSignature = signBootRoleAndMode(
+  // AUDIT 2.6: the bundle is signed with the same keyed HMAC the runtime verifies now (the old
+  // unkeyed FNV digest is still accepted for bundles generated before this change).
+  const bootSignature = computeBootModeSignature(
     dedicatedModeVal,
     sessionRoleVal,
     resolvedActivity || embeddedSerial || 'HSB-2026-PRO1'

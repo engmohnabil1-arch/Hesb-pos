@@ -34,13 +34,14 @@ import {
   getOrderCardCollection,
   getOrderCashCollection,
   getOrderCreditReceivable,
+  getOpenShiftDrawerExpenses,
   getOrderWalletCollection,
   isOrderCountableSale,
   resolveCanonicalOrderDate,
 } from '../src/utils/accountingEngine';
 import { buildCompletedInvoice } from '../src/services/invoiceService';
 import { analyzeBusinessAdvisor } from '../src/utils/businessAdvisorEngine';
-import type { CartItem, Invoice, Product } from '../src/types';
+import type { CartItem, Expense, Invoice, Product, ShiftZReport } from '../src/types';
 
 const suite = createSuite('financial core');
 const { test, assertMoney, assertEqual } = suite;
@@ -1026,6 +1027,62 @@ test('the same invoice id can only be claimed once', () => {
       (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
     }
   }
+});
+
+// AUDIT H-10: the drawer expense written at shift close belongs to the shift that just ended.
+test('a closing drawer expense is never charged again to the next shift', () => {
+  const z: ShiftZReport = {
+    id: 'zr-1',
+    shiftNumber: '1',
+    date: '2026-10-01',
+    branch: 'الفرع الرئيسي',
+    cashierName: 'كاشير',
+    openingCash: 200,
+    drawerPayouts: 45,
+    expectedCash: 155,
+    actualCashCounted: 155,
+    difference: 0,
+    visaTotal: 0,
+    actualVisaCounted: 0,
+    instapayTotal: 0,
+    actualInstapayCounted: 0,
+    totalExpectedAllMethods: 155,
+    totalActualAllMethods: 155,
+    totalDifferenceAllMethods: 0,
+    ordersCount: 0,
+    totalShiftSales: 0,
+    refundsTotal: 0,
+    notes: '',
+    createdAtIso: '2026-10-01T22:00:00.000Z',
+  } as ShiftZReport;
+  const closingExpense = {
+    id: 'exp-close-1759356000000',
+    title: 'مصاريف وردية (1)',
+    category: 'مشتريات ومصاريف وردية',
+    amount: 45,
+    date: '2026-10-01',
+    // Written a fraction of a second after the Z-report snapshot.
+    createdAtIso: '2026-10-01T22:00:01.000Z',
+    branch: 'الفرع الرئيسي',
+    paymentMethod: 'كاش من الدرج',
+    vaultId: 'cashier_drawer',
+    approvedBy: 'كاشير',
+  } as Expense;
+  const liveExpense = {
+    ...closingExpense,
+    id: 'exp-drawer-1759430000000',
+    amount: 20,
+    date: '2026-10-02',
+    createdAtIso: '2026-10-02T09:00:00.000Z',
+  } as Expense;
+
+  const openShiftRows = getOpenShiftDrawerExpenses(
+    [closingExpense, liveExpense],
+    [z],
+    'الفرع الرئيسي'
+  );
+  assertEqual(openShiftRows.length, 1, 'only the new shift expense counts');
+  assertEqual(openShiftRows[0]?.id, 'exp-drawer-1759430000000', 'the closing row was dropped');
 });
 
 suite.run();

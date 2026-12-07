@@ -248,6 +248,20 @@ service cloud.firestore {
       data.updatedAt is timestamp;
     }
 
+    /** A freshly created rollup carries no money and no counters yet (audit 3.12). */
+    function isZeroedDailySummary(data) {
+      return data.totalSales == 0 &&
+        data.cashSales == 0 &&
+        data.cardSales == 0 &&
+        data.walletSales == 0 &&
+        data.creditSales == 0 &&
+        data.expensesTotal == 0 &&
+        data.refundsTotal == 0 &&
+        data.ordersCount == 0 &&
+        data.refundsCount == 0 &&
+        data.lastOrderNumber == '';
+    }
+
     function isValidStoreOrderEvent(data) {
       return data.keys().hasAll([
         'ownerId',
@@ -323,7 +337,9 @@ service cloud.firestore {
       (!('partialRefundAmount' in data) || (data.partialRefundAmount is number && data.partialRefundAmount >= 0)) &&
       (!('partialRefundTaxAmount' in data) || (data.partialRefundTaxAmount is number && data.partialRefundTaxAmount >= 0)) &&
       (!('partialRefundCashOutflow' in data) || (data.partialRefundCashOutflow is number && data.partialRefundCashOutflow >= 0)) &&
-      (!('exchangeAdditionalCash' in data) || (data.exchangeAdditionalCash is number && data.exchangeAdditionalCash >= 0)) &&
+      // ACCOUNTING (audit H-03): a price-difference exchange can never collect more than the
+      // invoice itself (plus a small operational ceiling) — the old rule accepted any number.
+      (!('exchangeAdditionalCash' in data) || (data.exchangeAdditionalCash is number && data.exchangeAdditionalCash >= 0 && data.exchangeAdditionalCash <= data.total + 0.05 && data.exchangeAdditionalCash <= 5000)) &&
       data.itemsCount is number && data.itemsCount >= 1 &&
       data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 100 && data.itemsSummary[0] is map &&
       // ACCOUNTING (audit H-10): the event used to accept ANY non-negative figure, so a forged
@@ -339,6 +355,26 @@ service cloud.firestore {
       // A partial refund can never hand back more than the invoice itself.
       (!('partialRefundAmount' in data) || data.partialRefundAmount <= data.total + 0.05) &&
       (!('partialRefundCashOutflow' in data) || data.partialRefundCashOutflow <= data.total + 0.05) &&
+      // ACCOUNTING (audit H-04): what was collected must add up to what was billed (net of the
+      // goods returned). Without this a forged write could bill 100 and collect nothing.
+      (
+        (
+          (!('cashCollected' in data) ? 0 : data.cashCollected) +
+          (!('cardCollected' in data) ? 0 : data.cardCollected) +
+          (!('walletCollected' in data) ? 0 : data.walletCollected) +
+          (!('creditCollected' in data) ? 0 : data.creditCollected) +
+          (!('exchangeAdditionalCash' in data) ? 0 : data.exchangeAdditionalCash)
+        ) >= data.total - 0.05
+      ) &&
+      (
+        (
+          (!('cashCollected' in data) ? 0 : data.cashCollected) +
+          (!('cardCollected' in data) ? 0 : data.cardCollected) +
+          (!('walletCollected' in data) ? 0 : data.walletCollected) +
+          (!('creditCollected' in data) ? 0 : data.creditCollected) +
+          (!('exchangeAdditionalCash' in data) ? 0 : data.exchangeAdditionalCash)
+        ) <= data.total + (!('exchangeAdditionalCash' in data) ? 0 : data.exchangeAdditionalCash) + 0.05
+      ) &&
       data.customerName is string && data.customerName.size() <= 120 &&
       data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40 &&
       (!('refundedAtIso' in data) || (data.refundedAtIso is string && data.refundedAtIso.size() >= 10 && data.refundedAtIso.size() <= 40)) &&
@@ -885,13 +921,19 @@ service cloud.firestore {
           incoming().dateKey == dateKey &&
           isValidStoreDailySummary(incoming()) &&
           incoming().createdAt == request.time &&
-          incoming().updatedAt == request.time;
+          incoming().updatedAt == request.time &&
+          // ACCOUNTING (audit 3.12): a brand-new day must start empty. Letting the client invent
+          // the opening figures meant the first order of the day could create a summary that
+          // already claimed any amount of sales before a single invoice existed.
+          isZeroedDailySummary(incoming());
 
+        // ACCOUNTING (audit H-02): the day's rollup is the owner's control figure. A cashier may
+        // create today's line, but only the owner/manager may move the money on it.
         allow update: if isSignedIn() &&
           isValidDateKey(dateKey) &&
           (
             isStoreParentOwnerOrAdmin(storeId) ||
-            hasActiveStoreRole(storeId, ['manager', 'cashier'])
+            hasActiveStoreRole(storeId, ['manager'])
           ) &&
           isValidStoreDailySummary(incoming()) &&
           incoming().storeId == existing().storeId &&
@@ -941,16 +983,15 @@ service cloud.firestore {
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
 
+        // ACCOUNTING (audit H-01): a plain cashier may only move the status of an order.
+        // Every money key (payment method, tenders, refunds) belongs to a manager/owner, so a
+        // cashier token can no longer re-pay an invoice, zero a shortage or invent a refund.
         allow update: if isSignedIn() &&
           isValidId(orderId) &&
           (
             isStoreParentOwnerOrAdmin(storeId) ||
             hasActiveStoreRole(storeId, ['manager']) ||
-            (
-              hasActiveStoreRole(storeId, ['cashier']) &&
-              incoming().status != 'refunded' &&
-              (!('partialRefundAmount' in incoming()) || incoming().partialRefundAmount == 0)
-            )
+            hasActiveStoreRole(storeId, ['cashier'])
           ) &&
           isValidStoreOrderEvent(incoming()) &&
           incoming().storeId == existing().storeId &&
@@ -965,22 +1006,34 @@ service cloud.firestore {
           incoming().taxAmount == existing().taxAmount &&
           incoming().discountAmount == existing().discountAmount &&
           incoming().total == existing().total &&
-          incoming().diff(existing()).affectedKeys().hasOnly([
-            'status',
-            'paymentMethod',
-            'netTotal',
-            'cashCollected',
-            'cardCollected',
-            'walletCollected',
-            'creditCollected',
-            'partialRefundAmount',
-            'partialRefundTaxAmount',
-            'partialRefundCashOutflow',
-            'exchangeAdditionalCash',
-            'refundedAtIso',
-            'partialRefundAtIso',
-            'updatedAt'
-          ]);
+          // ACCOUNTING (audit H-01): money keys are manager-only; a cashier may never turn an
+          // invoice into a refunded (or partially refunded) one, so refunds stay a manager act.
+          ((isStoreParentOwnerOrAdmin(storeId) || hasActiveStoreRole(storeId, ['manager'])) ||
+            (
+              hasActiveStoreRole(storeId, ['cashier']) &&
+              incoming().status != 'refunded' &&
+              (!('partialRefundAmount' in incoming()) || incoming().partialRefundAmount == 0)
+            )) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(
+            (isStoreParentOwnerOrAdmin(storeId) || hasActiveStoreRole(storeId, ['manager']))
+              ? [
+                  'status',
+                  'paymentMethod',
+                  'netTotal',
+                  'cashCollected',
+                  'cardCollected',
+                  'walletCollected',
+                  'creditCollected',
+                  'partialRefundAmount',
+                  'partialRefundTaxAmount',
+                  'partialRefundCashOutflow',
+                  'exchangeAdditionalCash',
+                  'refundedAtIso',
+                  'partialRefundAtIso',
+                  'updatedAt'
+                ]
+              : ['status', 'updatedAt']
+          );
 
         allow delete: if isValidId(orderId) && isStoreParentOwnerOrAdmin(storeId) && isAdmin();
       }
@@ -1005,6 +1058,11 @@ service cloud.firestore {
           incoming().storeId == storeId &&
           incoming().reportId == reportId &&
           isValidStoreZReportEvent(incoming()) &&
+          // ACCOUNTING (audit H-05): the drawer variance must be the arithmetic consequence of
+          // the counted cash, and the expected cash may not be pushed negative.
+          incoming().cashDifference == incoming().actualCashCounted - incoming().expectedCash &&
+          incoming().expectedCash >= -0.05 &&
+          incoming().totalExpectedAllMethods >= -0.05 &&
           incoming().createdAt == request.time &&
           incoming().updatedAt == request.time;
 

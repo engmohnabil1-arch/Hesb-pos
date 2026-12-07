@@ -8,18 +8,35 @@
 import { createSuite } from './support';
 import {
   RECOVERY_ENVELOPE_PREFIX,
+  computeBootModeSignature,
+  computeLegacyFnvBootSignature,
+  isAcceptableBootSignature,
   generateRecoveryKey,
   getFactoryRoleCode,
   hashCredential,
   hashCredentialSalted,
   isFactoryRoleCredential,
   isFactorySourcedCredential,
+  markCustomSecurityPinsConfigured,
+  setProductionRuntimeOverrideForTests,
+  signBootRoleAndMode,
+  verifyBootSignature,
   isHashedCredential,
   normalizeRecoveryKey,
   openBackupWithRecoveryKey,
   sealBackupWithRecoveryKey,
   verifyRoleCredential,
 } from '../src/utils/securityEngine';
+
+import {
+  ACTIVITY_LICENSE_CODES,
+  CODE_TO_ACTIVITY_MAP,
+  computeTrialStartSeal,
+  deriveDeviceSerialFromFingerprint,
+  getDeviceFingerprintSeed,
+  readSealedTrialStartMs,
+} from '../src/utils/licenseManager';
+import type { BusinessActivityMode } from '../src/types';
 
 const suite = createSuite('credential verification');
 const { test, assertEqual } = suite;
@@ -109,6 +126,168 @@ test('digests are prefixed and stable', () => {
   assertEqual(isHashedCredential(hashCredential('1234')), true, 'digest prefix');
   assertEqual(hashCredential('1234') === hashCredential(' 1234 '), true, 'trimming');
   assertEqual(hashCredential('1234') === hashCredential('4321'), false, 'distinct PINs');
+});
+
+test('AUDIT 2.1: the device serial follows the machine, so a copied profile lands on a new serial', () => {
+  const seedA = 'HSB_DEVICE_FP_V1|Win32|ar-EG|120|1920x1080x24|100|8|0|-120';
+  const seedB = 'HSB_DEVICE_FP_V1|Win32|ar-EG|120|2560x1440x24|100|16|0|-120';
+
+  const serialA = deriveDeviceSerialFromFingerprint(seedA);
+  assertEqual(/^HSB-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/.test(serialA), true, 'serial format kept');
+  assertEqual(deriveDeviceSerialFromFingerprint(seedA) === serialA, true, 'same machine always mints the same serial');
+  assertEqual(deriveDeviceSerialFromFingerprint(seedB) !== serialA, true, 'another machine mints a different serial');
+  assertEqual(getDeviceFingerprintSeed().startsWith('HSB_DEVICE_FP_V1|'), true, 'seed is namespaced & stable');
+});
+
+test('AUDIT 2.2: the trial start is sealed, so clearing or editing the record cannot restart it', () => {
+  const serial = 'HSB-ABCD-2345';
+  const startMs = 1_760_000_000_000;
+  const sealed = `${startMs}|${computeTrialStartSeal(serial, startMs)}`;
+
+  assertEqual(readSealedTrialStartMs(sealed, serial), startMs, 'a sealed record survives');
+  assertEqual(readSealedTrialStartMs(null, serial), null, 'no record means no start');
+  assertEqual(readSealedTrialStartMs(String(startMs), serial), startMs, 'legacy bare timestamp is migrated');
+  assertEqual(readSealedTrialStartMs(`${startMs}|${'0'.repeat(32)}`, serial), -1, 'forged seal is refused');
+  assertEqual(
+    readSealedTrialStartMs(`1|${computeTrialStartSeal(serial, startMs)}`, serial),
+    -1,
+    'a rewritten start instant is refused'
+  );
+  assertEqual(
+    readSealedTrialStartMs(sealed, 'HSB-ZZZZ-9999'),
+    -1,
+    'the seal is bound to this device serial'
+  );
+});
+
+test('AUDIT 2.3: once the owner sets custom PINs, the shipped factory codes are dead', () => {
+  const store = new Map<string, string>();
+  const prev = (globalThis as { localStorage?: Storage }).localStorage;
+  (globalThis as { localStorage?: Storage }).localStorage = {
+    getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+    clear: () => store.clear(),
+    key: () => null,
+    length: 0,
+  } as Storage;
+  try {
+    const factoryAdmin = getFactoryRoleCode('admin');
+    const factoryManager = getFactoryRoleCode('manager');
+
+    // Fresh device: the factory codes still open their own role, and nothing else.
+    assertEqual(verifyRoleCredential(factoryAdmin, factoryAdmin, 'admin'), true, 'untouched device opens');
+    assertEqual(verifyRoleCredential(factoryManager, factoryAdmin, 'admin'), false, 'wrong factory code refused');
+
+    // The owner configures custom PINs.
+    markCustomSecurityPinsConfigured();
+    assertEqual(verifyRoleCredential(factoryAdmin, factoryAdmin, 'admin'), false, 'factory owner code is dead');
+    assertEqual(verifyRoleCredential(factoryManager, factoryManager, 'manager'), false, 'factory manager code is dead');
+    // Even a row that was manually written back to its factory value stays locked.
+    assertEqual(verifyRoleCredential('1234', '1234', 'admin'), false, 'plaintext factory code is dead too');
+
+    // The owner's own PIN still works.
+    const ownerPin = hashCredentialSalted('4821');
+    assertEqual(verifyRoleCredential('4821', ownerPin, 'admin'), true, 'the owner keeps access');
+    assertEqual(verifyRoleCredential('1234', ownerPin, 'admin'), false, 'factory code cannot impersonate');
+  } finally {
+    if (prev === undefined) delete (globalThis as { localStorage?: Storage }).localStorage;
+    else (globalThis as { localStorage?: Storage }).localStorage = prev;
+  }
+});
+
+test('AUDIT 2.4: a bundle that loses its boot signature is treated as tampered, not trusted', () => {
+  const g = globalThis as { window?: unknown };
+  const prevWindow = g.window;
+  try {
+    // A signed client bundle with a correct signature keeps its declared role.
+    const goodSig = signBootRoleAndMode('kds', 'cashier', 'HSB-2026-PRO1');
+    g.window = {
+      __HESBA_CLIENT_BUNDLE__: true,
+      __HESBA_BOOT_MODE__: 'kds',
+      __HESBA_BOOT_ROLE__: 'cashier',
+      __HESBA_BOOT_SIG__: goodSig,
+    };
+    const signed = verifyBootSignature('HSB-2026-PRO1');
+    assertEqual(signed.tampered, false, 'a correctly signed bundle is trusted');
+    assertEqual(signed.mode, 'kds', 'its mode is honoured');
+
+    // Removing the signature is a tamper in production...
+    g.window = { __HESBA_CLIENT_BUNDLE__: true, __HESBA_BOOT_MODE__: 'kds', __HESBA_BOOT_ROLE__: 'cashier' };
+    setProductionRuntimeOverrideForTests(true);
+    try {
+      const stripped = verifyBootSignature('HSB-2026-PRO1');
+      assertEqual(stripped.tampered, true, 'missing signature = tamper in PROD');
+      assertEqual(stripped.mode, null, 'no privileged mode is granted');
+      assertEqual(stripped.role, null, 'no role is granted');
+    } finally {
+      setProductionRuntimeOverrideForTests(null);
+    }
+
+    // ...and a wrong signature still is, in every build.
+    g.window = {
+      __HESBA_CLIENT_BUNDLE__: true,
+      __HESBA_BOOT_MODE__: 'kds',
+      __HESBA_BOOT_ROLE__: 'cashier',
+      __HESBA_BOOT_SIG__: 'DEADBEEF-DEADBEEF',
+    };
+    assertEqual(verifyBootSignature('HSB-2026-PRO1').tampered, true, 'forged signature = tamper');
+  } finally {
+    if (prevWindow === undefined) delete g.window;
+    else g.window = prevWindow;
+  }
+});
+
+test('AUDIT 2.8: every sector has its own licence code, and the old GYM/RST codes still read', () => {
+  const sectors = Object.keys(ACTIVITY_LICENSE_CODES) as BusinessActivityMode[];
+  assertEqual(ACTIVITY_LICENSE_CODES.general_commercial, 'GCM', 'general commercial gets its own code');
+  assertEqual(ACTIVITY_LICENSE_CODES.both, 'BTH', 'the combined licence gets its own code');
+  assertEqual(CODE_TO_ACTIVITY_MAP.GCM, 'general_commercial', 'GCM reads back as general commercial');
+  assertEqual(CODE_TO_ACTIVITY_MAP.BTH, 'both', 'BTH reads back as combined');
+
+  // Backward compatibility: licences already issued with the borrowed codes keep working.
+  assertEqual(CODE_TO_ACTIVITY_MAP.GYM, 'gym_fitness', 'legacy GYM still a gym');
+  assertEqual(CODE_TO_ACTIVITY_MAP.RST, 'restaurant_cafe', 'legacy RST still a restaurant');
+  assertEqual(CODE_TO_ACTIVITY_MAP.GEN, 'gym_fitness', 'legacy GEN alias kept');
+
+  // No two distinct sectors may share a code any more (the 2.8 defect).
+  const byCode = new Map<string, string[]>();
+  for (const sector of sectors) {
+    const code = ACTIVITY_LICENSE_CODES[sector];
+    byCode.set(code, [...(byCode.get(code) ?? []), sector]);
+  }
+  const shared = [...byCode.entries()].filter(([, list]) => new Set(list).size > 1);
+  assertEqual(shared.length, 0, `no shared codes, found: ${JSON.stringify(shared)}`);
+
+  // Every code the issuer can emit must be readable by the verifier.
+  for (const sector of sectors) {
+    const code = ACTIVITY_LICENSE_CODES[sector];
+    assertEqual(CODE_TO_ACTIVITY_MAP[code] !== undefined, true, `${sector} -> ${code} is readable`);
+  }
+});
+
+test('AUDIT 2.6: the boot signature is a keyed HMAC, and pre-2.6 bundles still open', () => {
+  const serial = 'HSB-2026-PRO1';
+  const modern = computeBootModeSignature('kds', 'cashier', serial);
+  assertEqual(modern.startsWith('HSB_BOOT_V2$'), true, 'new bundles carry the HMAC tag');
+  assertEqual(modern.includes(serial), false, 'the signature does not spell out its input');
+  assertEqual(
+    computeBootModeSignature('kds', 'cashier', serial),
+    modern,
+    'the HMAC is deterministic for the same bundle'
+  );
+
+  // The HMAC is accepted; a changed mode/role/activity is not.
+  assertEqual(isAcceptableBootSignature(modern, 'kds', 'cashier', serial), true, 'HMAC accepted');
+  assertEqual(isAcceptableBootSignature(modern, 'admin', 'cashier', serial), false, 'a swapped mode is refused');
+  assertEqual(isAcceptableBootSignature(modern, 'kds', 'admin', serial), false, 'a swapped role is refused');
+  assertEqual(isAcceptableBootSignature(modern, 'kds', 'cashier', 'HSB-ZZZZ-9999'), false, 'another serial is refused');
+  assertEqual(isAcceptableBootSignature(undefined, 'kds', 'cashier', serial), false, 'no signature at all is refused');
+
+  // Golden rule: a bundle minted by the previous release must keep opening.
+  const legacy = computeLegacyFnvBootSignature('kds', 'cashier', serial);
+  assertEqual(isAcceptableBootSignature(legacy, 'kds', 'cashier', serial), true, 'legacy FNV digest still opens');
+  assertEqual(isAcceptableBootSignature(legacy, 'admin', 'cashier', serial), false, 'legacy digest is still bound');
 });
 
 suite.run();

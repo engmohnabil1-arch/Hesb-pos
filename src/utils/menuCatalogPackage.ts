@@ -1,3 +1,5 @@
+// SECURITY (audit 2.5): the vision endpoint is authenticated with the device's local bridge token.
+import { getLocalBridgeAuthHeaders } from './directPrinter';
 import {
   BusinessActivityMode,
   DynamicMenuCategory,
@@ -583,7 +585,7 @@ export async function parseMenuImagesDirect(payload: {
     try {
       const resp = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
         signal: controller.signal,
         body: bodyStr,
       });

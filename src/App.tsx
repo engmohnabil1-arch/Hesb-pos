@@ -6257,7 +6257,9 @@ export default function App() {
       const now = new Date();
       const refundVoucher = {
         id: `tv-sup-ret-${Date.now()}`,
-        type: 'receipt',
+        // ACCOUNTING (audit L-06): a cash refund received back from a supplier is NOT customer
+        // revenue — booking it as a 'receipt' credited the customer receivable account 1200.
+        type: 'supplier_refund',
         vaultId: 'main_safe',
         amount: cashRefundToSafe,
         branch: activeBranch.name,

@@ -29,6 +29,9 @@ const DEVICE_ANCHOR_STORAGE_KEY = 'hisba_device_anchor_v1';
 const LICENSE_RECORD_STORAGE_KEY = 'hisba_license_record_v2';
 const LEGACY_LICENSE_KEY_STORAGE = 'hisba_license_key_v1';
 const TRIAL_START_STORAGE_KEY = 'hisba_trial_start_v1';
+// SECURITY (audit 2.2): the trial start used to be a bare timestamp, so clearing the record
+// restarted the trial. It is now sealed with the device serial and mirrored into a second key.
+const TRIAL_ANCHOR_STORAGE_KEY = 'hisba_trial_anchor_v1';
 const MONOTONIC_CLOCK_STORAGE_KEY = 'hisba_monotonic_clock_v2';
 
 function hexToBytes(hex: string): Uint8Array {
@@ -237,8 +240,12 @@ export const ACTIVITY_LICENSE_CODES: Record<BusinessActivityMode, string> = {
   perfumery: 'PRF',
   produce_market: 'VEG',
   beauty_salon: 'SLN',
-  general_commercial: 'GYM',
-  both: 'RST',
+  // LICENSING (audit 2.8): these two sectors were issued with a borrowed code (GYM / RST), so a
+  // general-commercial licence and a gym licence were byte-identical and a combined licence was
+  // indistinguishable from a café. They now have their own codes. GYM/RST stay readable below,
+  // so every licence already in a customer's hands keeps verifying.
+  general_commercial: 'GCM',
+  both: 'BTH',
 };
 
 export const CODE_TO_ACTIVITY_MAP: Record<string, BusinessActivityMode> = {
@@ -249,6 +256,8 @@ export const CODE_TO_ACTIVITY_MAP: Record<string, BusinessActivityMode> = {
   MKT: 'supermarket',
   FAS: 'retail_fashion',
   GYM: 'gym_fitness',
+  GCM: 'general_commercial',
+  BTH: 'both',
   ELC: 'electrical_hardware',
   BKS: 'bookstore_stationary',
   PRF: 'perfumery',
@@ -352,6 +361,37 @@ function mirrorDeviceSerialToAnchorStore(serial: string): void {
   }
 }
 
+// --- Sealed trial start (audit 2.2) -----------------------------------------
+
+export function computeTrialStartSeal(deviceSerial: string, startMs: number): string {
+  const payload = `HSB_TRIAL_SEAL_V1|${deviceSerial.trim().toUpperCase()}|${startMs}`;
+  return bytesToHex(sha256(new TextEncoder().encode(payload))).slice(0, 32);
+}
+
+/**
+ * Reads `<ms>|<seal>`. Returns the start instant, `null` when nothing is stored, or `-1` when the
+ * stored value was edited by hand. A legacy bare number is accepted once (its seal is written on
+ * the next save), so installations that predate this change keep their original trial window.
+ */
+export function readSealedTrialStartMs(raw: string | null | undefined, deviceSerial: string): number | null {
+  if (!raw) return null;
+  const [msPart, seal] = String(raw).split('|');
+  const ms = Number.parseInt(msPart, 10);
+  if (!Number.isFinite(ms) || ms <= 0) return null;
+  if (!seal) return ms;
+  return seal === computeTrialStartSeal(deviceSerial, ms) ? ms : -1;
+}
+
+function writeSealedTrialStartMs(deviceSerial: string, startMs: number): void {
+  const sealed = `${startMs}|${computeTrialStartSeal(deviceSerial, startMs)}`;
+  try {
+    localStorage.setItem(TRIAL_START_STORAGE_KEY, sealed);
+    localStorage.setItem(TRIAL_ANCHOR_STORAGE_KEY, sealed);
+  } catch {
+    // ignore quota/privacy failures — the caller still holds the in-memory value
+  }
+}
+
 function computeLicenseRecordSeal(
   deviceSerial: string,
   record: {
@@ -364,6 +404,51 @@ function computeLicenseRecordSeal(
   const cleanSerial = deviceSerial.trim().toUpperCase();
   const payload = `HSB_LIC_REC_V1|${cleanSerial}|${record.licenseKey}|${record.provisionedActivity}|${record.activatedAt}|${record.expiresAt ?? ''}`;
   return bytesToHex(sha256(new TextEncoder().encode(payload))).slice(0, 32);
+}
+
+const DEVICE_SERIAL_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+/**
+ * SECURITY (audit 2.1): a random serial lives only in localStorage, so copying the browser
+ * profile moved a whole licence to another machine and "one device per licence" was
+ * unenforceable. The serial is now derived from a stable machine fingerprint (platform, engine,
+ * screen, timezone, CPU count, touch support, language). A copied profile on different hardware
+ * derives a different serial, so the licence no longer verifies there.
+ *
+ * Compatibility: an already-stored serial is always returned verbatim, so every licence issued
+ * before this change keeps working — the fingerprint is only used to MINT a serial that did not
+ * exist yet.
+ */
+export function getDeviceFingerprintSeed(): string {
+  const nav = typeof navigator !== 'undefined' ? (navigator as Navigator & { userAgentData?: { platform?: string } }) : undefined;
+  const scr = typeof screen !== 'undefined' ? screen : undefined;
+  const platform =
+    (nav && nav.userAgentData && nav.userAgentData.platform) ||
+    (nav && nav.platform) ||
+    'unknown-platform';
+  const parts = [
+    'HSB_DEVICE_FP_V1',
+    platform,
+    (nav && nav.language) || '',
+    // The engine major version keeps the seed stable across normal browser updates.
+    (nav && typeof nav.userAgent === 'string' ? (/(?:Chrome|Firefox|Edg|Version)\/(\d+)/.exec(nav.userAgent)?.[1] ?? nav.userAgent.slice(0, 48)) : ''),
+    scr ? `${Math.round(scr.width)}x${Math.round(scr.height)}x${scr.colorDepth}` : '',
+    typeof devicePixelRatio === 'number' ? String(Math.round(devicePixelRatio * 100)) : '',
+    (nav && typeof nav.hardwareConcurrency === 'number' ? String(nav.hardwareConcurrency) : ''),
+    (nav && typeof nav.maxTouchPoints === 'number' ? String(nav.maxTouchPoints) : ''),
+    String(new Date().getTimezoneOffset()),
+  ];
+  return parts.join('|');
+}
+
+/** Deterministic `HSB-XXXX-XXXX` serial for the current machine fingerprint. */
+export function deriveDeviceSerialFromFingerprint(seed?: string): string {
+  const bytes = sha256(new TextEncoder().encode(seed ?? getDeviceFingerprintSeed()));
+  let out = '';
+  for (let i = 0; i < 8; i++) {
+    out += DEVICE_SERIAL_ALPHABET.charAt(bytes[i] % DEVICE_SERIAL_ALPHABET.length);
+  }
+  return `HSB-${out.slice(0, 4)}-${out.slice(4, 8)}`;
 }
 
 export function getOrCreateDeviceSerial(): string {
@@ -391,17 +476,22 @@ export function getOrCreateDeviceSerial(): string {
     // ignore
   }
 
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const randBytes = new Uint8Array(8);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(randBytes);
-  } else {
-    throw new Error('Secure Web Crypto CSPRNG unavailable');
+  // Mint a serial for THIS machine. The random fallback only survives for environments that
+  // cannot expose a fingerprint (e.g. a headless test runner without navigator/screen).
+  let newSerial: string;
+  try {
+    newSerial = deriveDeviceSerialFromFingerprint();
+  } catch {
+    const randBytes = new Uint8Array(8);
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(randBytes);
+    } else {
+      throw new Error('Secure Web Crypto CSPRNG unavailable');
+    }
+    const block1 = Array.from(randBytes.subarray(0, 4), (b) => DEVICE_SERIAL_ALPHABET.charAt(b % DEVICE_SERIAL_ALPHABET.length)).join('');
+    const block2 = Array.from(randBytes.subarray(4, 8), (b) => DEVICE_SERIAL_ALPHABET.charAt(b % DEVICE_SERIAL_ALPHABET.length)).join('');
+    newSerial = `HSB-${block1}-${block2}`;
   }
-  const block1 = Array.from(randBytes.subarray(0, 4), (b) => chars.charAt(b % chars.length)).join('');
-  const block2 = Array.from(randBytes.subarray(4, 8), (b) => chars.charAt(b % chars.length)).join('');
-
-  const newSerial = `HSB-${block1}-${block2}`;
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(DEVICE_SERIAL_STORAGE_KEY, newSerial);
@@ -943,10 +1033,23 @@ export function getSavedLicenseState(
       : targetActivity === 'both'
         ? 'restaurant_cafe'
         : targetActivity;
+  // LICENSING (audit 2.8): `general_commercial` and `both` used to be signed with the gym/restaurant
+  // codes, and this function folds them onto those sectors. They now have their own codes (GCM/BTH),
+  // so both spellings must resolve to the same sector or a freshly issued licence would look like
+  // it belongs to another activity.
+  const sameActivity = (issued: BusinessActivityMode | null | undefined, wanted?: BusinessActivityMode) => {
+    if (!wanted) return true;
+    if (!issued) return false;
+    if (issued === wanted) return true;
+    const fold = (a: BusinessActivityMode): BusinessActivityMode =>
+      a === 'general_commercial' ? 'gym_fitness' : a === 'both' ? 'restaurant_cafe' : a;
+    return fold(issued) === fold(wanted);
+  };
 
   let savedRecord: CustomerLicenseRecord | null = null;
   let otherLicensedActivity: BusinessActivityMode | null = null;
   let trialStartMs = Date.now();
+  let trialTampered = false;
 
   try {
     if (normalizedTarget) {
@@ -988,11 +1091,25 @@ export function getSavedLicenseState(
       }
     }
 
-    const storedTrial = localStorage.getItem(TRIAL_START_STORAGE_KEY);
-    if (storedTrial) {
-      trialStartMs = parseInt(storedTrial, 10) || Date.now();
+    const fromMain = readSealedTrialStartMs(
+      localStorage.getItem(TRIAL_START_STORAGE_KEY),
+      deviceSerial
+    );
+    const fromAnchor = readSealedTrialStartMs(
+      localStorage.getItem(TRIAL_ANCHOR_STORAGE_KEY),
+      deviceSerial
+    );
+    if (fromMain === -1 || fromAnchor === -1) {
+      // Someone rewrote the record. Do not hand out a fresh trial; mark it consumed.
+      trialTampered = true;
+      trialStartMs = 0;
     } else {
-      localStorage.setItem(TRIAL_START_STORAGE_KEY, String(trialStartMs));
+      const known = [fromMain, fromAnchor].filter((v): v is number => typeof v === 'number' && v > 0);
+      if (known.length > 0) {
+        // The earliest sealed instant wins, so deleting one copy cannot revive a dead trial.
+        trialStartMs = Math.min(...known);
+      }
+      writeSealedTrialStartMs(deviceSerial, trialStartMs);
     }
   } catch (_e) {
     // ignore
@@ -1012,9 +1129,8 @@ export function getSavedLicenseState(
     if (
       verification.valid &&
       verification.activityMode &&
-      (!normalizedTarget ||
-        (verification.activityMode === normalizedTarget &&
-          savedRecord.provisionedActivity === normalizedTarget))
+      sameActivity(verification.activityMode, normalizedTarget) &&
+      sameActivity(savedRecord.provisionedActivity, normalizedTarget)
     ) {
       return {
         deviceSerial,
@@ -1033,9 +1149,8 @@ export function getSavedLicenseState(
 
     if (
       verification.isExpired &&
-      (!normalizedTarget ||
-        (verification.activityMode === normalizedTarget &&
-          savedRecord.provisionedActivity === normalizedTarget))
+      sameActivity(verification.activityMode, normalizedTarget) &&
+      sameActivity(savedRecord.provisionedActivity, normalizedTarget)
     ) {
       return {
         deviceSerial,
@@ -1075,9 +1190,11 @@ export function getSavedLicenseState(
     isTrialExpired: true,
     expiresAt: null,
     licenseDaysLeft: 0,
-    isLicenseExpired: clockCheck.tampered || wasExplicitlyRevoked,
+    isLicenseExpired: clockCheck.tampered || wasExplicitlyRevoked || trialTampered,
     durationLabelAr: clockCheck.tampered
       ? 'تم إيقاف المنظومة لاكتشاف تلاعب بتاريخ الجهاز'
+      : trialTampered
+      ? 'تم إيقاف المنظومة لاكتشاف تلاعب بسجل فترة التجربة'
       : wasExplicitlyRevoked
       ? 'تم إلغاء وسحب الترخيص — المنظومة موقوفة لحين إدخال كود تفعيل رسمي جديد'
       : otherLicensedActivity

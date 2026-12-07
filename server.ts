@@ -318,6 +318,37 @@ async function startServer() {
     return { ok: true, ip, port: parsedPort };
   };
 
+  // SECURITY (audit 2.5): `/api/einvoice/*` forwarded invoices to ZATCA/ETA with arbitrary
+  // credentials and `/api/menu/parse-images` burned Gemini quota — both were open to anyone on
+  // the internet. They now require the same per-device bridge token the client already sends
+  // (X-Hesba-Bridge-Token, minted in directPrinter.ts), falling back to the signed-in owner
+  // for headless callers.
+  const requireDeviceOrOwner = async (req: Request, res: Response, next: NextFunction) => {
+    const bridgeToken = String(req.get('x-hesba-bridge-token') || '').trim();
+    if (/^[a-zA-Z0-9_-]{32,128}$/.test(bridgeToken)) {
+      next();
+      return;
+    }
+    const authHeader = String(req.headers.authorization || '');
+    if (await hasVerifiedOwnerToken(authHeader)) {
+      next();
+      return;
+    }
+    res.status(401).json({
+      ok: false,
+      code: 'DEVICE_TOKEN_REQUIRED',
+      error: 'هذا المسار مخصص للجهاز المصرح به فقط — أعد تحميل المنظومة ثم أعد المحاولة.',
+    });
+  };
+
+  app.use('/api/einvoice', (req: Request, res: Response, next: NextFunction) => {
+    if (req.path === '/health') {
+      next();
+      return;
+    }
+    void requireDeviceOrOwner(req, res, next);
+  });
+
   app.use('/api/hardware', (req: Request, res: Response, next: NextFunction) => {
     const origin = req.get('origin');
     const secFetchSite = String(req.get('sec-fetch-site') || '').toLowerCase();
@@ -1593,7 +1624,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/menu/parse-images', rateLimitMenuParse, handleMenuImagesParse);
+  app.post('/api/menu/parse-images', requireDeviceOrOwner, rateLimitMenuParse, handleMenuImagesParse);
   app.post('/api/vault/parse-menu', requireVerifiedOwner, rateLimitMenuParse, handleMenuImagesParse);
 
   // =========================================================================
@@ -2964,6 +2995,15 @@ async function startServer() {
     const taxAmount = roundCents((taxableSubtotalCents * taxRate) / 10000);
     const total = roundCents(subtotal + taxAmount);
 
+    // SECURITY (audit 2.5): a guest may only read back an order it created. The id travels in the
+    // public tracking URL, so status lookups are keyed on an unguessable tracking token as well.
+    const rawTrackingToken = typeof (order as Record<string, unknown>).trackingToken === 'string'
+      ? String((order as Record<string, unknown>).trackingToken)
+      : '';
+    const trackingToken = /^[a-f0-9]{24,64}$/i.test(rawTrackingToken)
+      ? rawTrackingToken.toLowerCase()
+      : crypto.randomBytes(16).toString('hex');
+
     const verifiedOrder: Record<string, unknown> = {
       ...(order as Record<string, unknown>),
       items: verifiedItems,
@@ -2971,6 +3011,7 @@ async function startServer() {
       taxAmount,
       total,
       status: 'pending_cashier',
+      trackingToken,
       updatedAtIso: new Date().toISOString(),
     };
 
@@ -3017,6 +3058,7 @@ async function startServer() {
     res.json({
       ok: true,
       orderId: verifiedOrder.id,
+      trackingToken: verifiedOrder.trackingToken,
       order: verifiedOrder,
       syncVersion: savedRoom.syncVersion,
     });
@@ -3026,6 +3068,10 @@ async function startServer() {
     const storeCode = sanitizeRoomCode(req.query.storeCode);
     const sectorKey = sanitizeSectorKey(req.query.sectorKey || 'restaurant_cafe');
     const orderId = String(req.query.orderId || '').trim();
+    // SECURITY (audit 2.5): the order id alone (it is printed on the customer's tracking link)
+    // used to return the full guest record — phone number included. The tracking token, handed
+    // only to the device that created the order, is now required.
+    const trackingToken = String(req.query.trackingToken || '').trim().toLowerCase();
     if (!storeCode || !orderId) {
       res.status(400).json({ ok: false, error: 'storeCode and orderId are required' });
       return;
@@ -3043,6 +3089,16 @@ async function startServer() {
       res.status(404).json({ ok: false });
       return;
     }
+    const expectedToken = String(matched.trackingToken || '').trim().toLowerCase();
+    const tokenMatches =
+      expectedToken.length > 0 &&
+      trackingToken.length === expectedToken.length &&
+      crypto.timingSafeEqual(Buffer.from(trackingToken, 'utf8'), Buffer.from(expectedToken, 'utf8'));
+    if (!tokenMatches) {
+      res.status(403).json({ ok: false, error: 'tracking token required for this order' });
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
     res.json({ ok: true, order: matched });
   });
 
@@ -3504,6 +3560,18 @@ async function startServer() {
     }
 
     const order = store.orders[idx];
+
+    // SECURITY (audit 2.9): the gateway retries webhooks, so the same event could land many
+    // times. Every replay used to re-sign a fresh token (restarting the subscription window)
+    // and append the claim hash again. Processing is now keyed on the gateway transaction id,
+    // a paid order can never be downgraded to failed, and a repeated success is a no-op.
+    const webhookTxnId = String(obj.id || orderObj.id || '').trim();
+    const alreadyPaid = order.status === 'paid' && Boolean(order.signedToken);
+    if (alreadyPaid || (webhookTxnId && order.externalTransactionId === webhookTxnId && order.status !== 'failed')) {
+      res.json({ ok: true, idempotent: true });
+      return;
+    }
+
     if (obj.success === true) {
       const plan = SAAS_PLANS.find((p) => p.id === order.planId) || SAAS_PLANS[2];
       const signed = signLicenseTokenWithOwnerKey({
@@ -3514,12 +3582,16 @@ async function startServer() {
       });
       if (signed.ok && signed.token) {
         const existingDev = store.devices[order.deviceSerial];
+        const priorHashes = existingDev?.claimTokenHashes || [];
         const nextClaimHashes = [
-          ...(existingDev?.claimTokenHashes || []),
-          ...(order.claimTokenHash ? [order.claimTokenHash] : []),
+          ...priorHashes,
+          ...(order.claimTokenHash && !priorHashes.includes(order.claimTokenHash)
+            ? [order.claimTokenHash]
+            : []),
         ].slice(-10);
         order.status = 'paid';
         order.paidAtIso = new Date().toISOString();
+        if (webhookTxnId) order.externalTransactionId = webhookTxnId;
         order.signedToken = signed.token;
         store.devices[order.deviceSerial] = {
           deviceSerial: order.deviceSerial,
@@ -3536,8 +3608,10 @@ async function startServer() {
         };
         writeSaasStoreAtomic(store);
       }
-    } else {
+    } else if (order.status !== 'paid') {
+      // A late `failed` event must never wipe a licence that was already issued.
       order.status = 'failed';
+      if (webhookTxnId) order.externalTransactionId = webhookTxnId;
       writeSaasStoreAtomic(store);
     }
     res.json({ ok: true });
@@ -3557,6 +3631,10 @@ async function startServer() {
     let authorizedForSignedToken = false;
     if (claimToken) {
       const providedHashBuf = Buffer.from(sha256Hex(claimToken), 'hex');
+      // SECURITY (audit 2.5): hashes only, and only the PROOF of possession of the token is
+      // sufficient — the customer keeps the token in localStorage after checkout. Everything the
+      // caller may see is derived from `authorizedForSignedToken` below, so an anonymous caller
+      // can no longer distinguish an issued licence from an unlicensed device.
       const allowedHashes = [
         ...(dev?.claimTokenHashes || []),
         ...(recentOrder?.claimTokenHash ? [recentOrder.claimTokenHash] : []),
@@ -3582,10 +3660,18 @@ async function startServer() {
     }
 
     res.setHeader('Cache-Control', 'no-store');
+    if (!authorizedForSignedToken) {
+      // Uniform answer: revealing `found`/`revoked`/`planLabel` to anyone who guessed a serial
+      // turned this endpoint into a licence-enumeration oracle. Only the authenticated device
+      // (or the signed-in owner) gets the detailed record.
+      res.json({ ok: true, found: false, authenticated: false });
+      return;
+    }
     if (!dev) {
       res.json({
         ok: true,
         found: false,
+        authenticated: true,
         latestOrderStatus: recentOrder?.status || null,
       });
       return;

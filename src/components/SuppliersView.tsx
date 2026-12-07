@@ -64,7 +64,7 @@ export interface SupplierLedgerEntry {
   supplierId: string;
   date: string;
   refNumber: string;
-  type: 'grn_invoice' | 'payment' | 'purchase_return';
+  type: 'grn_invoice' | 'payment' | 'purchase_return' | 'refund';
   description: string;
   debit: number; // Reduces supplier balance (Payment or Return)
   credit: number; // Increases supplier balance (Credit Purchase)
@@ -505,7 +505,9 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         supplierId: targetSup.id,
         date: new Date().toISOString().split('T')[0],
         refNumber: nextRetNumber,
-        type: 'purchase_return',
+        // ACCOUNTING (audit L-06): a purchase return is a credit from the supplier, so the ledger
+        // must read it as money owed back (type 'refund') rather than as another payable.
+        type: 'refund',
         description: `مرتجع مشتريات: ${returnQty} ${targetProd.unit} × ${targetProd.nameEg} (${returnReason})`,
         debit: totalReturnVal,
         credit: 0,

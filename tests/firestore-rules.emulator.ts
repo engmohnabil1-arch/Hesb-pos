@@ -503,6 +503,70 @@ async function main(): Promise<void> {
       )
     );
 
+    // AUDIT H-01: a cashier token may not re-pay, re-price or re-collect a printed invoice.
+    await assertSucceeds(
+      updateDoc(doc(cashierDb, 'stores', STORE_ID, 'orders', 'ord1001'), {
+        status: 'pending',
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(cashierDb, 'stores', STORE_ID, 'orders', 'ord1001'), {
+        paymentMethod: 'card',
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(cashierDb, 'stores', STORE_ID, 'orders', 'ord1001'), {
+        cashCollected: 0,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(cashierDb, 'stores', STORE_ID, 'orders', 'ord1001'), {
+        exchangeAdditionalCash: 900,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
+    // AUDIT H-02: the day's rollup is the owner's figure, a cashier cannot move its money.
+    const summary = () => ({
+      ownerId: OWNER_UID,
+      storeId: STORE_ID,
+      dateKey: '2026-11-27',
+      branchName: 'الفرع الرئيسي',
+      totalSales: 114,
+      cashSales: 114,
+      cardSales: 0,
+      walletSales: 0,
+      creditSales: 0,
+      expensesTotal: 0,
+      refundsTotal: 0,
+      ordersCount: 1,
+      refundsCount: 0,
+      lastOrderNumber: 'HSB-1001',
+      lastEventAtIso: '2026-11-27T10:00:00.000Z',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await assertSucceeds(
+      setDoc(doc(owner, 'stores', STORE_ID, 'daily_summaries', '2026-11-27'), summary())
+    );
+    await assertSucceeds(
+      updateDoc(doc(managerDb, 'stores', STORE_ID, 'daily_summaries', '2026-11-27'), {
+        totalSales: 120,
+        cashSales: 120,
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(cashierDb, 'stores', STORE_ID, 'daily_summaries', '2026-11-27'), {
+        totalSales: 9999,
+        cashSales: 9999,
+        updatedAt: serverTimestamp(),
+      })
+    );
+
     // Owner revokes cashier -> cashier loses order read immediately
     await assertSucceeds(
       updateDoc(doc(owner, 'stores', STORE_ID, 'staff', cashierUid), {
@@ -511,6 +575,87 @@ async function main(): Promise<void> {
       })
     );
     await assertFails(getDoc(doc(cashierDb, 'stores', STORE_ID, 'orders', 'ord1001')));
+  });
+
+  // --- AUDIT H-03/H-04: forged money shapes are rejected before they reach the ledger ---
+  await test('an invoice cannot bill money that was never collected', async () => {
+    const owner = ownerDb();
+    await assertSucceeds(setDoc(doc(owner, 'stores', STORE_ID), storeProfile(OWNER_UID)));
+    await assertFails(
+      setDoc(doc(owner, 'stores', STORE_ID, 'orders', 'ordEmpty'), {
+        ...orderEvent(),
+        orderId: 'ordEmpty',
+        cashCollected: 0,
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(owner, 'stores', STORE_ID, 'orders', 'ordSplit'), {
+        ...orderEvent(),
+        orderId: 'ordSplit',
+        paymentMethod: 'split',
+        cashCollected: 50,
+        cardCollected: 64,
+      })
+    );
+    // The tenders may not add up to more than the invoice was for either.
+    await assertFails(
+      setDoc(doc(owner, 'stores', STORE_ID, 'orders', 'ordOver'), {
+        ...orderEvent(),
+        orderId: 'ordOver',
+        cashCollected: 500,
+      })
+    );
+  });
+
+  await test('an exchange price difference is bounded by the invoice total', async () => {
+    const owner = ownerDb();
+    await assertSucceeds(setDoc(doc(owner, 'stores', STORE_ID), storeProfile(OWNER_UID)));
+    await assertFails(
+      setDoc(doc(owner, 'stores', STORE_ID, 'orders', 'ordExch'), {
+        ...orderEvent(),
+        orderId: 'ordExch',
+        cashCollected: 114,
+        exchangeAdditionalCash: 1000000,
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(owner, 'stores', STORE_ID, 'orders', 'ordExchOk'), {
+        ...orderEvent(),
+        orderId: 'ordExchOk',
+        exchangeAdditionalCash: 5,
+      })
+    );
+  });
+
+  await test('a shift Z-report cannot be closed with an invented drawer variance', async () => {
+    const owner = ownerDb();
+    await assertSucceeds(setDoc(doc(owner, 'stores', STORE_ID), storeProfile(OWNER_UID)));
+    await assertFails(
+      setDoc(doc(owner, 'stores', STORE_ID, 'z_reports', 'zrLie'), {
+        ...zReportEvent(),
+        reportId: 'zrLie',
+        actualCashCounted: 100,
+        cashDifference: 0,
+      })
+    );
+    await assertFails(
+      setDoc(doc(owner, 'stores', STORE_ID, 'z_reports', 'zrNeg'), {
+        ...zReportEvent(),
+        reportId: 'zrNeg',
+        expectedCash: -500,
+        actualCashCounted: 0,
+        cashDifference: 500,
+      })
+    );
+    // A real shortage still books: actual - expected = difference.
+    await assertSucceeds(
+      setDoc(doc(owner, 'stores', STORE_ID, 'z_reports', 'zrShort'), {
+        ...zReportEvent(),
+        reportId: 'zrShort',
+        actualCashCounted: 300,
+        cashDifference: -14,
+      })
+    );
   });
 
   // --- Device activation lookup requires authentication ----------------------------

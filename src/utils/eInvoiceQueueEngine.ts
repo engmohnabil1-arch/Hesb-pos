@@ -7,6 +7,7 @@
  */
 
 import { BusinessActivityMode, Order, ReceiptSettings } from '../types';
+import { getLocalBridgeAuthHeaders } from './directPrinter';
 import {
   readSectorScopedHubState,
   writeSectorScopedHubState,
@@ -426,9 +427,10 @@ export async function dispatchEInvoiceItemToServer(params: {
 
   try {
     if (item.authority === 'zatca_sa') {
+      // SECURITY (audit 2.5): the e-invoice endpoints require the device's local bridge token.
       const resp = await fetch('/api/einvoice/zatca/submit', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
         body: JSON.stringify({
           environment: config.zatcaEnvironment,
           uuid: item.uuid,
@@ -490,7 +492,7 @@ export async function dispatchEInvoiceItemToServer(params: {
 
     const resp = await fetch('/api/einvoice/eta/submit', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
       body: JSON.stringify({
         environment: config.etaEnvironment,
         uuid: item.uuid,

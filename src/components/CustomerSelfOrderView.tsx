@@ -180,8 +180,11 @@ export const CustomerSelfOrderView: React.FC = () => {
         } else if (storeCode) {
           try {
             const suffix = getModeStorageKeySuffix(businessType, initialGender);
+            // AUDIT 2.5: the tracking token proves this browser created the order.
+            const trackingToken = String(activeTrackedOrder.trackingToken || '');
+            if (!trackingToken) return;
             const resp = await fetch(
-              `/api/store-sync/qr-order-status?storeCode=${encodeURIComponent(storeCode)}&sectorKey=${encodeURIComponent(suffix)}&orderId=${encodeURIComponent(activeTrackedOrder.id)}`
+              `/api/store-sync/qr-order-status?storeCode=${encodeURIComponent(storeCode)}&sectorKey=${encodeURIComponent(suffix)}&orderId=${encodeURIComponent(activeTrackedOrder.id)}&trackingToken=${encodeURIComponent(trackingToken)}`
             );
             if (resp.ok) {
               const data = await resp.json();

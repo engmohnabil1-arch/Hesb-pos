@@ -1634,7 +1634,9 @@ export async function listOwnerDeviceActivations(
 const STORE_OUTBOX_STORAGE_KEY = 'hisba_cloud_outbox_v1';
 const DEVICE_TERMINAL_ID_STORAGE_KEY = 'hisba_terminal_device_id_v1';
 
-export type StoreOutboxEventKind = 'order' | 'z_report' | 'expense' | 'audit_log';
+// AUDIT 3.14: deletions queue too. An order removed while offline used to stay in the cloud
+// (and in that day's rollup) forever, because nothing recorded the intent to delete it.
+export type StoreOutboxEventKind = 'order' | 'z_report' | 'expense' | 'audit_log' | 'order_delete';
 
 export interface StoreOutboxEventItem {
   id: string;
@@ -1909,14 +1911,28 @@ export async function deleteStoreOrderRealtime(params: {
 }): Promise<{ synced: boolean }> {
   const { user, brandName, businessType } = params;
   const orderId = sanitizeId(params.orderId, 128);
-  if (!user) return { synced: false };
+  if (!user || (typeof navigator !== 'undefined' && !navigator.onLine)) {
+    // QUEUE FIRST: the delete must survive being offline, otherwise the local list drops the order
+    // and the cloud copy becomes an orphan that keeps counting in the dashboard.
+    enqueueStoreOutboxEvent({
+      id: orderId,
+      kind: 'order_delete',
+      brandName,
+      businessType,
+      payload: { orderId },
+    });
+    return { synced: false };
+  }
   try {
     const { storeId } = await ensureStoreContextExists({ user, brandName, businessType });
     const orderRef = doc(db, 'stores', storeId, 'orders', orderId);
 
-    await runTransaction(db, async (tx) => {
+    // AUDIT 3.14: the transaction now reports whether the document really existed. A queue flush
+    // only discards the pending delete when the cloud state is confirmed (deleted now, or already
+    // gone); any other outcome keeps the event in the outbox for the next attempt.
+    const outcome = await runTransaction(db, async (tx) => {
       const orderSnap = await tx.get(orderRef);
-      if (!orderSnap.exists()) return;
+      if (!orderSnap.exists()) return 'absent' as const;
       const prevDocData = orderSnap.data() as Record<string, unknown>;
 
       const createdIso = String(prevDocData.createdAtIso || '');
@@ -1952,8 +1968,9 @@ export async function deleteStoreOrderRealtime(params: {
       }
 
       tx.delete(orderRef);
+      return 'deleted' as const;
     });
-    return { synced: true };
+    return { synced: outcome === 'deleted' || outcome === 'absent' };
   } catch (error) {
     try {
       handleFirestoreError(error, OperationType.DELETE, `stores/orders/${orderId}`);
@@ -2003,6 +2020,17 @@ export async function pushStoreOrderRealtime(params: {
       order.orderType === 'dine_in' || order.orderType === 'delivery' ? order.orderType : 'takeaway';
     const safeStatus: 'completed' | 'refunded' | 'pending' =
       order.status === 'refunded' || order.status === 'pending' ? order.status : 'completed';
+    // AUDIT 3.13: the cloud order document carries the branch id and the cost of goods sold, so the
+    // owner console can filter per branch and compute margin server-side without recomputing the
+    // recipe tree. Older documents simply do not have these fields; every reader tolerates their
+    // absence (`Number(doc.branchId || '')`, `cogs` guarded below).
+    const branchIdClean = String(
+      (order as { branchId?: string }).branchId ||
+        (order as { branch?: string }).branch ||
+        'الفرع الرئيسي'
+    )
+      .trim()
+      .slice(0, 120);
     const rawItems = Array.isArray(order.items) ? order.items : [];
     const mappedItems = rawItems.slice(0, 100).map((item) => ({
       productId: String(item.product?.id || 'item').slice(0, 64),
@@ -2021,6 +2049,19 @@ export async function pushStoreOrderRealtime(params: {
               unitPrice: Math.max(0, Number(order.total) || 0),
             },
           ];
+    // COGS is derived from the applied cost on each line; a legacy order without cost data yields 0,
+    // which the reporting layer already treats as "unknown margin" rather than 100% profit.
+    const cogsTotal = roundMoney(
+      rawItems.reduce((acc, item) => {
+        const qty = Math.max(0, Number(item.quantity) || 0);
+        const unitCost = Math.max(
+          0,
+          Number((item as { appliedUnitCost?: number }).appliedUnitCost ?? item.product?.cost ?? 0) ||
+            0
+        );
+        return acc + qty * unitCost;
+      }, 0)
+    );
     const itemsCount =
       rawItems.length > 0
         ? Math.max(
@@ -2128,6 +2169,8 @@ export async function pushStoreOrderRealtime(params: {
           orderId,
           orderNumber: String(order.orderNumber || orderId).slice(0, 64) || orderId,
           branchName: String(order.branch || 'الفرع الرئيسي').slice(0, 120) || 'الفرع الرئيسي',
+          branchId: branchIdClean,
+          cogs: cogsTotal,
           cashierName: String(order.cashierName || 'الكاشير').slice(0, 120) || 'الكاشير',
           orderType: safeOrderType,
           paymentMethod: paymentMethodClean,
@@ -2599,6 +2642,15 @@ export async function flushStoreOutboxQueue(user: User | null): Promise<{
           brandName: item.brandName,
           businessType: item.businessType,
           expense: item.payload as Expense,
+        });
+        ok = res.synced;
+      } else if (item.kind === 'order_delete') {
+        const p = item.payload as { orderId?: string };
+        const res = await deleteStoreOrderRealtime({
+          user,
+          brandName: item.brandName,
+          businessType: item.businessType,
+          orderId: String(p?.orderId || item.id),
         });
         ok = res.synced;
       } else if (item.kind === 'audit_log') {

@@ -40,6 +40,9 @@ export interface QrSelfOrderRequest {
   total: number;
   notes?: string;
   status: QrOrderStatus;
+  // SECURITY (audit 2.5): proof that this device created the order. The status endpoint now
+  // requires it, so an order id alone no longer reveals the guest record.
+  trackingToken?: string;
   billRequested?: boolean;
   waiterCalled?: boolean;
   createdAtIso: string;
@@ -310,6 +313,15 @@ export function submitQrSelfOrder(params: {
     total: validated.total,
     notes: (params.notes || '').trim() || undefined,
     status: 'pending_cashier',
+    trackingToken: (() => {
+      const rnd = new Uint8Array(16);
+      try {
+        crypto.getRandomValues(rnd);
+      } catch {
+        for (let i = 0; i < rnd.length; i++) rnd[i] = Math.floor(Math.random() * 256);
+      }
+      return Array.from(rnd, (b) => b.toString(16).padStart(2, '0')).join('');
+    })(),
     createdAtIso: nowIso,
     updatedAtIso: nowIso,
   };
@@ -344,9 +356,27 @@ export async function pushQrSelfOrderRemote(
         error: data?.error || `HTTP ${resp.status}`,
       };
     }
+    const serverOrder =
+      data?.order && typeof data.order === 'object' ? (data.order as QrSelfOrderRequest) : null;
+    // Keep the local order in sync with the identifiers the server issued (tracking token).
+    if (serverOrder) {
+      const existingList = readQrSelfOrders(undefined, undefined);
+      const nextList = existingList.map((o) =>
+        o.id === serverOrder.id
+          ? {
+              ...o,
+              trackingToken: serverOrder.trackingToken || o.trackingToken,
+              status: serverOrder.status || o.status,
+            }
+          : o
+      );
+      if (existingList.some((o) => o.id === serverOrder.id)) {
+        writeQrSelfOrders(nextList);
+      }
+    }
     return {
       ok: true,
-      order: data?.order && typeof data.order === 'object' ? (data.order as QrSelfOrderRequest) : record,
+      order: serverOrder || record,
     };
   } catch (err) {
     // Offline / DNS / timeout: the order was never delivered, so it must not be cancelled.

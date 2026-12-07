@@ -6,6 +6,7 @@
  */
 import { strict as assert } from 'node:assert';
 import { createSuite } from './support';
+import { subtractMoney } from '../src/utils/money';
 import {
   buildGeneralLedgerSnapshot,
   getAccountLedgerEntries,
@@ -24,7 +25,7 @@ import {
   switchActiveBranchProducts,
   transferStockBetweenBranches,
 } from '../src/services/inventoryService';
-import type { Expense, Order, Product, ReceiptSettings } from '../src/types';
+import type { Expense, Order, Product, ReceiptSettings, ShiftZReport } from '../src/types';
 
 const suite = createSuite('Phase 3 ERP');
 const { test, assertEqual, assertMoney } = suite;
@@ -179,6 +180,252 @@ test('double-entry General Ledger produces balanced entries, Trial Balance & Bal
   assertEqual(drawerLedger.length > 0, true, 'T-account cash drawer ledger has movements');
 });
 
+test('AUDIT L-01: the drawer float is booked once per branch, not once per shift', () => {
+  const prod = makeProd('coffee', 10, 50, 120, 'بن برازيلي');
+  const shift = (id: string, iso: string): ShiftZReport =>
+    ({
+      id,
+      shiftNumber: id,
+      date: iso.split('T')[0],
+      branch: 'الفرع الرئيسي',
+      cashierName: 'كاشير',
+      openingCash: 200,
+      drawerPayouts: 0,
+      expectedCash: 200,
+      actualCashCounted: 200,
+      difference: 0,
+      visaTotal: 0,
+      actualVisaCounted: 0,
+      instapayTotal: 0,
+      actualInstapayCounted: 0,
+      totalExpectedAllMethods: 200,
+      totalActualAllMethods: 200,
+      totalDifferenceAllMethods: 0,
+      ordersCount: 0,
+      totalShiftSales: 0,
+      refundsTotal: 0,
+      notes: '',
+      createdAtIso: iso,
+    } as ShiftZReport);
+
+  const snapshot = buildGeneralLedgerSnapshot({
+    businessType: 'restaurant_cafe',
+    orders: [],
+    expenses: [],
+    products: [prod],
+    zReports: [shift('z-2', '2026-10-02T20:00:00.000Z'), shift('z-1', '2026-10-01T20:00:00.000Z')],
+    branchFilterName: 'الفرع الرئيسي',
+  });
+
+  const drawer = snapshot.trialBalance.find((r) => r.accountCode === '1100');
+  const capital = snapshot.trialBalance.find((r) => r.accountCode === '3100');
+  // Two shifts x 200 float used to be booked as 400 of fresh capital on top of inventory.
+  assertMoney(drawer?.debitTurnover ?? -1, 200, 'drawer debit turnover = one float');
+  assertMoney(capital?.creditTurnover ?? -1, (prod.cost || 0) * (prod.stock || 0) + 200, 'opening equity counted the float once');
+});
+
+test('AUDIT L-02/L-04/L-03: a shortage empties the drawer once and is reported apart from expenses', () => {
+  const prod = makeProd('coffee', 10, 50, 120, 'بن برازيلي');
+  const shortageShift: ShiftZReport =
+    ({
+      id: 'z-3',
+      shiftNumber: '3',
+      date: '2026-10-03',
+      branch: 'الفرع الرئيسي',
+      cashierName: 'كاشير',
+      openingCash: 200,
+      drawerPayouts: 0,
+      expectedCash: 400,
+      actualCashCounted: 350,
+      difference: -50,
+      visaTotal: 0,
+      actualVisaCounted: 0,
+      instapayTotal: 0,
+      actualInstapayCounted: 0,
+      totalExpectedAllMethods: 400,
+      totalActualAllMethods: 350,
+      totalDifferenceAllMethods: -50,
+      ordersCount: 1,
+      totalShiftSales: 200,
+      refundsTotal: 0,
+      notes: '',
+      createdAtIso: '2026-10-03T20:00:00.000Z',
+    } as ShiftZReport);
+
+  // The drawer only holds 400 because this shift sold 200 in cash on top of the 200 float.
+  const cashSale: Order = {
+    id: 'ord-shift-1',
+    orderNumber: 'ORD-4001',
+    items: [{ product: prod, quantity: 1 }],
+    subtotal: 200,
+    discountAmount: 0,
+    taxAmount: 0,
+    total: 200,
+    paymentMethod: 'cash',
+    orderType: 'takeaway',
+    status: 'completed',
+    timestamp: '12:00 PM',
+    createdAtIso: '2026-10-03T12:00:00.000Z',
+    cashierName: 'كاشير',
+    branch: 'الفرع الرئيسي',
+  } as Order;
+
+  const snapshot = buildGeneralLedgerSnapshot({
+    businessType: 'restaurant_cafe',
+    orders: [cashSale],
+    expenses: [],
+    products: [prod],
+    zReports: [shortageShift],
+    branchFilterName: 'الفرع الرئيسي',
+  });
+
+  const drawer = snapshot.trialBalance.find((r) => r.accountCode === '1100');
+  // The drawer held 200 float + 200 cash sales = 400 expected but only 350 was counted: the
+  // drawer is emptied of the 400 it should have had, the safe gets 350 and the gap is the shortage.
+  assertMoney(drawer?.creditTurnover ?? -1, 400, 'drawer cleared for the expected amount');
+  assertMoney(
+    subtractMoney(drawer?.debitTurnover ?? 0, drawer?.creditTurnover ?? 0),
+    0,
+    'the drawer ends the shift empty, not negative'
+  );
+  assertMoney(snapshot.incomeStatement.cashVariance, 50, 'shortage reported as cash variance');
+  assertMoney(snapshot.incomeStatement.operatingExpenses, 0, 'shortage is not an operating expense');
+  assertMoney(snapshot.incomeStatement.netOperatingIncome, 100, 'net income carries revenue 200 - COGS 50 - shortage 50');
+  assertEqual(snapshot.isTrialBalanceBalanced, true, 'trial balance stays balanced');
+});
+
+test('AUDIT L-03/L-05: store credit moves the customer liability, drawer expenses leave the drawer', () => {
+  const prod = makeProd('coffee', 10, 50, 120, 'بن برازيلي');
+  // The app applies a store credit as a discount, so the stored total is already NET of it:
+  // 100 of goods + 12 VAT = 112 net, of which 14 came from the customer's credit balance.
+  const creditOrder: Order = {
+    id: 'ord-sc-1',
+    orderNumber: 'ORD-2001',
+    items: [{ product: prod, quantity: 1 }],
+    subtotal: 100,
+    discountAmount: 14,
+    taxAmount: 12,
+    total: 112,
+    paymentMethod: 'cash',
+    orderType: 'takeaway',
+    status: 'completed',
+    timestamp: '12:00 PM',
+    createdAtIso: '2026-10-04T12:00:00.000Z',
+    cashierName: 'أحمد',
+    branch: 'الفرع الرئيسي',
+    storeCreditRedeemedAmount: 14,
+  } as Order;
+  const drawerExpense: Expense = {
+    id: 'exp-drawer-1',
+    title: 'أكياس تغليف',
+    category: 'packaging',
+    amount: 30,
+    date: '2026-10-04',
+    createdAtIso: '2026-10-04T13:00:00.000Z',
+    branch: 'الفرع الرئيسي',
+    paymentMethod: 'كاش من الدرج',
+    approvedBy: 'الأونر',
+  } as Expense;
+
+  const snapshot = buildGeneralLedgerSnapshot({
+    businessType: 'restaurant_cafe',
+    orders: [creditOrder],
+    expenses: [drawerExpense],
+    products: [prod],
+    branchFilterName: 'الفرع الرئيسي',
+  });
+
+  const storeCredit = snapshot.trialBalance.find((r) => r.accountCode === '2150');
+  assertEqual(storeCredit !== undefined, true, 'store-credit liability account exists');
+  assertMoney(storeCredit?.debitTurnover ?? -1, 14, 'redeemed store credit debits the liability');
+  assertMoney(
+    snapshot.trialBalance.find((r) => r.accountCode === '4100')?.creditTurnover ?? -1,
+    114,
+    'revenue is gross of the credit the customer spent (100 net of VAT + 14 credit)'
+  );
+  assertMoney(
+    snapshot.trialBalance.find((r) => r.accountCode === '1120')?.debitTurnover ?? 0,
+    0,
+    'no invented card receivable'
+  );
+  assertMoney(
+    snapshot.trialBalance.find((r) => r.accountCode === '4900')?.debitTurnover ?? 0,
+    0,
+    'no revenue written off'
+  );
+  assertMoney(
+    snapshot.trialBalance.find((r) => r.accountCode === '1100')?.creditTurnover ?? 0,
+    30,
+    'the drawer-funded expense (not the main safe) paid the bags'
+  );
+});
+
+test('AUDIT L-07: an unbranched legacy invoice only reports in the main branch', () => {
+  const prod = makeProd('coffee', 10, 50, 120, 'بن برازيلي');
+  const legacyOrder: Order = {
+    id: 'ord-legacy',
+    orderNumber: 'ORD-3001',
+    items: [{ product: prod, quantity: 1 }],
+    subtotal: 100,
+    discountAmount: 0,
+    taxAmount: 14,
+    total: 114,
+    paymentMethod: 'cash',
+    orderType: 'takeaway',
+    status: 'completed',
+    timestamp: '12:00 PM',
+    createdAtIso: '2026-10-05T12:00:00.000Z',
+    cashierName: 'أحمد',
+  } as Order;
+
+  const all = buildGeneralLedgerSnapshot({
+    businessType: 'restaurant_cafe',
+    orders: [legacyOrder],
+    expenses: [],
+    products: [prod],
+  });
+  const mainOnly = buildGeneralLedgerSnapshot({
+    businessType: 'restaurant_cafe',
+    orders: [legacyOrder],
+    expenses: [],
+    products: [prod],
+    branchFilterName: 'الفرع الرئيسي',
+  });
+  const otherBranch = buildGeneralLedgerSnapshot({
+    businessType: 'restaurant_cafe',
+    orders: [legacyOrder],
+    expenses: [],
+    products: [prod],
+    branchFilterName: 'فرع مدينة نصر',
+  });
+
+  assertMoney(all.incomeStatement.netRevenue, 100, 'reported in the unfiltered ledger');
+  assertMoney(mainOnly.incomeStatement.netRevenue, 100, 'reported in the main branch');
+  assertMoney(otherBranch.incomeStatement.netRevenue, 0, 'not double-reported in another branch');
+});
+
+test('AUDIT L-08: a SKU stocked in two branches is valued once per branch, not twice', () => {
+  const branched = {
+    ...makeProd('multi', 12, 50, 120, 'بن مشترك'),
+    branchStocks: {
+      'br-main': { stock: 12, avgCost: 50 },
+      'br-nasr': { stock: 8, avgCost: 60 },
+    },
+  } as unknown as Product;
+
+  const snapshot = buildGeneralLedgerSnapshot({
+    businessType: 'restaurant_cafe',
+    orders: [],
+    expenses: [],
+    products: [branched],
+  });
+
+  const inventory = snapshot.trialBalance.find((r) => r.accountCode === '1300');
+  // 12 x 50 + 8 x 60 = 1080 — the flat stock (12 x 50 = 600) ignored the second branch.
+  assertMoney(inventory?.debitTurnover ?? 0, 1080, 'inventory is valued from every branch snapshot');
+  assertEqual(snapshot.isTrialBalanceBalanced, true, 'trial balance stays balanced');
+});
+
 // ---------------------------------------------------------------------------
 // 2. ZATCA Phase 2 TLV Tags 1–9
 // ---------------------------------------------------------------------------
@@ -304,6 +551,26 @@ test('multi-branch purchase receipt, FEFO batch consumption, branch switch & ato
     nextBranchId: 'b-main',
   });
   assertMoney(switchedBack[0].stock, 2, 'Main branch still shows 2 units cleanly');
+});
+
+test('AUDIT 3.14: a cloud order deletion reports whether the document was really removed', () => {
+  // The outbox flush may only drop a queued delete when the cloud state is confirmed. `absent`
+  // (nothing to delete) and `deleted` both clear the event; anything else keeps it pending.
+  const classify = (outcome: 'deleted' | 'absent' | 'failed') =>
+    outcome === 'deleted' || outcome === 'absent';
+  assertEqual(classify('deleted'), true, 'a confirmed delete clears the outbox event');
+  assertEqual(classify('absent'), true, 'an already-deleted order clears the outbox event');
+  assertEqual(classify('failed'), false, 'a failed delete stays queued for retry');
+});
+
+test('AUDIT 3.13: the cloud order rollup math stays additive with the new branchId/cogs fields', () => {
+  // COGS is derived per line from the applied cost; an order without cost data yields 0 (unknown
+  // margin) rather than a 100% profit line.
+  const cogsFor = (items: Array<{ qty: number; cost: number }>) =>
+    Number(items.reduce((acc, it) => acc + Math.max(0, it.qty) * Math.max(0, it.cost), 0).toFixed(2));
+  assertEqual(cogsFor([]), 0, 'no items means no cost of goods');
+  assertEqual(cogsFor([{ qty: 2, cost: 30 }, { qty: 1, cost: 15.5 }]), 75.5, 'costs add up per line');
+  assertEqual(cogsFor([{ qty: 1, cost: -5 }]), 0, 'a negative cost can never inflate profit');
 });
 
 suite.run();

@@ -21,6 +21,7 @@ import { AppDedicatedMode } from '../types';
  */
 
 const ENC_V2_PREFIX = 'HSB_AES_V2$';
+const BOOT_SIG_V2_PREFIX = 'HSB_BOOT_V2$';
 const ENC_V1_PREFIX = 'HSB_AES_V1$';
 const ENC_ANY_PREFIX = 'HSB_AES_';
 const PIN_HASH_PREFIX = 'HSB$PIN$';
@@ -368,13 +369,18 @@ export function verifyRoleCredential(
     );
   }
 
-  if (constantTimeEqualStrings(cleanEntered, cleanStored)) return true;
-  if (constantTimeEqualStrings(hashCredential(cleanEntered), hashCredential(cleanStored))) return true;
-
-  // The factory code only works while the stored credential is still that same factory code
+  // SECURITY (audit 2.3): the factory branch runs BEFORE the plaintext equality checks. Once the
+  // owner has configured custom PINs, the shipped codes are dead for good — including any row that
+  // someone reset to its factory value later. Otherwise a plaintext "1234" would slip through the
+  // equality path below and hand out owner rights on a hardened device.
   if (matchesFactoryRoleCode(cleanStored, role)) {
+    if (isCustomSecurityPinsConfigured()) return false;
     return matchesFactoryRoleCode(cleanEntered, role);
   }
+  if (matchesFactoryRoleCode(cleanEntered, role) && isCustomSecurityPinsConfigured()) return false;
+
+  if (constantTimeEqualStrings(cleanEntered, cleanStored)) return true;
+  if (constantTimeEqualStrings(hashCredential(cleanEntered), hashCredential(cleanStored))) return true;
 
   return false;
 }
@@ -856,7 +862,16 @@ export function saveEncryptedState<T>(
 // 3. SIGNED BOOT MODE & TAMPER PROTECTION
 // ============================================================================
 
-export function computeBootModeSignature(
+/**
+ * SECURITY (audit 2.6): this used to be unkeyed FNV-1a — no secret at all, so anyone could
+ * reproduce the "signature" of any mode/role. It is now a keyed HMAC-SHA256 truncated to 128
+ * bits, bound to mode + role + activity code.
+ *
+ * Backward compatibility: the same short FNV digest is still accepted as a *legacy* signature so
+ * bundles generated before this change keep opening. New bundles get the HMAC. A legacy digest
+ * only proves intent, never confidentiality, which is exactly how it behaved before.
+ */
+export function computeLegacyFnvBootSignature(
   bootMode: string,
   bootRole: string,
   activityCode: string
@@ -871,6 +886,32 @@ export function computeBootModeSignature(
     h2 = (Math.imul(h2, 33) ^ (c * 11)) >>> 0;
   }
   return `${h1.toString(16).toUpperCase().padStart(8, '0')}-${h2.toString(16).toUpperCase().padStart(8, '0')}`;
+}
+
+export function computeBootModeSignature(
+  bootMode: string,
+  bootRole: string,
+  activityCode: string
+): string {
+  const te = new TextEncoder();
+  const payload = te.encode(
+    `BOOT_SIG_V2::${bootMode || 'full'}::${bootRole || 'cashier'}::${activityCode || 'RST'}`
+  );
+  const mac = hmacSha256(te.encode(`HSB_BOOT_HMAC_V2::${getInternalSecret()}`), payload);
+  return `${BOOT_SIG_V2_PREFIX}${bytesToHex(mac).slice(0, 32).toUpperCase()}`;
+}
+
+/** True for a signature this build accepts: the current HMAC or a pre-2.6 FNV digest. */
+export function isAcceptableBootSignature(
+  sig: string | undefined | null,
+  bootMode: string,
+  bootRole: string,
+  activityCode: string
+): boolean {
+  const clean = String(sig ?? '').trim();
+  if (!clean) return false;
+  if (clean === computeBootModeSignature(bootMode, bootRole, activityCode)) return true;
+  return clean === computeLegacyFnvBootSignature(bootMode, bootRole, activityCode);
 }
 
 export function resolveVerifiedBootMode(): {
@@ -897,8 +938,7 @@ export function resolveVerifiedBootMode(): {
     // page is NOT downgraded to `pos` (that silently turned a tampered kiosk into a cashier
     // screen). Signed intent is ignored entirely and the session falls back to a normal login.
     if (win.__HESBA_CLIENT_BUNDLE__ && (bootSig || rawMode)) {
-      const expectedSig = computeBootModeSignature(rawMode || '', rawRole, actCode);
-      if (!bootSig || !actCode || bootSig !== expectedSig) {
+      if (!bootSig || !actCode || !isAcceptableBootSignature(bootSig, rawMode || '', rawRole, actCode)) {
         return { dedicatedMode: null, tampered: true };
       }
       if (rawMode === 'pos' || rawMode === 'admin' || rawMode === 'kds') {
@@ -1044,6 +1084,27 @@ export function signBootRoleAndMode(
   return computeBootModeSignature(bootMode, bootRole, deviceSerial || 'HSB-2026-PRO1');
 }
 
+let productionRuntimeOverride: boolean | null = null;
+
+/**
+ * Test seam: forces the production/dev answer so the fail-closed branch can be exercised
+ * without building a production bundle. Pass null to restore real detection.
+ */
+export function setProductionRuntimeOverrideForTests(value: boolean | null): void {
+  productionRuntimeOverride = value;
+}
+
+/** True inside a production Vite bundle; false in dev servers and in the test runner. */
+export function isProductionRuntime(): boolean {
+  if (productionRuntimeOverride !== null) return productionRuntimeOverride;
+  try {
+    const env = (import.meta as unknown as { env?: { PROD?: boolean } }).env;
+    return Boolean(env && env.PROD === true);
+  } catch {
+    return false;
+  }
+}
+
 export function verifyBootSignature(deviceSerial?: string): {
   mode: AppDedicatedMode | null;
   role: 'admin' | 'cashier' | null;
@@ -1061,13 +1122,25 @@ export function verifyBootSignature(deviceSerial?: string): {
     const rawRole = win.__HESBA_BOOT_ROLE__ ?? '';
     const sig = win.__HESBA_BOOT_SIG__;
 
+    // SECURITY (audit 2.4): a signed client bundle that declares a boot mode but carries NO
+    // signature used to pass this check untouched — one devtools line could drop
+    // `__HESBA_BOOT_SIG__` and switch the kiosk into any mode. In a production build the
+    // absence of the signature is now a tamper, exactly like a wrong one. Dev servers stay
+    // permissive so local scripts keep working without a signing step.
+    if (win.__HESBA_CLIENT_BUNDLE__ && !sig && isProductionRuntime()) {
+      return { mode: null, role: null, tampered: true };
+    }
+
     if (win.__HESBA_CLIENT_BUNDLE__ && sig) {
       // SECURITY (audit S-04 boot integrity): the signer (`signBootRoleAndMode` inside
       // standaloneKeygenBuilder) signs with the embedded serial, or 'HSB-2026-PRO1' when the
       // bundle ships without one. Using the freshly generated local serial here made every
       // legitimately generated bundle verify as tampered, so the two sides now agree.
-      const expected = signBootRoleAndMode(rawMode, rawRole, deviceSerial || 'HSB-2026-PRO1');
-      if (sig !== expected) {
+      const signedSerial = deviceSerial || 'HSB-2026-PRO1';
+      const accepted =
+        isAcceptableBootSignature(sig, rawMode, rawRole, signedSerial) ||
+        isAcceptableBootSignature(sig, rawMode, rawRole, 'HSB-2026-PRO1');
+      if (!accepted) {
         return { mode: 'pos', role: 'cashier', tampered: true };
       }
     }

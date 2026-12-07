@@ -29,6 +29,7 @@ import {
   getOrderCreditReceivable,
   getOrderNetRevenueExTaxAndDelivery,
   getOrderWalletCollection,
+  isDrawerFundedExpense,
   isExternalAggregatorOrder,
   isOperatingExpense,
   isOrderCountableSale,
@@ -125,6 +126,8 @@ export interface IncomeStatementSummary {
   wastageLoss: number;
   grossProfit: number;
   operatingExpenses: number;
+  /** Drawer/cash shortages and overages (6800) — shown apart from operating expenses. */
+  cashVariance: number;
   netOperatingIncome: number;
 }
 
@@ -170,14 +173,14 @@ export interface ExternalAccountingInputs {
     supplierId: string;
     date: string;
     refNumber: string;
-    type: 'grn_invoice' | 'payment' | 'purchase_return';
+    type: 'grn_invoice' | 'payment' | 'purchase_return' | 'refund';
     description: string;
     debit: number;
     credit: number;
   }>;
   treasuryVouchers?: Array<{
     id: string;
-    type: 'receipt' | 'payment';
+    type: 'receipt' | 'payment' | 'supplier_refund';
     vaultId?: 'cashier_drawer' | 'main_safe' | 'bank_account' | 'digital_wallet';
     amount: number;
     branch?: string;
@@ -294,6 +297,7 @@ export function getChartOfAccountsForSector(
     { code: '2100', nameAr: 'حسابات الموردين (الدائنين)', nameEn: 'Accounts Payable', category: 'liability', normalBalance: 'credit', isSystemLocked: true },
     { code: '2200', nameAr: 'ضريبة القيمة المضافة المستحقة (مخرجات)', nameEn: 'Output VAT Payable', category: 'liability', normalBalance: 'credit', isSystemLocked: true },
     { code: '2300', nameAr: 'رسوم الخدمة المجمعة للطاقم', nameEn: 'Service Charge Payable', category: 'liability', normalBalance: 'credit' },
+    { code: '2150', nameAr: 'أرصدة عملاء وكريدت المتجر (دائن)', nameEn: 'Customer Store Credit', category: 'liability', normalBalance: 'credit' },
 
     // 3000 Equity
     { code: '3100', nameAr: 'رأس المال والرصيد الافتتاحي', nameEn: 'Owner Capital & Opening Equity', category: 'equity', normalBalance: 'credit', isSystemLocked: true },
@@ -439,21 +443,38 @@ export function buildGeneralLedgerSnapshot(params: {
   const entries: JournalEntry[] = [];
   let seq = 1;
 
+  // ACCOUNTING (audit L-07): an unbranched row belongs to the MAIN branch only. It used to match
+  // every filter, so one legacy invoice was reported as revenue of every branch at once.
+  const mainBranchName = 'الفرع الرئيسي';
+  const rowBranch = (b?: string) => (b && String(b).trim() ? String(b).trim() : mainBranchName);
   const scopedOrders = branchFilterName
-    ? orders.filter((o) => !o.branch || o.branch === branchFilterName)
+    ? orders.filter((o) => rowBranch(o.branch) === branchFilterName)
     : orders;
   const scopedExpenses = branchFilterName
-    ? expenses.filter((e) => !e.branch || e.branch === branchFilterName)
+    ? expenses.filter((e) => rowBranch(e.branch) === branchFilterName)
     : expenses;
   const scopedZReports = branchFilterName
-    ? zReports.filter((z) => !z.branch || z.branch === branchFilterName)
+    ? zReports.filter((z) => rowBranch(z.branch) === branchFilterName)
     : zReports;
 
   // 1. Opening Inventory & COGS Baseline Capital Balancing Entry
   // Ensures Inventory Asset (1300) carries current valuation + consumed stock back to Equity (3100)
-  const currentInventoryValue = sumMoney(
-    products.map((p) => multiplyMoney(Math.max(0, p.cost || 0), Math.max(0, p.stock || 0)))
-  );
+  // ACCOUNTING (audit L-08): two branches holding the same SKU were valued twice, because the
+  // ledger read the flat product.stock while sales deduct from product.branchStocks. When the
+  // per-branch snapshots exist they are the truth; the flat stock is only the legacy fallback.
+  const valueProductStock = (p: Product): number => {
+    const snapshots = p.branchStocks ? Object.values(p.branchStocks) : [];
+    if (snapshots.length === 0) return multiplyMoney(Math.max(0, p.cost || 0), Math.max(0, p.stock || 0));
+    return sumMoney(
+      snapshots.map((snap) =>
+        multiplyMoney(
+          Math.max(0, (snap && snap.avgCost) || p.cost || 0),
+          Math.max(0, (snap && snap.stock) || 0)
+        )
+      )
+    );
+  };
+  const currentInventoryValue = sumMoney(products.map(valueProductStock));
   const totalSoldCogs = sumMoney(
     scopedOrders.filter(isOrderCountableSale).map((o) => getOrderCOGS(o))
   );
@@ -473,9 +494,17 @@ export function buildGeneralLedgerSnapshot(params: {
       subtractMoney(addMoney(addMoney(currentInventoryValue, totalSoldCogs), totalWastageValue), totalGrnValue)
     )
   );
-  const totalOpeningFloats = sumMoney(
-    scopedZReports.map((z) => Math.max(0, z.openingCash || 0))
-  );
+  // ACCOUNTING (audit L-01): the drawer float is capital injected ONCE per branch, not on every
+  // shift. Summing each shift's opening cash booked a fresh equity line every morning and
+  // inflated both 1100 and 3100 by (shifts x float). Only the earliest closed shift counts.
+  const earliestShift = scopedZReports
+    .filter((z) => !z.isXReport)
+    .sort((a, b) => {
+      const ta = Date.parse(a.createdAtIso || '') || 0;
+      const tb = Date.parse(b.createdAtIso || '') || 0;
+      return ta - tb;
+    })[0];
+  const totalOpeningFloats = Math.max(0, roundMoney(earliestShift?.openingCash || 0));
   if (impliedOpeningInventory > 0 || totalOpeningFloats > 0) {
     const openingEntry = createBalancedJournalEntry({
       id: 'je-opening-baseline',
@@ -605,8 +634,15 @@ export function buildGeneralLedgerSnapshot(params: {
       const cardAmt = getOrderCardCollection(order);
       const walletAmt = getOrderWalletCollection(order);
       const creditAmt = getOrderCreditReceivable(order);
-      const collectedSum = addMoney(addMoney(cashAmt, cardAmt), addMoney(walletAmt, creditAmt));
-      const unassignedDiff = subtractMoney(effectiveTotal, collectedSum);
+      // ACCOUNTING (audit L-03): a redeemed store credit is a real tender, not a discount. The
+      // invoice total is stored NET of it, so it has to be added back to both sides: the sale
+      // revenue was understated and the customer liability (2150) was never reduced.
+      const storeCreditUsed = Math.max(0, roundMoney(order.storeCreditRedeemedAmount || 0));
+      const collectedSum = addMoney(
+        addMoney(addMoney(cashAmt, cardAmt), addMoney(walletAmt, creditAmt)),
+        storeCreditUsed
+      );
+      const unassignedDiff = subtractMoney(addMoney(effectiveTotal, storeCreditUsed), collectedSum);
 
       if (cashAmt > 0) saleLines.push({ accountCode: '1100', debit: cashAmt, memo: 'تحصيل نقدي' });
       if (cardAmt > 0) saleLines.push({ accountCode: '1120', debit: cardAmt, memo: 'تحصيل بطاقة/فيزا' });
@@ -618,15 +654,32 @@ export function buildGeneralLedgerSnapshot(params: {
           memo: `مبيعات آجلة (${order.customerName || 'عميل'})`,
         });
       }
+      if (storeCreditUsed > 0) {
+        saleLines.push({
+          accountCode: '2150',
+          debit: storeCreditUsed,
+          memo: 'استهلاك كريدت متجر/رصيد عميل في الفاتورة',
+        });
+      }
+      // Any leftover difference is a genuine unexplained gap between the bill and the money
+      // received. It used to be parked on 1120 (which invented a card receivable and a bank
+      // balance that never existed) or on 4900 (which wrote revenue off). It now settles
+      // against the equity rounding account, the same place drawer overages already go.
       if (unassignedDiff > 0.01) {
-        saleLines.push({ accountCode: '1120', debit: unassignedDiff, memo: 'تحصيل إلكتروني' });
+        saleLines.push({ accountCode: '3200', debit: unassignedDiff, memo: 'فرق غير مسند بين الفاتورة والمحصّل' });
       } else if (unassignedDiff < -0.01) {
-        saleLines.push({ accountCode: '4900', debit: Math.abs(unassignedDiff), memo: 'تسوية مرتجع جزئي' });
+        saleLines.push({ accountCode: '3200', credit: Math.abs(unassignedDiff), memo: 'فرق محصّل زائد عن الفاتورة' });
       }
     }
 
-    if (netItemsRevenue > 0) {
-      saleLines.push({ accountCode: '4100', credit: netItemsRevenue, memo: 'صافي إيراد المبيعات' });
+    // Revenue is credited with the full sale value, including the part the customer paid with
+    // store credit (that part is debited to 2150 above), so the entry stays balanced.
+    const storeCreditOnSale = isExternalAggregatorOrder(order)
+      ? 0
+      : Math.max(0, roundMoney(order.storeCreditRedeemedAmount || 0));
+    const grossItemsRevenue = addMoney(netItemsRevenue, storeCreditOnSale);
+    if (grossItemsRevenue > 0) {
+      saleLines.push({ accountCode: '4100', credit: grossItemsRevenue, memo: 'صافي إيراد المبيعات' });
     }
     if (deliveryFee > 0) {
       saleLines.push({ accountCode: '4200', credit: deliveryFee, memo: 'إيراد خدمة التوصيل' });
@@ -664,7 +717,9 @@ export function buildGeneralLedgerSnapshot(params: {
     if (!isOperatingExpense(exp)) continue;
     const expDate = resolveCanonicalExpenseDate(exp) || new Date();
     const expAcct = mapExpenseCategoryToAccountCode(exp.category, exp.title);
-    const vaultAcct = mapVaultIdToAccountCode(getExpenseVaultId(exp));
+    // ACCOUNTING (audit L-05): a drawer-funded expense always leaves 1100, whatever the label
+    // the cashier typed in the payment method field.
+    const vaultAcct = isDrawerFundedExpense(exp) ? '1100' : mapVaultIdToAccountCode(getExpenseVaultId(exp));
     const entry = createBalancedJournalEntry({
       id: `je-exp-${exp.id}`,
       entrySeq: seq++,
@@ -712,6 +767,28 @@ export function buildGeneralLedgerSnapshot(params: {
 
   // 5. Supplier Payments (Debits A/P 2100, Credits Main Safe 1110)
   for (const sEntry of externalInputs.supplierLedger || []) {
+    // ACCOUNTING (audit L-06): a purchase return is money the supplier owes back; posting it as
+    // another payable raised 2100 instead of lowering it and left 1300 overvalued.
+    if (sEntry.type === 'refund' && (sEntry.debit > 0 || sEntry.credit > 0)) {
+      const refundAmt = roundMoney(sEntry.credit > 0 ? sEntry.credit : sEntry.debit);
+      const entry = createBalancedJournalEntry({
+        id: `je-supret-${sEntry.id}`,
+        entrySeq: seq++,
+        date: sEntry.date || new Date().toISOString().split('T')[0],
+        timestampIso: `${sEntry.date || new Date().toISOString().split('T')[0]}T13:30:00.000Z`,
+        branch: branchFilterName || 'الفرع الرئيسي',
+        sourceType: 'supplier_payment',
+        sourceRef: sEntry.refNumber,
+        description: `قيد مرتجع مشتريات وخفض ذمة مورد (${sEntry.refNumber})`,
+        rawLines: [
+          { accountCode: '2100', debit: refundAmt, memo: 'تخفيض ذمة المورد بمرتجع' },
+          { accountCode: '1300', credit: refundAmt, memo: 'إخراج بضاعة مرتجعة من المخزون' },
+        ],
+        accountMap,
+      });
+      if (entry) entries.push(entry);
+      continue;
+    }
     if (sEntry.type !== 'payment' || sEntry.debit <= 0) continue;
     const entry = createBalancedJournalEntry({
       id: `je-suppay-${sEntry.id}`,
@@ -733,6 +810,29 @@ export function buildGeneralLedgerSnapshot(params: {
 
   // 6. Wholesale B2B Collection Vouchers
   for (const voucher of externalInputs.treasuryVouchers || []) {
+    // ACCOUNTING (audit L-06): a supplier refund is not customer revenue. It credits the supplier
+    // payable (2100) and debits the vault that received the money.
+    if (voucher.type === 'supplier_refund' && voucher.amount > 0) {
+      if (branchFilterName && voucher.branch && voucher.branch !== branchFilterName) continue;
+      const vaultAcct = mapVaultIdToAccountCode(voucher.vaultId || 'main_safe');
+      const entry = createBalancedJournalEntry({
+        id: `je-vouch-${voucher.id}`,
+        entrySeq: seq++,
+        date: voucher.date || new Date().toISOString().split('T')[0],
+        timestampIso: voucher.createdAtIso || new Date().toISOString(),
+        branch: voucher.branch || branchFilterName || 'الفرع الرئيسي',
+        sourceType: 'supplier_payment',
+        sourceRef: voucher.reference || voucher.id,
+        description: `قيد استرداد نقدي من مورد: ${voucher.description}`,
+        rawLines: [
+          { accountCode: vaultAcct, debit: voucher.amount, memo: 'إيداع استرداد المورد' },
+          { accountCode: '2100', credit: voucher.amount, memo: 'خفض ذمة المورد' },
+        ],
+        accountMap,
+      });
+      if (entry) entries.push(entry);
+      continue;
+    }
     if (voucher.type !== 'receipt' || voucher.amount <= 0) continue;
     if (branchFilterName && voucher.branch && voucher.branch !== branchFilterName) continue;
     const vaultAcct = mapVaultIdToAccountCode(voucher.vaultId || 'main_safe');
@@ -782,16 +882,21 @@ export function buildGeneralLedgerSnapshot(params: {
     const handoverAmt = Math.max(0, z.actualCashCounted || 0);
     const diff = roundMoney(z.difference || 0); // actual - expected: negative = shortage
     const shiftLines: Array<{ accountCode: string; debit?: number; credit?: number; memo?: string }> = [];
+    // ACCOUNTING (audit L-02): the drawer is emptied of the amount that should have been there
+    // (expected), the safe receives what was actually counted (handover), and the variance takes
+    // the rest. Before, the drawer was credited with the counted cash AND the shortage was
+    // credited again, so the entry never balanced and 1100 went negative after a real shortage.
+    // difference = counted - expected, so expected = counted - difference.
+    const drawerCredit = Math.max(0, roundMoney(handoverAmt - diff), handoverAmt);
     if (handoverAmt > 0) {
       shiftLines.push({ accountCode: '1110', debit: handoverAmt, memo: `ترحيل نقدية وردية ${z.shiftNumber} للخزينة` });
-      shiftLines.push({ accountCode: '1100', credit: handoverAmt, memo: 'تصفير درج الكاشير بعد الجرد' });
+    }
+    if (drawerCredit > 0) {
+      shiftLines.push({ accountCode: '1100', credit: drawerCredit, memo: 'تصفير درج الكاشير بعد الجرد' });
     }
     if (diff < -0.01) {
-      const shortage = Math.abs(diff);
-      shiftLines.push({ accountCode: '6800', debit: shortage, memo: `عجز نقدية وردية ${z.shiftNumber}` });
-      shiftLines.push({ accountCode: '1100', credit: shortage, memo: 'تسوية عجز الدرج' });
+      shiftLines.push({ accountCode: '6800', debit: Math.abs(diff), memo: `عجز نقدية وردية ${z.shiftNumber}` });
     } else if (diff > 0.01) {
-      shiftLines.push({ accountCode: '1100', debit: diff, memo: `زيادة نقدية بالدرج (${z.shiftNumber})` });
       shiftLines.push({ accountCode: '3200', credit: diff, memo: 'تسوية زيادة درج الكاشير' });
     }
     if (shiftLines.length >= 2) {
@@ -821,8 +926,21 @@ export function buildGeneralLedgerSnapshot(params: {
   for (const acc of chartOfAccounts) {
     totalsByCode.set(acc.code, { debit: 0, credit: 0 });
   }
+  // AUDIT L-03: any line posted to an account missing from the chart (e.g. 2150 on an older
+  // build) still has to reach the trial balance, otherwise Assets != Liabilities + Equity.
+  const accountLabel = new Map(chartOfAccounts.map((acc) => [acc.code, acc.nameAr]));
+  const accountCategory = new Map(chartOfAccounts.map((acc) => [acc.code, acc.category]));
+  const accountNormal = new Map(chartOfAccounts.map((acc) => [acc.code, acc.normalBalance]));
   for (const entry of entries) {
     for (const line of entry.lines) {
+      if (!accountLabel.has(line.accountCode)) {
+        const lead = String(line.accountCode).charAt(0);
+        const fallbackCategory: AccountCategory =
+          lead === '1' ? 'asset' : lead === '2' ? 'liability' : lead === '3' ? 'equity' : lead === '4' ? 'revenue' : 'expense';
+        accountLabel.set(line.accountCode, line.accountNameAr || `حساب ${line.accountCode}`);
+        accountCategory.set(line.accountCode, fallbackCategory);
+        accountNormal.set(line.accountCode, fallbackCategory === 'asset' || fallbackCategory === 'expense' ? 'debit' : 'credit');
+      }
       const cur = totalsByCode.get(line.accountCode) || { debit: 0, credit: 0 };
       cur.debit = addMoney(cur.debit, line.debit);
       cur.credit = addMoney(cur.credit, line.credit);
@@ -831,19 +949,21 @@ export function buildGeneralLedgerSnapshot(params: {
   }
 
   const trialBalance: TrialBalanceRow[] = [];
-  for (const acc of chartOfAccounts) {
-    const t = totalsByCode.get(acc.code) || { debit: 0, credit: 0 };
+  const accountCodes = [...chartOfAccounts.map((a) => a.code), ...[...accountLabel.keys()].filter((c) => !chartOfAccounts.some((a) => a.code === c))];
+  for (const code of accountCodes) {
+    const t = totalsByCode.get(code) || { debit: 0, credit: 0 };
     if (t.debit === 0 && t.credit === 0) continue;
     const rawDiff = subtractMoney(t.debit, t.credit);
     const endingDebit = rawDiff > 0 ? rawDiff : 0;
     const endingCredit = rawDiff < 0 ? Math.abs(rawDiff) : 0;
-    const netBalance = acc.normalBalance === 'debit' ? rawDiff : subtractMoney(t.credit, t.debit);
+    const normalBalance = accountNormal.get(code) || 'debit';
+    const netBalance = normalBalance === 'debit' ? rawDiff : subtractMoney(t.credit, t.debit);
 
     trialBalance.push({
-      accountCode: acc.code,
-      accountNameAr: acc.nameAr,
-      category: acc.category,
-      normalBalance: acc.normalBalance,
+      accountCode: code,
+      accountNameAr: accountLabel.get(code) || `حساب ${code}`,
+      category: accountCategory.get(code) || 'expense',
+      normalBalance,
       debitTurnover: t.debit,
       creditTurnover: t.credit,
       endingDebit,
@@ -877,12 +997,15 @@ export function buildGeneralLedgerSnapshot(params: {
   const totalCogs = getNetDebit('5100');
   const wastageLoss = getNetDebit('5200');
   const grossProfit = subtractMoney(netRevenue, addMoney(totalCogs, wastageLoss));
+  // ACCOUNTING (audit L-04): drawer/cash variances (6800) are reported as their own line under
+  // gross profit instead of being folded into operating expenses, so cost analysis stays clean.
+  const cashVariance = getNetDebit('6800');
   const operatingExpenses = sumMoney(
     trialBalance
-      .filter((r) => r.category === 'expense')
+      .filter((r) => r.category === 'expense' && r.accountCode !== '6800')
       .map((r) => subtractMoney(r.debitTurnover, r.creditTurnover))
   );
-  const netOperatingIncome = subtractMoney(grossProfit, operatingExpenses);
+  const netOperatingIncome = subtractMoney(subtractMoney(grossProfit, operatingExpenses), cashVariance);
 
   // Balance Sheet
   const assets: BalanceSheetLine[] = trialBalance
@@ -934,6 +1057,7 @@ export function buildGeneralLedgerSnapshot(params: {
       wastageLoss,
       grossProfit,
       operatingExpenses,
+      cashVariance,
       netOperatingIncome,
     },
     balanceSheet: {
