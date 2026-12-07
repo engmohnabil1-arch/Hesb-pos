@@ -290,6 +290,8 @@ export const AppLogo: React.FC<AppLogoProps> = ({
       : 'text-[9px]';
 
   const isWhiteSurface = theme === 'white' || theme === 'thermal';
+  // v2 Brand Mark: حرف ح بضربة واحدة + حبة الكسرة الكهرمانية (#E8B04B)
+  const markStroke = theme === 'thermal' ? '#FFFFFF' : '#FFFFFF';
 
   return (
     <div
@@ -303,15 +305,39 @@ export const AppLogo: React.FC<AppLogoProps> = ({
           theme === 'thermal'
             ? { backgroundColor: '#000000', color: '#FFFFFF' }
             : isWhiteSurface
-            ? { backgroundColor: '#0B0F14', color: '#FFFFFF' }
+            ? { backgroundColor: '#0F6A5E', color: '#FFFFFF' }
             : {
-                backgroundColor: 'var(--hesba-accent, #059669)',
+                backgroundColor: 'var(--hesba-accent, #0F6A5E)',
                 color: '#FFFFFF',
               }
         }
         className={`flex items-center justify-center shrink-0 font-bold leading-none ${iconBoxSize}`}
       >
-        <span>ح</span>
+        <svg
+          viewBox="0 0 120 126"
+          aria-hidden="true"
+          style={{ height: '72%', width: 'auto', display: 'block' }}
+        >
+          {theme === 'thermal' ? (
+            <circle
+              cx="50"
+              cy="30"
+              r="10"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeWidth="7"
+            />
+          ) : (
+            <circle cx="50" cy="30" r="10" fill="#E8B04B" />
+          )}
+          <path
+            d="M90 42 C62 32 40 50 44 74 C48 96 74 104 92 94 C100 89 102 78 97 72 M97 72 C84 94 56 106 30 101"
+            fill="none"
+            stroke={markStroke}
+            strokeWidth="11"
+            strokeLinecap="round"
+          />
+        </svg>
       </div>
 
       {/* Crisp Typographic Lockup */}
@@ -325,11 +351,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
           <span
             style={{
               backgroundColor:
-                theme === 'thermal'
-                  ? '#000000'
-                  : isWhiteSurface
-                  ? 'var(--hesba-accent, #059669)'
-                  : 'var(--hesba-accent-on-dark, #34D399)',
+                theme === 'thermal' ? '#000000' : 'var(--hesba-bean, #E8B04B)',
             }}
             className="h-1.5 w-1.5 rounded-full shrink-0"
           />

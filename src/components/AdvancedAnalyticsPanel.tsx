@@ -257,7 +257,7 @@ export const AdvancedAnalyticsPanel: React.FC<AdvancedAnalyticsPanelProps> = ({
             onClick={handleExportCsv}
             className="h-9 px-3.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            <FileSpreadsheet className="h-3.5 w-3.5 text-[var(--md-sys-color-on-primary-container)]" />
             <span>تصدير CSV</span>
           </button>
         </div>
@@ -305,8 +305,8 @@ export const AdvancedAnalyticsPanel: React.FC<AdvancedAnalyticsPanelProps> = ({
                       <td
                         className={`font-mono font-bold tabular-nums text-xs ${
                           row.totalCashVariance < -10
-                            ? 'text-rose-700 dark:text-rose-400'
-                            : 'text-emerald-700 dark:text-emerald-400'
+                            ? 'text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]'
+                            : 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'
                         }`}
                       >
                         {formatCurrency(row.totalCashVariance, currency, dialect)}
@@ -333,7 +333,7 @@ export const AdvancedAnalyticsPanel: React.FC<AdvancedAnalyticsPanelProps> = ({
                         {row.flags.map((fl, i) => (
                           <div key={i} className="flex items-start gap-1">
                             {row.riskLevel !== 'normal' && (
-                              <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0 mt-0.5" />
+                              <AlertTriangle className="h-3 w-3 text-[var(--hesba-warn)] shrink-0 mt-0.5" />
                             )}
                             <span>{fl}</span>
                           </div>
@@ -486,7 +486,7 @@ export const AdvancedAnalyticsPanel: React.FC<AdvancedAnalyticsPanelProps> = ({
                             <div className="flex items-center gap-1.5">
                               <span>{row.nameAr}</span>
                               {row.hasBomRecipe && (
-                                <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 text-[10px]">
+                                <span className="px-2 py-0.5 rounded-full bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/50 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-[10px]">
                                   BOM
                                 </span>
                               )}
@@ -495,10 +495,10 @@ export const AdvancedAnalyticsPanel: React.FC<AdvancedAnalyticsPanelProps> = ({
                           <td className="font-mono tabular-nums">
                             {formatCurrency(row.sellingPrice, currency, dialect)}
                           </td>
-                          <td className="font-mono tabular-nums text-rose-700 dark:text-rose-300">
+                          <td className="font-mono tabular-nums text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                             {formatCurrency(row.bomOrUnitCost, currency, dialect)}
                           </td>
-                          <td className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                          <td className="font-mono font-bold tabular-nums text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                             {formatCurrency(row.unitProfit, currency, dialect)}
                           </td>
                           <td className="font-mono tabular-nums font-bold">

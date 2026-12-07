@@ -448,22 +448,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     const metaMap = {
       stars: {
         label: 'نجم ذهبي (Star)',
-        colorClass: 'text-emerald-700',
+        colorClass: 'text-[var(--md-sys-color-on-primary-container)]',
         action: 'حافظ على الجودة وثبّت الصنف في صدارة المنيو',
       },
       plowhorses: {
         label: 'مبيعات عالية (Plowhorse)',
-        colorClass: 'text-sky-700',
+        colorClass: 'text-[var(--md-sys-color-on-secondary-container)]',
         action: 'مبيعاته عالية وربحه أقل — راجع السعر أو تكلفة المكونات',
       },
       puzzles: {
         label: 'ربحية عالية (Puzzle)',
-        colorClass: 'text-amber-700',
+        colorClass: 'text-[var(--hesba-warn)]',
         action: 'ربحيته ممتازة ومبيعاته محدودة — أدخله في عروض الكومبو',
       },
       dogs: {
         label: 'صنف راكد (Dog)',
-        colorClass: 'text-rose-700',
+        colorClass: 'text-[var(--md-sys-color-on-error-container)]',
         action: 'مبيعاته وربحيته منخفضة — يُنصح باستبداله لتقليل الهدر',
       },
     };
@@ -630,13 +630,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
          ===================================================================== */}
       <div className="md3-card overflow-hidden">
         {/* Dominant MD3 Executive Hero Strip */}
-        <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white p-5 sm:p-7">
+        <div className="bg-[#131518] dark:bg-[#111417] text-white p-5 sm:p-7">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1.5 flex-wrap text-xs text-slate-400">
                 <span
                   className="font-semibold"
-                  style={{ color: 'var(--hesba-accent-on-dark, #34D399)' }}
+                  style={{ color: 'var(--hesba-accent-on-dark, #4EC3A5)' }}
                 >
                   {currentActivity.titleAr}
                 </span>
@@ -645,7 +645,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {draftStoreName.trim() || storeName || branchName}
                 </span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-emerald-300 font-bold text-[11px]">
+                <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[var(--md-sys-color-on-primary-container)] font-bold text-[11px]">
                   {branchScope === 'all_branches' ? `كل الفروع (${branches.length || 1})` : branchName}
                 </span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
@@ -672,7 +672,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <h2 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2 flex-wrap">
                     <span>{dayGreeting}</span>
                     {!isGenericRoleTitle && firstToken && (
-                      <span style={{ color: 'var(--hesba-accent-on-dark, #34D399)' }}>
+                      <span style={{ color: 'var(--hesba-accent-on-dark, #4EC3A5)' }}>
                         يا {firstToken}
                       </span>
                     )}
@@ -684,13 +684,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               {branches.length > 1 && (
-                <div className="inline-flex rounded-full bg-[#162032] border border-white/15 p-0.5 text-[11px] font-bold">
+                <div className="inline-flex rounded-full bg-[#1B1E22] border border-white/15 p-0.5 text-[11px] font-bold">
                   <button
                     type="button"
                     onClick={() => setBranchScope('current_branch')}
                     className={`px-3 py-1.5 rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                       branchScope === 'current_branch'
-                        ? 'bg-emerald-500 text-[#0F172A]'
+                        ? 'bg-[var(--md-sys-color-primary)] text-[#131518]'
                         : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -701,7 +701,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() => setBranchScope('all_branches')}
                     className={`px-3 py-1.5 rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                       branchScope === 'all_branches'
-                        ? 'bg-emerald-500 text-[#0F172A]'
+                        ? 'bg-[var(--md-sys-color-primary)] text-[#131518]'
                         : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -712,11 +712,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('pos')}
-                className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-[#131518] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ShoppingCart
                   className="h-4 w-4 shrink-0"
-                  style={{ color: 'var(--hesba-accent, #059669)' }}
+                  style={{ color: 'var(--hesba-accent, #2F9D82)' }}
                 />
                 <span>فتح نقطة البيع</span>
               </button>
@@ -724,7 +724,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenShiftClosing}
-                  className="inline-flex items-center gap-2 rounded-full bg-emerald-500 hover:bg-emerald-400 px-4 py-2.5 text-xs font-extrabold text-[#0F172A] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] px-4 py-2.5 text-xs font-extrabold text-[#131518] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <FileCheck2 className="h-4 w-4 shrink-0" />
                   <span>إغلاق الوردية والملخص</span>
@@ -734,10 +734,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenQrMenuModal('whatsapp_owner')}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#162032] border border-white/15 hover:bg-[#1E293B] px-3.5 py-2.5 text-xs font-bold text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#1B1E22] border border-white/15 hover:bg-[#2B2F34] px-3.5 py-2.5 text-xs font-bold text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   title="إرسال ملخص الوردية لواتساب المالك"
                 >
-                  <MessageCircle className="h-4 w-4 text-emerald-400" />
+                  <MessageCircle className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)]" />
                   <span className="hidden sm:inline">واتساب المالك</span>
                 </button>
               )}
@@ -749,7 +749,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
                 <span>مبيعات اليوم</span>
-                <Coins className="h-4 w-4 text-emerald-400 shrink-0" />
+                <Coins className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] shrink-0" />
               </div>
               <div className="text-xl sm:text-2xl font-extrabold font-mono text-white tabular-nums tracking-tight">
                 {formatCurrency(todayRevenue, currency, dialect)}
@@ -760,11 +760,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
 
             <div className="space-y-1 lg:border-r lg:border-white/10 lg:pr-5">
-              <div className="flex items-center justify-between text-xs font-semibold text-emerald-300">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-300">
                 <span>المتوقع بالدرج الآن</span>
-                <Wallet className="h-4 w-4 text-emerald-400 shrink-0" />
+                <Wallet className="h-4 w-4 text-[var(--hesba-accent-on-dark)] shrink-0" />
               </div>
-              <div className="text-xl sm:text-2xl font-extrabold font-mono text-emerald-400 tabular-nums tracking-tight">
+              <div className="text-xl sm:text-2xl font-extrabold font-mono text-white tabular-nums tracking-tight">
                 {formatCurrency(expectedDrawerCash, currency, dialect)}
               </div>
               <div className="text-[11px] text-slate-400 tabular-nums truncate">
@@ -801,11 +801,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="space-y-1 col-span-2 lg:col-span-1 lg:border-r lg:border-white/10 lg:pr-5">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
                 <span>آجل مستحق بالذمة</span>
-                <Clock className="h-4 w-4 text-amber-400 shrink-0" />
+                <Clock className="h-4 w-4 text-[var(--hesba-warn)] shrink-0" />
               </div>
               <div
                 className={`text-xl sm:text-2xl font-extrabold font-mono tabular-nums tracking-tight ${
-                  creditOutstanding > 0 ? 'text-amber-300' : 'text-white'
+                  creditOutstanding > 0 ? 'text-[var(--hesba-warn)]' : 'text-white'
                 }`}
               >
                 {formatCurrency(creditOutstanding, currency, dialect)}
@@ -841,8 +841,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <span
                 className={`text-xs font-extrabold px-3 py-1 rounded-full border shrink-0 flex items-center gap-1 font-mono tabular-nums ${
                   growthPct >= 0
-                    ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300'
-                    : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300'
+                    ? 'bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'
+                    : 'bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]'
                 }`}
               >
                 {growthPct >= 0 ? (
@@ -871,7 +871,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <div className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                 التوقع التقديري لإقفال اليوم
               </div>
-              <div className="text-sm sm:text-base font-extrabold font-mono text-emerald-700 dark:text-emerald-300 mt-0.5 tabular-nums">
+              <div className="text-sm sm:text-base font-extrabold font-mono text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] mt-0.5 tabular-nums">
                 {todayOrders.length === 0
                   ? 'في انتظار أول فاتورة'
                   : formatCurrency(projectedFullDay, currency, dialect)}
@@ -932,9 +932,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onNavigateTab('inventory')}
-                    className="inline-flex items-center gap-2 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/60 hover:bg-amber-100/70 dark:hover:bg-amber-900/50 px-3.5 py-1.5 text-xs font-bold text-amber-900 dark:text-amber-200 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-2 rounded-full bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/40 border border-[var(--hesba-warn)] dark:border-[var(--md-sys-color-secondary-container)]/60 hover:bg-[var(--md-sys-color-secondary-container)]/70 dark:hover:bg-[var(--md-sys-color-secondary-container)]/50 px-3.5 py-1.5 text-xs font-bold text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] transition-colors cursor-pointer"
                   >
-                    <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    <AlertTriangle className="h-3.5 w-3.5 text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]" />
                     <span>
                       {lowStockItems.length} صنف وصل حد الطلب (منهم {outOfStockCount} نافد) — مراجعة المخزون
                     </span>
@@ -993,11 +993,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)] group-hover:text-[var(--md-sys-color-on-surface)] transition-colors">
               صافي الأرباح
             </span>
-            <span className="font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+            <span className="font-mono font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] tabular-nums">
               {profitMarginPct.toFixed(0)}% هامش
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold font-mono text-emerald-700 dark:text-emerald-300 tabular-nums tracking-tight">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] tabular-nums tracking-tight">
             {formatCurrency(netProfit, currency, dialect)}
           </div>
           <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
@@ -1044,8 +1044,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span
               className={`font-mono font-bold tabular-nums ${
                 lowStockItems.length > 0
-                  ? 'text-amber-700 dark:text-amber-300'
-                  : 'text-emerald-700 dark:text-emerald-300'
+                  ? 'text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]'
+                  : 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'
               }`}
             >
               {lowStockItems.length > 0 ? `${lowStockItems.length} نواقص` : 'مكتمل'}
@@ -1056,7 +1056,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
             <span>المرتجعات:</span>
-            <span className="font-mono font-bold text-rose-700 dark:text-rose-300 tabular-nums">
+            <span className="font-mono font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] tabular-nums">
               {refundedOrders.length} فواتير
             </span>
           </div>
@@ -1086,7 +1086,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </p>
             </div>
           </div>
-          <span className="text-xs font-mono font-extrabold text-emerald-700 dark:text-emerald-300 self-start sm:self-auto tabular-nums">
+          <span className="text-xs font-mono font-extrabold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] self-start sm:self-auto tabular-nums">
             كفاءة التشغيل: {totalRevenue > 0 ? ((netProfit / totalRevenue) * 100).toFixed(1) : '0.0'}%
           </span>
         </div>
@@ -1108,11 +1108,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="p-5 flex flex-col justify-between gap-2 bg-[var(--md-sys-color-surface-container-lowest)]">
             <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               <span>٢. تكلفة البضاعة المباعة</span>
-              <span className="text-rose-700 dark:text-rose-300 font-mono font-bold tabular-nums">
+              <span className="text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-mono font-bold tabular-nums">
                 {totalRevenue > 0 ? ((totalCOGS / totalRevenue) * 100).toFixed(1) : '0.0'}%
               </span>
             </div>
-            <div className="text-lg sm:text-xl font-extrabold font-mono text-rose-700 dark:text-rose-300 tabular-nums">
+            <div className="text-lg sm:text-xl font-extrabold font-mono text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] tabular-nums">
               -{formatCurrency(totalCOGS, currency, dialect)}
             </div>
             <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
@@ -1123,11 +1123,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="p-5 flex flex-col justify-between gap-2 bg-[var(--md-sys-color-surface-container-lowest)]">
             <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
               <span>٣. المصروفات التشغيلية</span>
-              <span className="text-amber-700 dark:text-amber-300 font-mono font-bold tabular-nums">
+              <span className="text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] font-mono font-bold tabular-nums">
                 {totalRevenue > 0 ? ((totalExpenses / totalRevenue) * 100).toFixed(1) : '0.0'}%
               </span>
             </div>
-            <div className="text-lg sm:text-xl font-extrabold font-mono text-amber-700 dark:text-amber-300 tabular-nums">
+            <div className="text-lg sm:text-xl font-extrabold font-mono text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] tabular-nums">
               -{formatCurrency(totalExpenses, currency, dialect)}
             </div>
             <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
@@ -1299,7 +1299,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                               <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">{zr.branch}</div>
                             </td>
                             <td className="py-3 px-3.5">
-                              <div className="font-mono font-semibold text-rose-700 dark:text-rose-300 tabular-nums">
+                              <div className="font-mono font-semibold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] tabular-nums">
                                 {formatCurrency(zr.drawerPayouts || 0, currency, dialect)}
                               </div>
                               {zr.extraExpensesTitle && (
@@ -1316,17 +1316,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             </td>
                             <td className="py-3 px-3.5">
                               {Math.abs(diff) < 0.01 ? (
-                                <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold text-xs">
+                                <span className="inline-flex items-center gap-1 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-semibold text-xs">
                                   <Check className="h-3.5 w-3.5" />
                                   <span>مطابق تماماً</span>
                                 </span>
                               ) : diff < 0 ? (
-                                <span className="inline-flex items-center gap-1 text-rose-700 dark:text-rose-300 font-semibold text-xs font-mono tabular-nums">
+                                <span className="inline-flex items-center gap-1 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-semibold text-xs font-mono tabular-nums">
                                   <AlertTriangle className="h-3.5 w-3.5" />
                                   <span>عجز {formatCurrency(Math.abs(diff), currency, dialect)}</span>
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300 font-semibold text-xs font-mono tabular-nums">
+                                <span className="inline-flex items-center gap-1 text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] font-semibold text-xs font-mono tabular-nums">
                                   <Plus className="h-3.5 w-3.5" />
                                   <span>زيادة +{formatCurrency(diff, currency, dialect)}</span>
                                 </span>
@@ -1349,7 +1349,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                     className="inline-flex items-center gap-1 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                                     title="إرسال ملخص الوردية لواتساب المالك"
                                   >
-                                    <MessageCircle className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <MessageCircle className="h-3.5 w-3.5 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] shrink-0" />
                                     <span>واتساب</span>
                                   </button>
                                 )}
@@ -1435,7 +1435,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                             <span
                               className={`font-bold ${
                                 entry.product.stock <= entry.product.lowStockThreshold
-                                  ? 'text-amber-700 dark:text-amber-300'
+                                  ? 'text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]'
                                   : 'text-[var(--md-sys-color-on-surface-variant)]'
                               }`}
                             >
@@ -1445,7 +1445,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
                             {formatCurrency(entry.revenue, currency, dialect)}
                           </td>
-                          <td className="font-mono font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                          <td className="font-mono font-extrabold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] tabular-nums">
                             +{formatCurrency(entry.profit, currency, dialect)}
                           </td>
                         </tr>
@@ -1552,7 +1552,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
                             {item.qtySold}
                           </td>
-                          <td className="font-mono font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                          <td className="font-mono font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] tabular-nums">
                             {item.marginPct}%
                           </td>
                           <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">
@@ -1677,9 +1677,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         </td>
                         <td className="py-3 px-4">
                           {o.status === 'refunded' ? (
-                            <span className="text-rose-700 dark:text-rose-300 font-semibold">مسترجع</span>
+                            <span className="text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-semibold">مسترجع</span>
                           ) : (
-                            <span className="text-emerald-700 dark:text-emerald-300 font-semibold inline-flex items-center gap-1">
+                            <span className="text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-semibold inline-flex items-center gap-1">
                               <CheckCircle className="h-3.5 w-3.5 shrink-0" />
                               <span>مكتمل</span>
                             </span>
@@ -1773,11 +1773,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {/* 4 Quick Stat KPIs (M3 Hairline Strip) */}
               <Md3KpiGrid columnsClass="grid-cols-2 sm:grid-cols-4">
                 <div className="p-4">
-                  <div className="flex items-center justify-between text-xs font-semibold text-rose-700 dark:text-rose-300">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                     <span>{isEn ? 'Critical Stockouts' : 'خطر نفاد وشيك'}</span>
-                    <Flame className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                    <Flame className="h-4 w-4 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]" />
                   </div>
-                  <div className="text-2xl font-extrabold font-mono text-rose-700 dark:text-rose-300 mt-1 tabular-nums">
+                  <div className="text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] mt-1 tabular-nums">
                     {advisorReport.criticalStockouts.length}
                   </div>
                   <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium mt-0.5">
@@ -1786,11 +1786,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
 
                 <div className="p-4">
-                  <div className="flex items-center justify-between text-xs font-semibold text-amber-700 dark:text-amber-300">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]">
                     <span>{isEn ? 'Reorder Alert' : 'تنبيه إعادة طلب'}</span>
-                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <AlertTriangle className="h-4 w-4 text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]" />
                   </div>
-                  <div className="text-2xl font-extrabold font-mono text-amber-700 dark:text-amber-300 mt-1 tabular-nums">
+                  <div className="text-2xl font-extrabold font-mono text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] mt-1 tabular-nums">
                     {advisorReport.warningStockouts.length}
                   </div>
                   <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium mt-0.5">
@@ -1799,11 +1799,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 </div>
 
                 <div className="p-4">
-                  <div className="flex items-center justify-between text-xs font-semibold text-sky-700 dark:text-sky-300">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]">
                     <span>{isEn ? 'Dead Stock Items' : 'أصناف راكدة'}</span>
-                    <Snowflake className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                    <Snowflake className="h-4 w-4 text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]" />
                   </div>
-                  <div className="text-2xl font-extrabold font-mono text-sky-700 dark:text-sky-300 mt-1 tabular-nums">
+                  <div className="text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] mt-1 tabular-nums">
                     {advisorReport.deadStockItems.length}
                   </div>
                   <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium mt-0.5">
@@ -1828,7 +1828,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {/* Actionable Insights List */}
               <div className="space-y-3">
                 <h4 className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
-                  <Zap className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  <Zap className="h-4 w-4 text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]" />
                   <span>
                     {isEn
                       ? 'Priority Actionable Recommendations'
@@ -1866,7 +1866,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onNavigateTab('suppliers')}
-                          className="px-4 py-2 rounded-full bg-rose-600 text-white font-bold text-xs hover:bg-rose-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          className="px-4 py-2 rounded-full bg-[var(--md-sys-color-error)] text-white font-bold text-xs hover:bg-[var(--md-sys-color-error)] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           {isEn ? 'Order Restock' : 'طلب توريد'}
                         </button>
@@ -2253,7 +2253,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
               <div>
                 <span className="text-[var(--md-sys-color-on-surface-variant)] block text-[11px]">إجمالي مبيعات الوردية</span>
-                <strong className="font-mono text-emerald-700 dark:text-emerald-300 font-extrabold text-sm tabular-nums">
+                <strong className="font-mono text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-extrabold text-sm tabular-nums">
                   {formatCurrency(selectedZReport.totalShiftSales, currency, dialect)}
                 </strong>
                 <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] block font-mono tabular-nums">
@@ -2262,16 +2262,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             </div>
 
-            <div className="rounded-2xl border border-rose-200 dark:border-rose-800/60 bg-rose-50 dark:bg-rose-950/40 p-4 space-y-1.5">
+            <div className="rounded-2xl border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 p-4 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-rose-900 dark:text-rose-200">
+                <span className="font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                   إجمالي المصاريف الخارجة من الدرج بالوردية
                 </span>
-                <strong className="font-mono text-sm font-extrabold text-rose-700 dark:text-rose-300 tabular-nums">
+                <strong className="font-mono text-sm font-extrabold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] tabular-nums">
                   {formatCurrency(selectedZReport.drawerPayouts || 0, currency, dialect)}
                 </strong>
               </div>
-              <div className="text-rose-800 dark:text-rose-300 text-xs">
+              <div className="text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] text-xs">
                 بيان المصاريف:{' '}
                 {selectedZReport.extraExpensesTitle ||
                   selectedZReport.notes ||
@@ -2292,7 +2292,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <tbody className="font-mono">
                   <tr>
                     <td className="font-sans font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
-                      <Banknote className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                      <Banknote className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] shrink-0" />
                       <span>النقدية بالدرج (كاش)</span>
                     </td>
                     <td className="text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
@@ -2304,10 +2304,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <td
                       className={`font-bold tabular-nums ${
                         selectedZReport.difference < 0
-                          ? 'text-rose-700 dark:text-rose-300'
+                          ? 'text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]'
                           : selectedZReport.difference > 0
-                          ? 'text-amber-700 dark:text-amber-300'
-                          : 'text-emerald-700 dark:text-emerald-300'
+                          ? 'text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]'
+                          : 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'
                       }`}
                     >
                       {formatCurrency(selectedZReport.difference, currency, dialect)}
@@ -2315,7 +2315,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   </tr>
                   <tr>
                     <td className="font-sans font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
-                      <CreditCard className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                      <CreditCard className="h-4 w-4 text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] shrink-0" />
                       <span>ماكينة الفيزا (الكارت)</span>
                     </td>
                     <td className="text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
@@ -2347,7 +2347,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                         dialect
                       )}
                     </td>
-                    <td className="font-bold text-[#0F172A] tabular-nums">
+                    <td className="font-bold text-[#131518] tabular-nums">
                       {formatCurrency(selectedZReport.instapayDifference ?? 0, currency, dialect)}
                     </td>
                   </tr>

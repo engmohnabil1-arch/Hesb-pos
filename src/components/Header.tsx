@@ -500,7 +500,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="opacity-40" aria-hidden="true">·</span>
                   <Key
                     className={`h-3 w-3 shrink-0 ${
-                      isLicenseActivated ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
+                      isLicenseActivated ? 'text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]' : 'text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]'
                     }`}
                   />
                   <span className="font-mono tabular-nums">{licenseLabel}</span>
@@ -594,14 +594,14 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onSyncNow}
               className={`flex items-center gap-1.5 rounded-full border h-9 px-3 text-xs font-bold transition-all cursor-pointer whitespace-nowrap shrink-0 ${
                 !isOnline
-                  ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-700 text-amber-800 dark:text-amber-300'
+                  ? 'bg-[var(--md-sys-color-tertiary-container)] dark:bg-[var(--md-sys-color-tertiary-container)]/50 border-[var(--md-sys-color-on-tertiary-container)] dark:border-[var(--md-sys-color-on-tertiary-container)] text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]'
                   : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
               }`}
               title={isEn ? 'Sync data with management' : 'مزامنة البيانات مع الإدارة'}
             >
               {!isOnline ? (
                 <>
-                  <WifiOff className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                  <WifiOff className="h-3.5 w-3.5 text-[var(--md-sys-color-on-tertiary-container)] shrink-0" />
                   <span className="font-mono tabular-nums">
                     {isEn ? `Offline (${offlineQueueCount})` : `أوفلاين (${offlineQueueCount})`}
                   </span>
@@ -637,7 +637,7 @@ export const Header: React.FC<HeaderProps> = ({
             >
               <Bell className="h-4 w-4" />
               {totalNotifCount > 0 && (
-                <span className="absolute -top-0.5 -left-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-mono font-bold text-white tabular-nums">
+                <span className="absolute -top-0.5 -left-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[var(--md-sys-color-error)] px-1 text-[9px] font-mono font-bold text-white tabular-nums">
                   {totalNotifCount}
                 </span>
               )}
@@ -680,7 +680,7 @@ export const Header: React.FC<HeaderProps> = ({
                   <div className="p-4">
                     {notifications.length === 0 ? (
                       <div className="py-8 text-center space-y-1.5">
-                        <CheckCircle2 className="h-8 w-8 text-emerald-600 mx-auto" />
+                        <CheckCircle2 className="h-8 w-8 text-[var(--md-sys-color-primary)] mx-auto" />
                         <div className="text-sm font-bold">
                           جميع مؤشرات التشغيل ممتازة
                         </div>
@@ -704,12 +704,12 @@ export const Header: React.FC<HeaderProps> = ({
                               <span
                                 className={`mt-0.5 h-8 w-8 rounded-xl flex items-center justify-center shrink-0 ${
                                   item.tone === 'rose'
-                                    ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300'
+                                    ? 'bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error-container)]/60 text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)]'
                                     : item.tone === 'amber'
-                                    ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300'
+                                    ? 'bg-[var(--md-sys-color-tertiary-container)] dark:bg-[var(--md-sys-color-tertiary-container)]/60 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]'
                                     : item.tone === 'purple'
                                     ? 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)]'
-                                    : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300'
+                                    : 'bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary-container)]/60 text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]'
                                 }`}
                               >
                                 {item.tone === 'rose' ? (
@@ -750,10 +750,10 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={onTakeBreakLock}
-                className="hidden sm:flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-amber-50 dark:hover:bg-amber-950/40 px-3 h-9 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-all cursor-pointer whitespace-nowrap shrink-0"
+                className="hidden sm:flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-tertiary-container)] dark:hover:bg-[var(--md-sys-color-tertiary-container)]/40 px-3 h-9 text-xs font-semibold text-[var(--md-sys-color-on-surface)] transition-all cursor-pointer whitespace-nowrap shrink-0"
                 title={isEn ? 'Temporary break screen lock' : 'قفل الشاشة مؤقتاً للاستراحة'}
               >
-                <PauseCircle className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                <PauseCircle className="h-3.5 w-3.5 text-[var(--md-sys-color-on-tertiary-container)] shrink-0" />
                 <span>{isEn ? 'Break' : 'استراحة'}</span>
               </button>
             )
@@ -808,9 +808,9 @@ export const Header: React.FC<HeaderProps> = ({
                             setIsToolsMenuOpen(false);
                             onTakeBreakLock();
                           }}
-                          className="w-full flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-amber-800 dark:text-amber-300 bg-amber-50/80 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 transition cursor-pointer"
+                          className="w-full flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] bg-[var(--md-sys-color-tertiary-container)]/80 dark:bg-[var(--md-sys-color-tertiary-container)]/40 hover:bg-[var(--md-sys-color-tertiary-container)] dark:hover:bg-[var(--md-sys-color-tertiary-container)]/60 transition cursor-pointer"
                         >
-                          <PauseCircle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                          <PauseCircle className="h-4 w-4 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] shrink-0" />
                           <span>قفل الشاشة مؤقتاً (استراحة)</span>
                         </button>
                       )}
@@ -867,13 +867,13 @@ export const Header: React.FC<HeaderProps> = ({
                           className="w-full flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs font-semibold hover:bg-[var(--md-sys-color-surface-container-low)] transition cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5">
-                            <Cloud className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                            <Cloud className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] dark:text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                             <span>المزامنة السحابية والنسخ الاحتياطي</span>
                           </div>
                           <span
                             className={`text-[11px] font-semibold shrink-0 ${
                               isCloudConnected
-                                ? 'text-emerald-700 dark:text-emerald-400'
+                                ? 'text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]'
                                 : 'text-[var(--md-sys-color-on-surface-variant)]'
                             }`}
                           >
@@ -891,7 +891,7 @@ export const Header: React.FC<HeaderProps> = ({
                           }}
                           className="w-full flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-xs font-semibold hover:bg-[var(--md-sys-color-surface-container-low)] transition cursor-pointer"
                         >
-                          <MessageCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <MessageCircle className="h-4 w-4 text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)] shrink-0" />
                           <span>تقارير الإدارة الفورية (واتساب)</span>
                         </button>
                       )}
@@ -906,14 +906,14 @@ export const Header: React.FC<HeaderProps> = ({
                           className="w-full flex items-center justify-between rounded-2xl px-3.5 py-2.5 text-xs font-semibold hover:bg-[var(--md-sys-color-surface-container-low)] transition cursor-pointer"
                         >
                           <div className="flex items-center gap-2.5">
-                            <Key className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                            <Key className="h-4 w-4 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] shrink-0" />
                             <span>حالة الترخيص والتفعيل</span>
                           </div>
                           <span
                             className={`text-[11px] font-mono font-bold tabular-nums shrink-0 ${
                               isLicenseActivated
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-amber-700 dark:text-amber-400'
+                                ? 'text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]'
+                                : 'text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]'
                             }`}
                           >
                             {isLicenseActivated
@@ -935,7 +935,7 @@ export const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onOpenShiftClosing}
-            className="hidden sm:flex items-center gap-1.5 rounded-full border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-600 hover:text-white hover:border-rose-600 px-3.5 h-9 text-xs font-bold text-rose-700 dark:text-rose-300 transition-all cursor-pointer whitespace-nowrap shrink-0"
+            className="hidden sm:flex items-center gap-1.5 rounded-full border border-[var(--md-sys-color-error)] dark:border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error-container)]/40 hover:bg-[var(--md-sys-color-error)] hover:text-white hover:border-[var(--md-sys-color-error)] px-3.5 h-9 text-xs font-bold text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)] transition-all cursor-pointer whitespace-nowrap shrink-0"
           >
             <Lock className="h-3.5 w-3.5 shrink-0" />
             <span>{isEn ? 'Close Shift' : 'إغلاق الوردية'}</span>
@@ -947,7 +947,7 @@ export const Header: React.FC<HeaderProps> = ({
               type="button"
               aria-label={isEn ? 'Logout or switch account' : 'تسجيل الخروج أو تبديل الحساب'}
               onClick={onLogout}
-              className="hidden sm:flex items-center justify-center h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:text-rose-700 dark:hover:text-rose-300 hover:border-rose-300 border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] transition-all cursor-pointer shrink-0"
+              className="hidden sm:flex items-center justify-center h-9 w-9 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error-container)]/40 hover:text-[var(--md-sys-color-error)] dark:hover:text-[var(--md-sys-color-error)] hover:border-[var(--md-sys-color-error)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] transition-all cursor-pointer shrink-0"
               title={isEn ? 'Logout / Switch Account' : 'تسجيل الخروج أو تبديل الحساب'}
             >
               <LogOut className="h-4 w-4" />
@@ -1074,7 +1074,7 @@ export const Header: React.FC<HeaderProps> = ({
                   setIsMobileMenuOpen(false);
                   onOpenShiftClosing();
                 }}
-                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition cursor-pointer"
+                className="w-full flex items-center justify-between p-3.5 rounded-2xl bg-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error)] text-white font-bold text-xs transition cursor-pointer"
               >
                 <div className="flex items-center gap-2.5">
                   <Lock className="h-4 w-4 shrink-0" />
@@ -1089,7 +1089,7 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onTakeBreakLock();
                   }}
-                  className="w-full flex items-center gap-2.5 p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 font-semibold text-xs border border-amber-200 dark:border-amber-800/60 transition cursor-pointer"
+                  className="w-full flex items-center gap-2.5 p-3 rounded-2xl bg-[var(--md-sys-color-tertiary-container)] dark:bg-[var(--md-sys-color-tertiary-container)]/40 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] font-semibold text-xs border border-[var(--md-sys-color-on-tertiary-container)] dark:border-[var(--md-sys-color-on-tertiary-container)]/60 transition cursor-pointer"
                 >
                   <PauseCircle className="h-4 w-4 shrink-0" />
                   <span>{isEn ? 'Temporary Screen Lock' : 'قفل الشاشة مؤقتاً (استراحة)'}</span>
@@ -1134,13 +1134,13 @@ export const Header: React.FC<HeaderProps> = ({
                   className="w-full flex items-center justify-between p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] font-semibold text-xs border border-[var(--md-sys-color-outline-variant)] transition cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Cloud className="h-4 w-4 text-sky-600 dark:text-sky-400 shrink-0" />
+                    <Cloud className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] dark:text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                     <span>{isEn ? 'Cloud Sync & Backup' : 'المزامنة السحابية والنسخ الاحتياطي'}</span>
                   </div>
                   <span
                     className={`text-[11px] font-semibold shrink-0 ${
                       isCloudConnected
-                        ? 'text-emerald-700 dark:text-emerald-400'
+                        ? 'text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]'
                         : 'text-[var(--md-sys-color-on-surface-variant)]'
                     }`}
                   >
@@ -1159,14 +1159,14 @@ export const Header: React.FC<HeaderProps> = ({
                   className="w-full flex items-center justify-between p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] font-semibold text-xs border border-[var(--md-sys-color-outline-variant)] transition cursor-pointer"
                 >
                   <div className="flex items-center gap-2.5">
-                    <Key className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <Key className="h-4 w-4 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] shrink-0" />
                     <span>{isEn ? 'License Status' : 'حالة الترخيص والتفعيل'}</span>
                   </div>
                   <span
                     className={`text-[11px] font-semibold shrink-0 ${
                       isLicenseActivated
-                        ? 'text-emerald-700 dark:text-emerald-400'
-                        : 'text-amber-700 dark:text-amber-400'
+                        ? 'text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]'
+                        : 'text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]'
                     }`}
                   >
                     {isLicenseActivated ? (isEn ? 'Active' : 'مفعل') : isEn ? 'Preview' : 'معاينة'}
@@ -1181,7 +1181,7 @@ export const Header: React.FC<HeaderProps> = ({
                     setIsMobileMenuOpen(false);
                     onLogout();
                   }}
-                  className="w-full flex items-center justify-center gap-2 p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-bold text-xs border border-rose-200 dark:border-rose-800/60 transition cursor-pointer mt-2"
+                  className="w-full flex items-center justify-center gap-2 p-3 rounded-2xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error-container)]/40 hover:bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)] font-bold text-xs border border-[var(--md-sys-color-error)] dark:border-[var(--md-sys-color-error)]/60 transition cursor-pointer mt-2"
                 >
                   <LogOut className="h-4 w-4 shrink-0" />
                   <span>{isEn ? 'Logout / Switch Account' : 'تسجيل الخروج / تبديل الحساب'}</span>

@@ -461,7 +461,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                   className={`rounded-full px-2 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
                     isActive
                       ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
-                      : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                      : 'bg-[var(--md-sys-color-tertiary-container)] dark:bg-[var(--md-sys-color-tertiary-container)]/60 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]'
                   }`}
                 >
                   {item.badge}
@@ -571,14 +571,14 @@ export const Navigation: React.FC<NavigationProps> = ({
                           className={`rounded-full px-2 py-0.5 text-[10px] font-mono font-bold tabular-nums shrink-0 ${
                             isActive
                               ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
-                              : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                              : 'bg-[var(--md-sys-color-tertiary-container)] dark:bg-[var(--md-sys-color-tertiary-container)]/60 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]'
                           }`}
                         >
                           {tab.badge}
                         </span>
                       )}
                       {isSidebarCollapsed && tab.badge !== undefined && tab.badge > 0 && (
-                        <span className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full bg-amber-500" />
+                        <span className="absolute top-1.5 left-1.5 h-2 w-2 rounded-full bg-[var(--hesba-warn)]" />
                       )}
                     </button>
                   );
@@ -652,7 +652,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                         className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono font-bold tabular-nums ${
                           isActive
                             ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
-                            : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                            : 'bg-[var(--md-sys-color-tertiary-container)] dark:bg-[var(--md-sys-color-tertiary-container)]/60 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]'
                         }`}
                       >
                         {tab.badge}
@@ -712,7 +712,7 @@ export const Navigation: React.FC<NavigationProps> = ({
                 {tab.shortLabel}
               </span>
               {tab.badge !== undefined && tab.badge > 0 && (
-                <span className="absolute top-0.5 left-1/2 translate-x-2 h-4 min-w-[16px] px-1 rounded-full bg-rose-600 text-white text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
+                <span className="absolute top-0.5 left-1/2 translate-x-2 h-4 min-w-[16px] px-1 rounded-full bg-[var(--md-sys-color-error)] text-white text-[9px] font-mono font-bold flex items-center justify-center tabular-nums">
                   {tab.badge}
                 </span>
               )}

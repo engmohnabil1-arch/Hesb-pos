@@ -124,12 +124,12 @@ export const Payment: React.FC<PaymentProps> = ({
         {/* Financial Breakdown Ledger */}
         <div className="bg-[var(--md-sys-color-surface-container-low)] rounded-2xl p-2.5 border border-[var(--md-sys-color-outline-variant)] space-y-1.5 text-xs">
           {activeComboBadge && (
-            <div className="flex items-center justify-between gap-2 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 rounded-xl px-2.5 py-1.5 text-xs font-bold">
+            <div className="flex items-center justify-between gap-2 bg-[var(--md-sys-color-tertiary-container)] dark:bg-[var(--md-sys-color-tertiary-container)]/40 border border-[var(--md-sys-color-on-tertiary-container)] dark:border-[var(--md-sys-color-on-tertiary-container)]/60 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] rounded-xl px-2.5 py-1.5 text-xs font-bold">
               <span>{activeComboBadge}</span>
               <button
                 type="button"
                 onClick={onDismissComboBadge}
-                className="text-amber-700 dark:text-amber-300 hover:opacity-80 cursor-pointer"
+                className="text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] hover:opacity-80 cursor-pointer"
                 aria-label="إزالة الشارة"
               >
                 <X className="h-3.5 w-3.5" />
@@ -149,7 +149,7 @@ export const Payment: React.FC<PaymentProps> = ({
           </div>
 
           {safeDiscountPercent > 0 && (
-            <div className="flex justify-between text-emerald-700 dark:text-emerald-400 text-xs font-bold px-0.5">
+            <div className="flex justify-between text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)] text-xs font-bold px-0.5">
               <span>
                 {isEnglish ? `Discount (${safeDiscountPercent}%)` : `الخصم (${safeDiscountPercent}%)`}
               </span>
@@ -160,7 +160,7 @@ export const Payment: React.FC<PaymentProps> = ({
           )}
 
           {effectiveCashbackDiscount > 0 && (
-            <div className="flex justify-between text-emerald-800 dark:text-emerald-200 text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-xl border border-emerald-200 dark:border-emerald-800/60">
+            <div className="flex justify-between text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-primary)] text-xs font-bold bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary-container)]/40 px-2.5 py-1 rounded-xl border border-[var(--md-sys-color-primary)] dark:border-[var(--md-sys-color-primary)]/60">
               <span>{isEnglish ? 'Loyalty Cashback' : 'خصم نقاط الولاء'}</span>
               <span className="font-mono tabular-nums">
                 -{formatCurrency(effectiveCashbackDiscount, currency, dialect)}
@@ -169,7 +169,7 @@ export const Payment: React.FC<PaymentProps> = ({
           )}
 
           {exchangeCreditDiscount > 0 && (
-            <div className="flex items-center justify-between gap-2 text-sky-900 dark:text-sky-200 text-xs font-bold bg-sky-50 dark:bg-sky-950/40 px-2.5 py-1 rounded-xl border border-sky-200 dark:border-sky-800/60">
+            <div className="flex items-center justify-between gap-2 text-[var(--md-sys-color-on-surface-variant)] dark:text-[var(--md-sys-color-on-surface-variant)] text-xs font-bold bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/40 px-2.5 py-1 rounded-xl border border-[var(--md-sys-color-outline-variant)] dark:border-[var(--md-sys-color-outline-variant)]/60">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span className="truncate">
                   {isEnglish
@@ -180,7 +180,7 @@ export const Payment: React.FC<PaymentProps> = ({
                   <button
                     type="button"
                     onClick={onClearExchangeCredit}
-                    className="text-sky-700 dark:text-sky-300 hover:text-rose-600 cursor-pointer shrink-0"
+                    className="text-[var(--md-sys-color-on-surface-variant)] dark:text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-error)] cursor-pointer shrink-0"
                     title="إلغاء رصيد الاستبدال"
                     aria-label="إلغاء رصيد الاستبدال"
                   >
@@ -202,7 +202,7 @@ export const Payment: React.FC<PaymentProps> = ({
           </div>
 
           {orderType === 'delivery' && (
-            <div className="flex justify-between text-sky-700 dark:text-sky-400 text-xs font-bold px-0.5">
+            <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)] dark:text-[var(--md-sys-color-on-surface-variant)] text-xs font-bold px-0.5">
               <span>{isEnglish ? 'Delivery Fee' : 'رسوم التوصيل'}</span>
               <span className="font-mono tabular-nums">
                 +{formatCurrency(deliveryFee, currency, dialect)}
@@ -222,7 +222,7 @@ export const Payment: React.FC<PaymentProps> = ({
           >
             <div className="flex items-center justify-between gap-1.5 flex-wrap">
               <span className="text-[11px] sm:text-xs text-[var(--md-sys-color-on-surface)] font-bold flex items-center gap-1.5 shrink-0">
-                <Banknote className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Banknote className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]" />
                 <span>{isEnglish ? 'Cash Tendered:' : 'المستلم نقداً:'}</span>
               </span>
               <div className="flex items-center gap-1 flex-wrap justify-end">
@@ -231,8 +231,8 @@ export const Payment: React.FC<PaymentProps> = ({
                   onClick={() => onChangeCashTendered(invoiceTotal.toFixed(2))}
                   className={`h-8 px-2.5 rounded-full font-bold text-[11px] transition-colors cursor-pointer whitespace-nowrap ${
                     isCashExactOrEmpty
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                      ? 'bg-[var(--md-sys-color-primary)] text-white'
+                      : 'bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-primary-container)] dark:hover:bg-[var(--md-sys-color-primary-container)]/40'
                   }`}
                 >
                   {isEnglish ? 'Exact' : `بالظبط (${invoiceTotal.toFixed(0)}ج)`}
@@ -263,7 +263,7 @@ export const Payment: React.FC<PaymentProps> = ({
                   onChange={(event) => onChangeCashTendered(event.target.value)}
                   className={`h-8 w-20 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border px-2 text-center font-mono font-bold text-xs tabular-nums focus:outline-none ${
                     isCashUnderpaid
-                      ? 'border-rose-400 text-rose-700 dark:text-rose-300'
+                      ? 'border-[var(--md-sys-color-error)] text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)]'
                       : 'border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] focus:border-[var(--md-sys-color-primary)]'
                   }`}
                 />
@@ -271,8 +271,8 @@ export const Payment: React.FC<PaymentProps> = ({
             </div>
 
             {isCashUnderpaid && (
-              <div className="mt-2 p-2 rounded-xl bg-rose-100/80 dark:bg-rose-950/60 border border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200 flex items-center gap-2 text-xs font-bold">
-                <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400 shrink-0" />
+              <div className="mt-2 p-2 rounded-xl bg-[var(--md-sys-color-error-container)]/80 dark:bg-[var(--md-sys-color-error-container)]/60 border border-[var(--md-sys-color-error)] dark:border-[var(--md-sys-color-error)] text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)] flex items-center gap-2 text-xs font-bold">
+                <AlertTriangle className="h-4 w-4 text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)] shrink-0" />
                 <span>
                   المبلغ أقل من الإجمالي — متبقي:{' '}
                   <strong className="font-mono tabular-nums underline">
@@ -283,12 +283,12 @@ export const Payment: React.FC<PaymentProps> = ({
             )}
 
             {!isCashUnderpaid && hasCashInput && cashChange > 0 && (
-              <div className="mt-2 flex items-center justify-between p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 font-bold text-xs">
+              <div className="mt-2 flex items-center justify-between p-2 rounded-xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary-container)]/40 border border-[var(--md-sys-color-primary)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-primary)] font-bold text-xs">
                 <span className="flex items-center gap-1.5">
-                  <Coins className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  <Coins className="h-4 w-4 text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]" />
                   <span>{isEnglish ? 'Change Due:' : 'الباقي للعميل من الدرج:'}</span>
                 </span>
-                <span className="font-mono text-sm font-extrabold bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 tabular-nums">
+                <span className="font-mono text-sm font-extrabold bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-0.5 rounded-full border border-[var(--md-sys-color-primary)] dark:border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)] tabular-nums">
                   {formatCurrency(cashChange, currency, dialect)}
                 </span>
               </div>
@@ -304,7 +304,7 @@ export const Payment: React.FC<PaymentProps> = ({
               onClick={() => onChangePaymentMethod('instapay')}
               className={`h-9 px-3 rounded-full text-[11px] sm:text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap flex items-center gap-1 border ${
                 paymentMethod === 'instapay'
-                  ? 'bg-emerald-600 text-white border-emerald-600'
+                  ? 'bg-[var(--md-sys-color-primary)] text-white border-[var(--md-sys-color-primary)]'
                   : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
               }`}
             >
@@ -330,7 +330,7 @@ export const Payment: React.FC<PaymentProps> = ({
               onClick={() => onChangePaymentMethod('credit')}
               className={`h-9 px-3 rounded-full text-[11px] sm:text-xs font-bold transition cursor-pointer shrink-0 whitespace-nowrap flex items-center gap-1 border ${
                 paymentMethod === 'credit'
-                  ? 'bg-rose-600 text-white border-rose-600'
+                  ? 'bg-[var(--md-sys-color-error)] text-white border-[var(--md-sys-color-error)]'
                   : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
               }`}
             >
@@ -441,7 +441,7 @@ export const Payment: React.FC<PaymentProps> = ({
             {isSplitValid ? (
               <div className="flex items-center justify-between pt-1.5 border-t border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-bold">
                 <span>المتبقي على الفيزا تلقائياً:</span>
-                <span className="font-mono font-extrabold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums">
+                <span className="font-mono font-extrabold text-sm text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)] tabular-nums">
                   {formatCurrency(calculatedSplitCard, currency, dialect)}
                 </span>
               </div>
@@ -454,7 +454,7 @@ export const Payment: React.FC<PaymentProps> = ({
         )}
 
         {paymentMethod === 'credit' && hasCartItems && (
-          <div className="p-2.5 rounded-2xl bg-[var(--md-sys-color-error-container)]/60 border border-rose-300 dark:border-rose-800 space-y-2 text-xs">
+          <div className="p-2.5 rounded-2xl bg-[var(--md-sys-color-error-container)]/60 border border-[var(--md-sys-color-error)] dark:border-[var(--md-sys-color-error)] space-y-2 text-xs">
             <div className="flex items-center justify-between gap-2">
               <label htmlFor="pos-credit-paid-input" className="text-xs text-[var(--md-sys-color-on-error-container)] font-bold">
                 المدفوع نقداً الآن (إن وجد):
@@ -467,18 +467,18 @@ export const Payment: React.FC<PaymentProps> = ({
                 step="any"
                 value={creditPaidNowInput}
                 onChange={(event) => onChangeCreditPaidNowInput(event.target.value)}
-                className="h-9 w-32 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-rose-300 dark:border-rose-700 px-3 text-center font-mono font-bold tabular-nums text-[var(--md-sys-color-on-surface)] text-sm focus:outline-none focus:border-rose-500"
+                className="h-9 w-32 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-error)] dark:border-[var(--md-sys-color-error)] px-3 text-center font-mono font-bold tabular-nums text-[var(--md-sys-color-on-surface)] text-sm focus:outline-none focus:border-[var(--md-sys-color-error)]"
               />
             </div>
-            <div className="flex items-center justify-between pt-1.5 border-t border-rose-200 dark:border-rose-800 text-[var(--md-sys-color-on-error-container)] font-bold">
+            <div className="flex items-center justify-between pt-1.5 border-t border-[var(--md-sys-color-error)] dark:border-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error-container)] font-bold">
               <span>المتبقي مديونية على العميل:</span>
               <span className="font-mono text-sm font-extrabold tabular-nums">
                 {formatCurrency(creditRemainingDebt, currency, dialect)}
               </span>
             </div>
             {!isCreditCustomerValid && (
-              <div className="text-xs text-amber-800 dark:text-amber-300 font-bold flex items-center gap-1.5">
-                <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <div className="text-xs text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] font-bold flex items-center gap-1.5">
+                <AlertTriangle className="h-4 w-4 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] shrink-0" />
                 <span>يجب إدخال اسم العميل ورقم هاتفه بالأعلى لتسجيل المديونية</span>
               </div>
             )}
@@ -532,7 +532,7 @@ export const Payment: React.FC<PaymentProps> = ({
               type="button"
               onClick={onCheckout}
               disabled={!isCreditCustomerValid}
-              className="flex-1 h-12 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
+              className="flex-1 h-12 rounded-2xl bg-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error)] text-white font-extrabold text-sm transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
             >
               {userRole === 'cashier' && <Lock className="h-4 w-4 shrink-0" />}
               <span>
@@ -552,7 +552,7 @@ export const Payment: React.FC<PaymentProps> = ({
             <button
               type="button"
               onClick={onCheckout}
-              className="flex-1 h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap px-3"
+              className="flex-1 h-12 rounded-2xl bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-extrabold text-sm transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap px-3"
             >
               <Smartphone className="h-4 w-4 shrink-0" />
               <span>تأكيد الدفع ({paymentMethod}) وطباعة الفاتورة</span>
@@ -575,7 +575,7 @@ export const Payment: React.FC<PaymentProps> = ({
               className={`pos-touch-btn min-h-[56px] flex items-center justify-between px-3 transition-all cursor-pointer ${
                 !hasCartItems || (invoiceTotal <= 0 && !canSettleZeroTotalWithExchange) || isCashUnderpaid
                   ? 'bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-outline)] cursor-not-allowed'
-                  : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'
+                  : 'bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white shadow-sm'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">

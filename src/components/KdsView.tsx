@@ -217,16 +217,16 @@ export const KdsView: React.FC<KdsViewProps> = ({
   return (
     <div className="space-y-4">
       {recalledBanner && (
-        <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-4 py-3 text-xs font-semibold text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+        <div className="rounded-2xl bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/40 border border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-secondary-container)]/60 px-4 py-3 text-xs font-semibold text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <RotateCcw className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
+            <RotateCcw className="h-4 w-4 text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] shrink-0" />
             <span>{recalledBanner}</span>
           </div>
           <button
             type="button"
             onClick={() => setRecalledBanner(null)}
             aria-label="إغلاق"
-            className="p-1.5 rounded-full text-amber-700 dark:text-amber-300 hover:text-amber-950 dark:hover:text-white hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors cursor-pointer shrink-0"
+            className="p-1.5 rounded-full text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] hover:text-[var(--md-sys-color-on-secondary-container)] dark:hover:text-white hover:bg-[var(--md-sys-color-secondary-container)] dark:hover:bg-[var(--md-sys-color-secondary-container)]/50 transition-colors cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
@@ -235,9 +235,10 @@ export const KdsView: React.FC<KdsViewProps> = ({
 
       {/* Top MD3 Command Bar for Kitchen / Barista */}
       <div className="md3-card overflow-hidden">
-        <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        {/* v2: اللوح الغامق للمطبخ = أردواز دافي موحد للنهار والليل */}
+        <div className="bg-[#131518] dark:bg-[#101214] text-white p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="h-10 w-10 rounded-2xl bg-[#162032] border border-white/10 text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-2xl bg-[#1B1E22] border border-white/10 text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
               <Coffee className="h-5 w-5" />
             </div>
             <div>
@@ -245,16 +246,16 @@ export const KdsView: React.FC<KdsViewProps> = ({
                 <h2 className="text-base sm:text-lg font-extrabold text-white tracking-tight">
                   شاشة المطبخ والبار الفورية
                 </h2>
-                <span className="text-xs font-bold text-emerald-400">
+                <span className="text-xs font-bold text-[var(--md-sys-color-on-primary-container)]">
                   · مباشر من الكاشير والصالة
                 </span>
                 {lateTicketsCount > 0 && (
-                  <span className="text-xs font-bold text-rose-400 flex items-center gap-1 font-mono tabular-nums">
+                  <span className="text-xs font-bold text-[#FFB4AB] flex items-center gap-1 font-mono tabular-nums">
                     · <AlertTriangle className="h-3.5 w-3.5" /> {lateTicketsCount} طلب متأخر
                   </span>
                 )}
               </div>
-              <p className="text-xs text-slate-400 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 فرز الطلبات حسب محطة التحضير (البار / المطبخ الساخن / الحلويات) مع استرجاع الطلبات المكتملة بالخطأ
               </p>
             </div>
@@ -266,10 +267,10 @@ export const KdsView: React.FC<KdsViewProps> = ({
               type="button"
               onClick={handleRecallLastCompleted}
               disabled={deliveredTickets.length === 0}
-              className="px-4 py-2 rounded-full text-xs font-bold transition-colors border border-white/15 bg-[#162032] hover:bg-[#1E293B] text-white disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-4 py-2 rounded-full text-xs font-bold transition-colors border border-white/15 bg-[#1B1E22] hover:bg-[#2B2F34] text-white disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
               title="استرجاع آخر طلب تم تسليمه بالخطأ إلى الشاشة النشطة"
             >
-              <RotateCcw className="h-3.5 w-3.5 text-amber-400" />
+              <RotateCcw className="h-3.5 w-3.5 text-[var(--hesba-warn)]" />
               <span>استرجاع آخر طلب مكتمل (Recall)</span>
             </button>
 
@@ -282,13 +283,13 @@ export const KdsView: React.FC<KdsViewProps> = ({
               }}
               className={`px-4 py-2 rounded-full text-xs font-bold transition-colors border flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 soundEnabled
-                  ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25'
+                  ? 'bg-[var(--md-sys-color-primary)]/15 text-[var(--md-sys-color-on-primary-container)] border-[var(--md-sys-color-primary)]/30 hover:bg-[var(--md-sys-color-primary)]/25'
                   : 'bg-[#162032] text-slate-400 border-white/10 hover:text-white'
               }`}
             >
               {soundEnabled ? (
                 <>
-                  <Volume2 className="h-3.5 w-3.5 text-emerald-400" />
+                  <Volume2 className="h-3.5 w-3.5 text-[var(--md-sys-color-on-primary-container)]" />
                   <span>جرس التنبيه مفعل</span>
                 </>
               ) : (
@@ -409,7 +410,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
       {/* Live Kanban Ticket Grid */}
       {displayedTickets.length === 0 ? (
         <EmptyStateView
-          icon={<CheckCircle2 className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />}
+          icon={<CheckCircle2 className="h-6 w-6 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />}
           title="لا توجد طلبات في هذه المحطة حالياً"
           description="أي فاتورة جديدة من الكاشير ستظهر هنا فوراً مع تنبيه صوتي وتوزيع تلقائي حسب محطة التحضير."
         />
@@ -425,22 +426,22 @@ export const KdsView: React.FC<KdsViewProps> = ({
 
             const headerBarColor =
               ticket.status === 'new'
-                ? 'bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800/60 text-[var(--md-sys-color-on-surface)]'
+                ? 'bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/50 border-b border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-secondary-container)]/60 text-[var(--md-sys-color-on-surface)]'
                 : ticket.status === 'preparing'
-                ? 'bg-[#0F172A] dark:bg-[#0D131D] border-b border-[#0F172A] text-white'
+                ? 'bg-[#1B1E22] dark:bg-[#17191C] border-b border-[#1B1E22] text-white'
                 : ticket.status === 'ready'
-                ? 'bg-emerald-600 border-b border-emerald-600 text-white'
+                ? 'bg-[var(--md-sys-color-primary)] border-b border-[var(--md-sys-color-primary)] text-white dark:text-[#0D1512]'
                 : 'bg-[var(--md-sys-color-surface-container-low)] border-b border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)]';
 
             const topBandColor = isLate
-              ? 'bg-rose-600'
+              ? 'bg-[var(--md-sys-color-error)]'
               : ticket.status === 'new'
-              ? 'bg-amber-500'
+              ? 'bg-[var(--hesba-warn)]'
               : ticket.status === 'preparing'
-              ? 'bg-sky-500'
+              ? 'bg-[var(--md-sys-color-secondary-container)]'
               : ticket.status === 'ready'
-              ? 'bg-emerald-500'
-              : 'bg-slate-400';
+              ? 'bg-[var(--md-sys-color-primary)]'
+              : 'bg-[var(--md-sys-color-outline)]';
 
             const visibleItems =
               stationFilter === 'all'
@@ -472,9 +473,9 @@ export const KdsView: React.FC<KdsViewProps> = ({
                 key={ticket.id}
                 className={`rounded-3xl border bg-[var(--md-sys-color-surface-container-lowest)] overflow-hidden flex flex-col justify-between ${
                   isLate
-                    ? 'border-rose-400 dark:border-rose-700'
+                    ? 'border-[var(--md-sys-color-error)] dark:border-[var(--md-sys-color-error)]'
                     : ticket.status === 'new'
-                    ? 'border-amber-300 dark:border-amber-700'
+                    ? 'border-[var(--hesba-warn)] dark:border-[var(--hesba-warn)]'
                     : 'border-[var(--md-sys-color-outline-variant)]'
                 }`}
               >
@@ -506,9 +507,9 @@ export const KdsView: React.FC<KdsViewProps> = ({
                       <span
                         className={`text-xs font-mono tabular-nums font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 ${
                           isLate
-                            ? 'bg-rose-600 text-white'
+                            ? 'bg-[var(--md-sys-color-error)] text-white dark:text-[#4A130D]'
                             : isMedium
-                            ? 'bg-amber-200 dark:bg-amber-900/70 text-amber-950 dark:text-amber-100'
+                            ? 'bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/70 text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]'
                             : ticket.status === 'preparing' || ticket.status === 'ready'
                             ? 'bg-white/15 text-white'
                             : 'bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
@@ -540,7 +541,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                           onClick={() => toggleItemChecked(ticket.id, idx)}
                           className={`w-full min-h-[48px] text-right px-4 py-3 space-y-1.5 cursor-pointer transition-colors select-none block ${
                             isItemDone
-                              ? 'bg-emerald-50/60 dark:bg-emerald-950/30 opacity-75'
+                              ? 'bg-[var(--md-sys-color-primary-container)]/60 dark:bg-[var(--md-sys-color-primary)]/30 opacity-75'
                               : 'bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container-low)]'
                           }`}
                           title="اضغط للتعليم على الصنف كـ تم تحضيره داخل التذكرة"
@@ -550,7 +551,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                               <span
                                 className={`h-6 w-6 rounded-lg border flex items-center justify-center shrink-0 transition-colors ${
                                   isItemDone
-                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-white'
                                     : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline)] text-transparent'
                                 }`}
                               >
@@ -580,19 +581,19 @@ export const KdsView: React.FC<KdsViewProps> = ({
                           </div>
 
                           {item.grind && (
-                            <div className="text-xs text-amber-900 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-2.5 py-1 rounded-xl font-medium mr-8">
+                            <div className="text-xs text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/40 border border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-secondary-container)]/60 px-2.5 py-1 rounded-xl font-medium mr-8">
                               الطحن / التحضير: {item.grind}
                             </div>
                           )}
 
                           {item.modifiersText && (
-                            <div className="text-xs text-emerald-900 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2.5 py-1 rounded-xl font-semibold mr-8">
+                            <div className="text-xs text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-primary)]/60 px-2.5 py-1 rounded-xl font-semibold mr-8">
                               الإضافات: {item.modifiersText}
                             </div>
                           )}
 
                           {item.notes && (
-                            <div className="text-xs text-sky-900 dark:text-sky-200 bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 px-2.5 py-1 rounded-xl font-medium mr-8">
+                            <div className="text-xs text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/40 border border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-secondary-container)]/60 px-2.5 py-1 rounded-xl font-medium mr-8">
                               ملاحظة: {item.notes}
                             </div>
                           )}
@@ -619,7 +620,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onUpdateTicketStatus(ticket.id, 'ready')}
-                      className="pos-touch-btn w-full min-h-[48px] flex items-center justify-center gap-2 rounded-full bg-sky-700 hover:bg-sky-800 text-white font-extrabold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="pos-touch-btn w-full min-h-[48px] flex items-center justify-center gap-2 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:bg-[var(--md-sys-color-secondary-container)] text-white font-extrabold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <CheckCircle2 className="h-4 w-4" />
                       <span>الطلب جاهز على الكاونتر</span>
@@ -630,7 +631,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onUpdateTicketStatus(ticket.id, 'delivered')}
-                      className="pos-touch-btn w-full min-h-[48px] flex items-center justify-center gap-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="pos-touch-btn w-full min-h-[48px] flex items-center justify-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-extrabold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <CheckCheck className="h-4 w-4" />
                       <span>تأكيد تسليم الطلب للعميل</span>
@@ -649,7 +650,7 @@ export const KdsView: React.FC<KdsViewProps> = ({
                       }}
                       className="pos-touch-btn w-full min-h-[44px] flex items-center justify-center gap-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <RotateCcw className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                      <RotateCcw className="h-4 w-4 text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]" />
                       <span>إعادة استرجاع الطلب للشاشة النشطة (Recall)</span>
                     </button>
                   )}

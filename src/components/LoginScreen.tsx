@@ -940,9 +940,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               onClick={onOpenDevicesModal}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                 webSyncSession && webSyncConnected
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
+                  ? 'bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 hover:bg-[var(--md-sys-color-primary-container)] dark:hover:bg-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]'
                   : webSyncSession
-                  ? 'bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                  ? 'bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/40 hover:bg-[var(--md-sys-color-secondary-container)] dark:hover:bg-[var(--md-sys-color-secondary-container)]/60 text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--hesba-warn)] border-[var(--hesba-warn)] dark:border-[var(--md-sys-color-secondary-container)]'
                   : 'bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
               }`}
               title="إدارة ربط الأجهزة أونلاين"
@@ -990,8 +990,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               onClick={onOpenLicenseModal}
               className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 licenseState?.isActivated ?? isDeviceActivated
-                  ? 'bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800'
-                  : 'bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-amber-800 dark:text-amber-300 border-amber-300 dark:border-amber-800'
+                  ? 'bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 hover:bg-[var(--md-sys-color-primary-container)] dark:hover:bg-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]'
+                  : 'bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/40 hover:bg-[var(--md-sys-color-secondary-container)] dark:hover:bg-[var(--md-sys-color-secondary-container)]/60 text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--hesba-warn)] border-[var(--hesba-warn)] dark:border-[var(--md-sys-color-secondary-container)]'
               }`}
             >
               <Key className="h-3.5 w-3.5 shrink-0" />
@@ -1044,18 +1044,18 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
               {/* Temporary Break or Last Shift Banner */}
               {isTemporaryBreakLock ? (
-                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-950 dark:text-amber-100 text-xs space-y-1">
+                <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/40 border border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-secondary-container)]/60 text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] text-xs space-y-1">
                   <div className="flex items-center gap-1.5 font-bold">
-                    <PauseCircle className="h-4 w-4 text-amber-700 dark:text-amber-300 shrink-0" />
+                    <PauseCircle className="h-4 w-4 text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] shrink-0" />
                     <span>الوردية مقفولة مؤقتاً للاستراحة</span>
                   </div>
-                  <p className="text-[11px] text-amber-800 dark:text-amber-200 leading-relaxed">
+                  <p className="text-[11px] text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] leading-relaxed">
                     جلسة <strong className="font-bold">{lockedCashierName}</strong> محفوظة. أدخل رمز PIN لاستئناف العمل فوراً.
                   </p>
                 </div>
               ) : lastClosedShiftMessage ? (
-                <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-700 dark:text-emerald-300 shrink-0" />
+                <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-xs font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] shrink-0" />
                   <span>{lastClosedShiftMessage}</span>
                 </div>
               ) : null}
@@ -1151,12 +1151,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] space-y-2.5">
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
-                        <Coins className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <Coins className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] shrink-0" />
                         <span>{loginMeta.floatLabel}</span>
                       </span>
                       <div className="flex items-center gap-1.5">
                         {isTemporaryBreakLock ? (
-                          <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 text-sm tabular-nums">
+                          <span className="font-mono font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-sm tabular-nums">
                             {openingFloatInput} ج.م
                           </span>
                         ) : (
@@ -1191,7 +1191,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                         <button
                           type="button"
                           onClick={() => setOpeningFloatInput('0')}
-                          className="py-1 px-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-rose-50 dark:hover:bg-rose-950/50 border border-[var(--md-sys-color-outline-variant)] hover:border-rose-300 dark:hover:border-rose-700 text-[11px] font-bold text-rose-700 dark:text-rose-300 transition-colors cursor-pointer mr-auto whitespace-nowrap shrink-0"
+                          className="py-1 px-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error)]/50 border border-[var(--md-sys-color-outline-variant)] hover:border-[var(--md-sys-color-error)] dark:hover:border-[var(--md-sys-color-error)] text-[11px] font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] transition-colors cursor-pointer mr-auto whitespace-nowrap shrink-0"
                         >
                           تصفير
                         </button>
@@ -1207,7 +1207,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               <span className="font-bold">{activeBranch.name}</span>
               <div className="flex items-center gap-2">
                 {webSyncSession && (
-                  <span className={webSyncConnected ? 'text-emerald-700 dark:text-emerald-400 font-semibold' : 'text-amber-700 dark:text-amber-400 font-semibold'}>
+                  <span className={webSyncConnected ? 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-semibold' : 'text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] font-semibold'}>
                     {webSyncConnected ? `مزامنة أونلاين (${webSyncSession.storeCode})` : `غرفة ${webSyncSession.storeCode}`}
                   </span>
                 )}
@@ -1330,7 +1330,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       type="button"
                       disabled={lockoutRemaining > 0}
                       onClick={handlePinClear}
-                      className={`h-14 rounded-2xl bg-[var(--md-sys-color-error-container)] hover:bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error-container)] hover:text-white border border-rose-200 dark:border-rose-900 font-bold text-xs transition-colors flex items-center justify-center select-none whitespace-nowrap ${
+                      className={`h-14 rounded-2xl bg-[var(--md-sys-color-error-container)] hover:bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error-container)] hover:text-white border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)] font-bold text-xs transition-colors flex items-center justify-center select-none whitespace-nowrap ${
                         lockoutRemaining > 0 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
                       }`}
                     >

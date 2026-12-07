@@ -139,7 +139,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
         </div>
       )}
       {/* MD3 Status Command Header */}
-      <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/[0.08]">
+      <div className="bg-[#131518] dark:bg-[#111417] text-white px-5 py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-white/[0.08]">
         <div className="flex items-start sm:items-center gap-3">
           <div
             className={`h-9 w-9 rounded-2xl flex items-center justify-center shrink-0 ${
@@ -156,9 +156,9 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-xs sm:text-sm font-extrabold text-white tracking-tight">
+              <p className="text-xs sm:text-sm font-extrabold text-white tracking-tight">
                 غرفة المراقبة اللحظية للمالك والفروع (Live Stream)
-              </h3>
+              </p>
               <span className="text-slate-600" aria-hidden="true">·</span>
               <span
                 className={`inline-flex items-center gap-1.5 text-[11px] font-bold whitespace-nowrap ${
@@ -192,7 +192,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
           <button
             type="button"
             onClick={handleCopyStoreCode}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#162032] hover:bg-[#1E293B] border border-white/10 text-[11px] font-mono text-slate-100 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1B1E22] hover:bg-[#2B2F34] border border-white/10 text-[11px] font-mono text-slate-100 transition-colors cursor-pointer"
             title="انسخ كود المتجر لربط موبايل المالك وأجهزة الكاشير"
           >
             <span className="text-slate-400 font-sans">كود المتجر:</span>
@@ -219,7 +219,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
               type="button"
               onClick={onSyncNow}
               disabled={isSyncingCloud}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#0F172A] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#131518] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
               <span>تحديث فوري</span>
@@ -228,7 +228,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
             <button
               type="button"
               onClick={onOpenCloudModal}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#0F172A] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#131518] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Cloud className="h-3.5 w-3.5" />
               <span>تفعيل البث المباشر</span>

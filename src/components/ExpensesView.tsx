@@ -411,25 +411,25 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       name: 'درج نقدية الكاشير (الوردية)',
       sub: 'عهدة الفكة + مبيعات الكاش المباشرة',
       icon: Wallet,
-      color: 'text-amber-700 bg-amber-50 border-amber-200',
+      color: 'text-[var(--hesba-warn)] bg-[var(--md-sys-color-secondary-container)] border-[var(--md-sys-color-secondary-container)]',
     },
     main_safe: {
       name: 'الخزينة النقدية الرئيسية (الإدارة)',
       sub: 'خزنة المحل الرئيسية بعد خصم المصروفات',
       icon: ShieldCheck,
-      color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
+      color: 'text-[var(--md-sys-color-on-primary-container)] bg-[var(--md-sys-color-primary-container)] border-[var(--md-sys-color-primary-container)]',
     },
     bank_account: {
       name: 'الحساب البنكي وماكينات الفيزا',
       sub: 'حساب البنك التجاري + فيزا نقاط البيع',
       icon: Landmark,
-      color: 'text-sky-700 bg-sky-50 border-sky-200',
+      color: 'text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] border-[var(--md-sys-color-secondary-container)]',
     },
     digital_wallet: {
       name: 'المحافظ الإلكترونية و InstaPay',
       sub: 'فودافون كاش + إنستا باي التجاري',
       icon: Smartphone,
-      color: 'text-purple-700 bg-purple-50 border-purple-200',
+      color: 'text-[var(--md-sys-color-on-secondary-container)] bg-[var(--md-sys-color-secondary-container)] border-[var(--md-sys-color-secondary-container)]',
     },
   };
 
@@ -587,7 +587,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 setVoucherModalType('receipt');
                 setVoucherVault('main_safe');
               }}
-              className="flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <ArrowDownLeft className="h-4 w-4" />
               <span>سند قبض / إيداع</span>
@@ -599,7 +599,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                 setVoucherModalType('payment');
                 setVoucherVault('main_safe');
               }}
-              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-rose-50 dark:hover:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 px-4 py-2 text-xs font-semibold text-rose-700 dark:text-rose-300 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 px-4 py-2 text-xs font-semibold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <ArrowUpRight className="h-4 w-4" />
               <span>سند صرف نقدية</span>
@@ -632,7 +632,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               onClick={handleExportFinanceCsv}
               className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] px-4 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+              <FileSpreadsheet className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
               <span>تصدير Excel</span>
             </button>
           </div>
@@ -665,13 +665,13 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
       {activeFinanceTab === 'treasury' && (
         <div className="space-y-5">
           {/* MD3 Liquidity Summary Card */}
-          <div className="rounded-2xl border border-[#1E293B] bg-[#0F172A] dark:bg-[#0D131D] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-2xl border border-[#2B2F34] bg-[#131518] dark:bg-[#111417] text-white p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
               <span className="text-[11px] font-semibold text-slate-300 block">
                 إجمالي السيولة النقدية والبنكية المتاحة الآن في المؤسسة ·{' '}
                 {branchScope === 'all_branches' ? `كل الفروع (${branches.length || 1})` : currentBranch.name}
               </span>
-              <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-emerald-400 mt-1">
+              <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-[var(--md-sys-color-on-primary-container)] mt-1">
                 {formatCurrency(totalCompanyLiquidity, currency, dialect)}
               </div>
               <p className="text-[11px] text-slate-400 mt-1">
@@ -679,17 +679,17 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-5 text-xs bg-[#162032] border border-white/10 rounded-2xl px-4 py-3 shrink-0">
+            <div className="flex items-center gap-5 text-xs bg-[#1B1E22] border border-white/10 rounded-2xl px-4 py-3 shrink-0">
               <div>
                 <span className="block text-[11px] font-medium text-slate-400">مبيعات الكاشير (نقدي)</span>
-                <span className="font-mono tabular-nums font-bold text-emerald-400 text-sm">
+                <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-primary-container)] text-sm">
                   +{formatCurrency(posCashSales, currency, dialect)}
                 </span>
               </div>
               <span className="text-white/15" aria-hidden="true">|</span>
               <div>
                 <span className="block text-[11px] font-medium text-slate-400">إجمالي المصروفات المخصومة</span>
-                <span className="font-mono tabular-nums font-bold text-rose-400 text-sm">
+                <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-error-container)] text-sm">
                   -{formatCurrency(totalExpenseAmount, currency, dialect)}
                 </span>
               </div>
@@ -814,10 +814,10 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         <td
                           className={`font-mono tabular-nums font-bold text-sm ${
                             v.type === 'receipt'
-                              ? 'text-emerald-700 dark:text-emerald-400'
+                              ? 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'
                               : v.type === 'payment'
-                              ? 'text-rose-700 dark:text-rose-400'
-                              : 'text-sky-700 dark:text-sky-400'
+                              ? 'text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]'
+                              : 'text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]'
                           }`}
                         >
                           {v.type === 'receipt' ? '+' : v.type === 'payment' ? '-' : ''}
@@ -945,7 +945,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                             </div>
                           )}
                           {exp.isEdited && exp.originalAmount !== undefined && (
-                            <div className="mt-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-[10px] font-semibold">
+                            <div className="mt-1 px-2 py-0.5 rounded-lg bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/30 border border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-secondary-container)]/60 text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] text-[10px] font-semibold">
                               تم تصحيح المبلغ (كان <span className="font-mono tabular-nums">{exp.originalAmount}</span> ج.م ← أصبح <span className="font-mono tabular-nums">{exp.amount}</span> ج.م)
                               {exp.editReason ? ` · السبب: ${exp.editReason}` : ''}
                             </div>
@@ -956,7 +956,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                             {cfg.label}
                           </span>
                         </td>
-                        <td className="font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400">
+                        <td className="font-bold font-mono tabular-nums text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                           -{formatCurrency(exp.amount, currency, dialect)}
                         </td>
                         <td className="text-[var(--md-sys-color-on-surface)]">{exp.paidTo || '—'}</td>
@@ -1001,7 +1001,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                                     'إدارة الفرع / الأونر'
                                   );
                                 }}
-                                className="px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800/60 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                                className="px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error)]/40 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 font-semibold text-[11px] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                                 title="إلغاء المصروف واسترداد قيمته للدرج أو الخزينة"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1029,7 +1029,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
           >
             {editingExp && onEditExpense && (
               <div className="space-y-4 text-xs">
-                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 text-amber-950 dark:text-amber-200 font-medium text-[11px]">
+                <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/30 border border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-secondary-container)]/60 text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] font-medium text-[11px]">
                   المبلغ المسجل حالياً:{' '}
                   <strong className="font-mono tabular-nums font-bold">{editingExp.amount} ج.م</strong> — أي تعديل سيُحدث الخزينة ورصيد درج الكاشير وتقارير الأرباح آلياً.
                 </div>
@@ -1092,7 +1092,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
                         );
                         setEditingExp(null);
                       }}
-                      className="h-10 px-5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                      className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold cursor-pointer"
                     >
                       حفظ التصحيح وتحديث الرصيد
                     </button>
@@ -1213,7 +1213,7 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
               </button>
               <button
                 type="submit"
-                className="h-10 px-5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer"
+                className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold cursor-pointer"
               >
                 اعتماد وحفظ السند
               </button>

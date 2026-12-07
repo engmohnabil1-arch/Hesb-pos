@@ -351,7 +351,7 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
           <button
             type="button"
             onClick={handleExportCsv}
-            className="h-9 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            className="h-9 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             <span>تصدير CSV</span>
@@ -365,7 +365,7 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
           label="إجمالي الأصول (Assets)"
           value={formatCurrency(snapshot.balanceSheet.totalAssets, currency, dialect)}
           footnote="نقدية، خزينة، ذمم، ومخزون"
-          icon={<Landmark className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
+          icon={<Landmark className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />}
         />
         <MetricCell
           label="إجمالي الالتزامات (Liabilities)"
@@ -389,9 +389,9 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
           tone={snapshot.isTrialBalanceBalanced && snapshot.balanceSheet.isBalanced ? 'success' : 'danger'}
           icon={
             snapshot.isTrialBalanceBalanced && snapshot.balanceSheet.isBalanced ? (
-              <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <CheckCircle2 className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
             ) : (
-              <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+              <AlertTriangle className="h-4 w-4 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]" />
             )
           }
           footnote={`مدين ${snapshot.totalTrialEndingDebit.toFixed(2)} = دائن ${snapshot.totalTrialEndingCredit.toFixed(2)}`}
@@ -441,7 +441,7 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                         <span className="px-2.5 py-1 rounded-full bg-[var(--md-sys-color-surface-container)] font-mono text-[11px] font-extrabold text-[var(--md-sys-color-on-surface)]">
                           {entry.entryNumber}
                         </span>
-                        <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                        <span className="text-[11px] font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                           {SOURCE_LABELS[entry.sourceType]}
                         </span>
                         <span className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate max-w-md">
@@ -492,10 +492,10 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                                 <td className="py-1.5 text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                                   {line.memo || '—'}
                                 </td>
-                                <td className="py-1.5 text-left font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                                <td className="py-1.5 text-left font-mono tabular-nums font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                                   {line.debit > 0 ? line.debit.toFixed(2) : '—'}
                                 </td>
-                                <td className="py-1.5 text-left font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400">
+                                <td className="py-1.5 text-left font-mono tabular-nums font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                                   {line.credit > 0 ? line.credit.toFixed(2) : '—'}
                                 </td>
                               </tr>
@@ -551,10 +551,10 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                   </td>
                   <td className="font-mono tabular-nums">{row.debitTurnover.toFixed(2)}</td>
                   <td className="font-mono tabular-nums">{row.creditTurnover.toFixed(2)}</td>
-                  <td className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                  <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                     {row.endingDebit > 0 ? row.endingDebit.toFixed(2) : '—'}
                   </td>
-                  <td className="font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400">
+                  <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                     {row.endingCredit > 0 ? row.endingCredit.toFixed(2) : '—'}
                   </td>
                   <td>
@@ -588,7 +588,7 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                   كما في تاريخ {snapshot.balanceSheet.asOfDate}
                 </p>
               </div>
-              <span className="font-mono tabular-nums text-base font-extrabold text-emerald-700 dark:text-emerald-400">
+              <span className="font-mono tabular-nums text-base font-extrabold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                 {formatCurrency(snapshot.balanceSheet.totalAssets, currency, dialect)}
               </span>
             </div>
@@ -679,11 +679,11 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                 </div>
               ))}
 
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 text-xs">
-                <span className="font-extrabold text-emerald-900 dark:text-emerald-200">
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-[var(--md-sys-color-primary-container)]/70 dark:bg-[var(--md-sys-color-primary)]/30 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-xs">
+                <span className="font-extrabold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                   صافي ربح / خسارة الفترة الحالية (من قائمة الدخل)
                 </span>
-                <span className="font-mono tabular-nums font-extrabold text-emerald-800 dark:text-emerald-300">
+                <span className="font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                   {formatCurrency(snapshot.balanceSheet.currentPeriodNetIncome, currency, dialect)}
                 </span>
               </div>
@@ -756,10 +756,10 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
                       <td className="font-mono tabular-nums text-[11px]">{m.date}</td>
                       <td className="font-mono text-[11px]">{m.sourceRef}</td>
                       <td className="font-medium text-[var(--md-sys-color-on-surface)]">{m.description}</td>
-                      <td className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                      <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                         {m.debit > 0 ? m.debit.toFixed(2) : '—'}
                       </td>
-                      <td className="font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400">
+                      <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                         {m.credit > 0 ? m.credit.toFixed(2) : '—'}
                       </td>
                       <td className="font-mono tabular-nums font-extrabold">
@@ -894,7 +894,7 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
             </select>
           </div>
           {manualError && (
-            <div className="rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 p-2.5 text-rose-700 dark:text-rose-300 font-bold">
+            <div className="rounded-xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 p-2.5 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-bold">
               {manualError}
             </div>
           )}

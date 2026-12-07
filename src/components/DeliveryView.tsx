@@ -543,7 +543,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
           value={
             <>
               {totalStoreDueFromDrivers.toFixed(0)}{' '}
-              <span className="text-xs font-sans font-semibold text-slate-400">ج.م</span>
+              <span className="text-xs font-sans font-semibold text-[var(--md-sys-color-on-surface-variant)]">ج.م</span>
             </>
           }
           footnote="بعد خصم عمولات المشاوير"
@@ -604,13 +604,13 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
       </div>
 
       {backupBannerMessage && (
-        <div className="px-4 py-2.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs font-semibold flex items-center justify-between gap-2">
+        <div className="px-4 py-2.5 rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-xs font-semibold flex items-center justify-between gap-2">
           <span>{backupBannerMessage}</span>
           <button
             type="button"
             aria-label="إغلاق التنبيه"
             onClick={() => setBackupBannerMessage('')}
-            className="p-1 rounded-full text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 hover:text-emerald-950 dark:hover:text-emerald-100 transition-colors cursor-pointer shrink-0"
+            className="p-1 rounded-full text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] hover:bg-[var(--md-sys-color-primary-container)] dark:hover:bg-[var(--md-sys-color-primary)]/50 hover:text-[var(--md-sys-color-on-primary-container)] dark:hover:text-[var(--md-sys-color-on-primary-container)] transition-colors cursor-pointer shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
@@ -631,7 +631,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddDriverOpen(true)}
-                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>إضافة كابتن / طيار جديد</span>
@@ -734,10 +734,10 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       </div>
 
                       <div className="flex justify-between items-center pt-2 border-t border-[var(--md-sys-color-outline-variant)]">
-                        <span className="font-bold text-emerald-700 dark:text-emerald-400 text-xs">
+                        <span className="font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-xs">
                           الصافي الواجب توريده للدرج:
                         </span>
-                        <span className="font-mono tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400 text-sm">
+                        <span className="font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-sm">
                           {driver.storeDueAmountToday.toFixed(2)} ج.م
                         </span>
                       </div>
@@ -753,7 +753,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       className={`w-full py-2.5 px-3 rounded-full font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 ${
                         isSettled
                           ? 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] opacity-60 cursor-not-allowed'
-                          : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                          : 'bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white cursor-pointer'
                       }`}
                     >
                       <Receipt className="h-4 w-4" />
@@ -899,7 +899,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                           <button
                             type="button"
                             onClick={() => onUpdateOrderStatus(ord.id, 'out_for_delivery')}
-                            className="w-full py-2 px-3 rounded-full bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            className="w-full py-2 px-3 rounded-full bg-[var(--hesba-warn)] hover:bg-[var(--hesba-warn)] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <Bike className="h-4 w-4" />
                             <span>تحرك للتوصيل مع الطيار</span>
@@ -908,7 +908,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         <button
                           type="button"
                           onClick={() => onUpdateOrderStatus(ord.id, 'delivered')}
-                          className="w-full py-2.5 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          className="w-full py-2.5 px-3 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           <CheckCircle2 className="h-4 w-4" />
                           <span>تأكيد استلام الزبون وتحصيل الكاش</span>
@@ -941,7 +941,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       onClick={handleExportCustomersCsv}
                       className="flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <FileSpreadsheet className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                      <FileSpreadsheet className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
                       <span>تصدير Excel</span>
                     </button>
 
@@ -975,7 +975,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 <button
                   type="button"
                   onClick={() => handleOpenAddCustomerModal()}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="h-4 w-4" />
                   <span>إضافة عميل دليفري</span>
@@ -989,7 +989,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             onChange={setCustomerSearch}
             placeholder="ابحث برقم الموبايل، اسم العميل، المنطقة، أو الشارع..."
             rightSlot={
-              <span className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
+              <span className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] shrink-0">
                 عدد النتائج: <span className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">{filteredCustomers.length}</span>
               </span>
             }
@@ -1070,7 +1070,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       </div>
 
                       {cust.notes && (
-                        <div className="px-2.5 py-1.5 rounded-2xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-800/50 text-[11px] text-amber-900 dark:text-amber-200 font-medium">
+                        <div className="px-2.5 py-1.5 rounded-2xl bg-[var(--md-sys-color-secondary-container)]/70 dark:bg-[var(--md-sys-color-secondary-container)]/30 border border-[var(--md-sys-color-secondary-container)]/70 dark:border-[var(--md-sys-color-secondary-container)]/50 text-[11px] text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)] font-medium">
                           تفضيلات العميل: {cust.notes}
                         </div>
                       )}
@@ -1093,7 +1093,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">
                           {isAdmin ? 'إجمالي مسحوباته' : 'آخر طلب'}
                         </div>
-                        <div className="font-mono tabular-nums font-extrabold text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">
+                        <div className="font-mono tabular-nums font-extrabold text-xs text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] mt-0.5">
                           {isAdmin ? `${cust.totalSpent.toFixed(0)} ج.م` : cust.lastOrderDate}
                         </div>
                       </div>
@@ -1202,7 +1202,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     setNewBranchNameInput('');
                     setIsAddingNewBranch(false);
                   }}
-                  className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   حفظ الفرع
                 </button>
@@ -1220,7 +1220,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                 {callCenterMatchedCustomer && (
                   <StatusIndicator
                     tone="success"
-                    icon={<MapPin className="h-3.5 w-3.5 text-emerald-700 dark:text-emerald-400" />}
+                    icon={<MapPin className="h-3.5 w-3.5 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />}
                     label={`تم اقتراح الفرع الأقرب (${callCenterMatchedCustomer.zone || 'تلقائياً'})`}
                   />
                 )}
@@ -1253,7 +1253,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         </div>
                       </div>
                       {isSelected && (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
+                        <CheckCircle2 className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] shrink-0" />
                       )}
                     </button>
                   );
@@ -1305,7 +1305,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             {callCenterCleanPhone.length >= 4 && (
               <div className="pt-2">
                 {callCenterMatchedCustomer ? (
-                  <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/25 p-4 sm:p-5 space-y-3.5">
+                  <div className="rounded-2xl border border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-primary)]/60 bg-[var(--md-sys-color-primary-container)]/40 dark:bg-[var(--md-sys-color-primary)]/25 p-4 sm:p-5 space-y-3.5">
                     <div className="flex items-start justify-between gap-2 flex-wrap">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap mb-1 text-xs">
@@ -1330,7 +1330,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                         <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
                           إجمالي الطلبات
                         </div>
-                        <div className="text-sm font-mono tabular-nums font-extrabold text-emerald-700 dark:text-emerald-400">
+                        <div className="text-sm font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                           {callCenterMatchedCustomer.ordersCount} أوردر ·{' '}
                           {callCenterMatchedCustomer.totalSpent.toFixed(0)} {currency}
                         </div>
@@ -1411,7 +1411,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                             dispatchTargetBranch
                           )
                         }
-                        className="flex-1 py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        className="flex-1 py-2.5 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <ShoppingBag className="h-4 w-4" />
                         <span>
@@ -1441,7 +1441,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <div className="rounded-2xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/30 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+                  <div className="rounded-2xl border border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-secondary-container)]/60 bg-[var(--md-sys-color-secondary-container)]/50 dark:bg-[var(--md-sys-color-secondary-container)]/30 p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
                     <div>
                       <div className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
                         رقم متصل جديد غير مسجل (<span className="font-mono tabular-nums">{callCenterCleanPhone}</span>) — التوجيه إلى ({dispatchTargetBranch})
@@ -1455,7 +1455,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                       onClick={() =>
                         handleOpenAddCustomerModal(callCenterCleanPhone)
                       }
-                      className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Plus className="h-4 w-4" />
                       <span>تسجيل العميل الجديد</span>
@@ -1629,7 +1629,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex-1 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               حفظ بيانات العميل
             </button>
@@ -1643,7 +1643,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
         onClose={() => setSettlementDriver(null)}
         title="كشف تسوية عهدة طيار دليفري"
         subtitle="مراجعة المتحصلات النقدية وخصم عمولة التوصيل المستحقة"
-        icon={<Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
+        icon={<Receipt className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />}
         maxWidthClass="max-w-sm"
       >
         {settlementDriver && (
@@ -1689,7 +1689,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
                     {settlementDriver.totalCollectedCashToday.toFixed(2)} {currency}
                   </span>
                 </div>
-                <div className="flex justify-between text-rose-700 dark:text-rose-400">
+                <div className="flex justify-between text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                   <span className="font-sans">(-) عمولة الكابتن المستحقة:</span>
                   <span className="font-bold">
                     -{settlementDriver.earnedCommissionToday.toFixed(2)} {currency}
@@ -1719,7 +1719,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
               <button
                 type="button"
                 onClick={handleConfirmSettlement}
-                className="flex-1 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="flex-1 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 تأكيد الاستلام والتسوية
               </button>
@@ -1899,7 +1899,7 @@ export const DeliveryView: React.FC<DeliveryViewProps> = ({
             </button>
             <button
               type="submit"
-              className="flex-1 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex-1 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               حفظ الكابتن
             </button>

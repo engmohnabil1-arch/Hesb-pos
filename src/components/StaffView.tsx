@@ -506,7 +506,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] px-4 py-2 text-xs font-bold text-white whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
               <Plus className="h-4 w-4" />
               <span>موظف جديد</span>
@@ -517,7 +517,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
               onClick={handleExportPayrollCsv}
               className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] px-4 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
             >
-              <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <FileSpreadsheet className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
               <span>تصدير Excel</span>
             </button>
           </>
@@ -585,7 +585,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     {isPresent && (
                       <div className="flex items-center justify-between py-1.5 text-[11px]">
                         <span className="text-[var(--md-sys-color-on-surface-variant)]">وقت الحضور</span>
-                        <span className="font-semibold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                        <span className="font-semibold font-mono tabular-nums text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                           {emp.checkInTime || '08:00 ص'}
                           {emp.checkOutTime ? ` — ${emp.checkOutTime}` : ''}
                         </span>
@@ -605,7 +605,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     )}
                     <div className="flex items-center justify-between py-1.5 text-[11px]">
                       <span className="text-[var(--md-sys-color-on-surface-variant)]">الطلبات المنفذة</span>
-                      <span className="font-semibold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
+                      <span className="font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-mono tabular-nums">
                         {emp.monthlyOrdersHandled} طلب (+{payroll.ordersCommission} ج.م)
                       </span>
                     </div>
@@ -632,7 +632,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     className={`w-full flex items-center justify-center gap-1.5 py-2.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                       isPresent
                         ? 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)]'
-                        : 'bg-emerald-600 text-white hover:bg-emerald-700'
+                        : 'bg-[var(--md-sys-color-primary)] text-white hover:bg-[var(--md-sys-color-primary)]'
                     }`}
                   >
                     <Fingerprint className="h-4 w-4" />
@@ -781,7 +781,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-3.5 space-y-2.5">
                 <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] flex items-center gap-1.5">
-                  <Wifi className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                  <Wifi className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
                   <span>إعدادات اتصال جهاز البصمة على الشبكة</span>
                 </div>
 
@@ -853,21 +853,21 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       parseBiometricAttendanceData(e.target.value, employees)
                     );
                   }}
-                  className="w-full rounded-2xl bg-[#0F172A] text-emerald-300 font-mono text-xs p-2.5 border border-white/10 focus:outline-none md3-dark-input"
+                  className="w-full rounded-2xl bg-[#131518] text-[var(--md-sys-color-on-primary-container)] font-mono text-xs p-2.5 border border-white/10 focus:outline-none md3-dark-input"
                 />
               </div>
             </div>
 
             {bioSyncStatusMsg && (
-              <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 flex items-center justify-between">
+              <div className="rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 px-4 py-2.5 text-xs font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] flex items-center justify-between">
                 <span className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] shrink-0" />
                   <span>{bioSyncStatusMsg}</span>
                 </span>
                 <button
                   type="button"
                   onClick={() => setBioSyncStatusMsg('')}
-                  className="text-emerald-700 dark:text-emerald-300 hover:text-emerald-900 dark:hover:text-emerald-100 cursor-pointer"
+                  className="text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] hover:text-[var(--md-sys-color-on-primary-container)] dark:hover:text-[var(--md-sys-color-on-primary-container)] cursor-pointer"
                   aria-label="إغلاق"
                 >
                   <X className="h-4 w-4" />
@@ -914,7 +914,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       <td className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                         {rec.verifyMethod}
                       </td>
-                      <td className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                      <td className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                         {rec.checkInFormatted}
                       </td>
                       <td className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface)]">
@@ -940,11 +940,11 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       </td>
                       <td>
                         {rec.suggestedFinancialType === 'penalty' ? (
-                          <span className="font-semibold text-rose-700 dark:text-rose-400 font-mono tabular-nums">
+                          <span className="font-semibold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-mono tabular-nums">
                             خصم {rec.suggestedAmountEgp} ج.م ({rec.suggestedReason})
                           </span>
                         ) : rec.suggestedFinancialType === 'bonus' ? (
-                          <span className="font-semibold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
+                          <span className="font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-mono tabular-nums">
                             حافز +{rec.suggestedAmountEgp} ج.م ({rec.suggestedReason})
                           </span>
                         ) : (
@@ -1010,7 +1010,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 }}
                 className={`px-5 py-2.5 rounded-full text-xs font-bold flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                   appliedBioToday
-                    ? 'bg-emerald-600 text-white cursor-default'
+                    ? 'bg-[var(--md-sys-color-primary)] text-white cursor-default'
                     : 'bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)]'
                 }`}
               >
@@ -1044,7 +1044,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] block">
                   حالة صرف الرواتب الشهرية
                 </span>
-                <span className="text-base font-extrabold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1 block">
+                <span className="text-base font-extrabold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-mono tabular-nums mt-1 block">
                   تم صرف {paidEmployeeIds.length} من {employees.length} موظف
                 </span>
               </div>
@@ -1074,7 +1074,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     Array.from(new Set([...prev, ...unpaidEmps.map((e) => e.id)]))
                   );
                 }}
-                className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-[var(--md-sys-color-surface-container-high)] disabled:text-[var(--md-sys-color-on-surface-variant)]/60 disabled:cursor-not-allowed text-white font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] disabled:bg-[var(--md-sys-color-surface-container-high)] disabled:text-[var(--md-sys-color-on-surface-variant)]/60 disabled:cursor-not-allowed text-white font-bold text-xs whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 {employees.every((e) => paidEmployeeIds.includes(e.id))
                   ? 'تم صرف جميع الرواتب لهذا الشهر'
@@ -1122,16 +1122,16 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       <td className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-surface-variant)]">
                         {formatCurrency(emp.baseSalary, currency, dialect)}
                       </td>
-                      <td className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold">
+                      <td className="font-mono tabular-nums text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-bold">
                         +{formatCurrency(p.ordersCommission, currency, dialect)}
                       </td>
-                      <td className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold">
+                      <td className="font-mono tabular-nums text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-bold">
                         +{formatCurrency(p.totalBonuses, currency, dialect)}
                       </td>
-                      <td className="font-mono tabular-nums text-amber-700 dark:text-amber-300 font-bold">
+                      <td className="font-mono tabular-nums text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] font-bold">
                         -{formatCurrency(p.totalAdvances, currency, dialect)}
                       </td>
-                      <td className="font-mono tabular-nums text-rose-700 dark:text-rose-400 font-bold">
+                      <td className="font-mono tabular-nums text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-bold">
                         -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
                       </td>
                       <td className="font-mono tabular-nums font-extrabold text-sm text-[var(--md-sys-color-on-surface)]">
@@ -1162,7 +1162,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                                     prev.includes(emp.id) ? prev : [...prev, emp.id]
                                   );
                                 }}
-                              className="px-3.5 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                              className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                             >
                               صرف الراتب
                             </button>
@@ -1226,7 +1226,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                   </div>
                   <div
                     className={`font-mono tabular-nums font-extrabold text-sm shrink-0 ${
-                      adj.type === 'bonus' ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'
+                      adj.type === 'bonus' ? 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]' : 'text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]'
                     }`}
                   >
                     {adj.type === 'bonus' ? '+' : '-'}
@@ -1328,7 +1328,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
             </button>
             <button
               type="submit"
-              className="h-10 px-5 rounded-full bg-emerald-600 text-white font-bold hover:bg-emerald-700 cursor-pointer whitespace-nowrap transition-colors"
+              className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] text-white font-bold hover:bg-[var(--md-sys-color-primary)] cursor-pointer whitespace-nowrap transition-colors"
             >
               حفظ واعتماد في المسير
             </button>
@@ -1349,7 +1349,7 @@ export const StaffView: React.FC<StaffViewProps> = ({
                 ? `${selectedPayslipEmp.name} · ${roleTitles[selectedPayslipEmp.role] || selectedPayslipEmp.role}`
                 : undefined
             }
-            icon={<ShieldCheck className="h-4 w-4 text-emerald-400" />}
+            icon={<ShieldCheck className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)]" />}
             widthClass="max-w-md"
             footer={
               <div className="flex justify-end gap-2 text-xs">
@@ -1397,25 +1397,25 @@ export const StaffView: React.FC<StaffViewProps> = ({
                       {formatCurrency(selectedPayslipEmp.baseSalary, currency, dialect)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
+                  <div className="flex justify-between text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-semibold">
                     <span>عمولة الطلبات ({selectedPayslipEmp.monthlyOrdersHandled} طلب)</span>
                     <span className="font-mono tabular-nums font-bold">
                       +{formatCurrency(p.ordersCommission, currency, dialect)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
+                  <div className="flex justify-between text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-semibold">
                     <span>المكافآت والحوافز الإضافية</span>
                     <span className="font-mono tabular-nums font-bold">
                       +{formatCurrency(p.totalBonuses, currency, dialect)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-amber-800 dark:text-amber-300 font-semibold">
+                  <div className="flex justify-between text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--hesba-warn)] font-semibold">
                     <span>خصم السلف النقدية المسحوبة</span>
                     <span className="font-mono tabular-nums font-bold">
                       -{formatCurrency(p.totalAdvances, currency, dialect)}
                     </span>
                   </div>
-                  <div className="flex justify-between text-rose-700 dark:text-rose-400 font-semibold">
+                  <div className="flex justify-between text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-semibold">
                     <span>الجزاءات + التأمينات (5%)</span>
                     <span className="font-mono tabular-nums font-bold">
                       -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}

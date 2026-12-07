@@ -744,23 +744,25 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
 
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
-                    <label className="block text-[var(--md-sys-color-on-surface-variant)] font-bold mb-1">
+                    <label className="block text-[var(--md-sys-color-on-surface-variant)] font-bold mb-1" htmlFor="receipt-tax-number">
                       الرقم الضريبي:
                     </label>
                     <input
                       type="text"
                       value={draftReceipt.taxNumber || ''}
+                      id="receipt-tax-number"
                       onChange={(e) => updateDraftReceiptField('taxNumber', e.target.value)}
                       className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-[var(--md-sys-color-on-surface-variant)] font-bold mb-1">
+                    <label className="block text-[var(--md-sys-color-on-surface-variant)] font-bold mb-1" htmlFor="receipt-commercial-record">
                       السجل التجاري:
                     </label>
                     <input
                       type="text"
                       value={draftReceipt.commercialRecord || ''}
+                      id="receipt-commercial-record"
                       onChange={(e) => updateDraftReceiptField('commercialRecord', e.target.value)}
                       className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums font-bold focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none"
                     />
@@ -768,11 +770,12 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 </div>
 
                 <div>
-                  <label className="block text-[var(--md-sys-color-on-surface-variant)] font-bold mb-1">
+                  <label className="block text-[var(--md-sys-color-on-surface-variant)] font-bold mb-1" htmlFor="receipt-footer-note">
                     رسالة الترحيب أسفل الفاتورة:
                   </label>
                   <input
                     type="text"
+                    id="receipt-footer-note"
                     value={draftReceipt.footerNote || ''}
                     onChange={(e) => updateDraftReceiptField('footerNote', e.target.value)}
                     className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-[var(--md-sys-color-on-surface)] font-medium focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none"
@@ -784,7 +787,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     <label className="block text-[var(--md-sys-color-on-surface-variant)] font-bold">
                       كود نقطة البيع لهذا الجهاز (بادئة ترقيم الفواتير):
                     </label>
-                    <span dir="ltr" className="text-[11px] font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                    <span dir="ltr" className="text-[11px] font-mono font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                       INV-{terminalCodeInput || 'T1'}-2026-00001
                     </span>
                   </div>
@@ -821,7 +824,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     </button>
                   </div>
                   {terminalCodeError ? (
-                    <p className="text-[11px] font-bold text-rose-600 dark:text-rose-400">
+                    <p className="text-[11px] font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                       {terminalCodeError}
                     </p>
                   ) : (
@@ -839,7 +842,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     }
                     triggerSavedBanner();
                   }}
-                  className="w-full py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug transition-colors cursor-pointer"
+                  className="w-full py-2.5 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug transition-colors cursor-pointer"
                 >
                   <Check className="h-4 w-4 shrink-0" />
                   <span>حفظ وتثبيت اسم وبيانات المكان</span>
@@ -862,7 +865,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                             if (onSelectBranch && branches[0]) onSelectBranch(branches[0]);
                             triggerSavedBanner();
                           }}
-                          className="text-[11px] font-bold text-rose-700 dark:text-rose-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                          className="text-[11px] font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           إبقاء فرع واحد فقط
                         </button>
@@ -880,11 +883,12 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                             key={b.id}
                             className="flex items-center gap-2 bg-[var(--md-sys-color-surface-container-low)] rounded-2xl border border-[var(--md-sys-color-outline-variant)] px-3 py-1.5"
                           >
-                            <span className="text-[11px] font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface-variant)] shrink-0">
+                            <label className="text-[11px] font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface-variant)] shrink-0" htmlFor={`branch-name-${b.id}`}>
                               فرع #{idx + 1}:
-                            </span>
+                            </label>
                             <input
                               type="text"
+                              aria-label={`اسم الفرع رقم ${idx + 1}`}
                               value={draftVal}
                               onChange={(e) => {
                                 const val = e.target.value;
@@ -904,7 +908,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                                 type="button"
                                 aria-label="حفظ اسم الفرع"
                                 onClick={() => commitBranchRename(b)}
-                                className="px-2.5 py-1 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                                className="px-2.5 py-1 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer shrink-0"
                                 title="حفظ اسم الفرع"
                               >
                                 <Check className="h-3 w-3" />
@@ -925,7 +929,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                                     triggerSavedBanner();
                                   }
                                 }}
-                                className="text-rose-600 dark:text-rose-400 hover:text-rose-800 p-1 cursor-pointer"
+                                className="text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] hover:text-[var(--md-sys-color-on-error-container)] p-1 cursor-pointer"
                                 title="حذف هذا الفرع"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -1103,14 +1107,14 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     }}
                     className={`w-full text-right p-3.5 rounded-2xl border transition-colors flex items-start justify-between gap-3 cursor-pointer ${
                       selected
-                        ? 'bg-emerald-50/60 dark:bg-emerald-950/35 border-emerald-500 dark:border-emerald-700'
+                        ? 'bg-[var(--md-sys-color-primary-container)]/60 dark:bg-[var(--md-sys-color-primary)]/35 border-[var(--md-sys-color-primary)] dark:border-[var(--md-sys-color-primary)]'
                         : 'bg-[var(--md-sys-color-surface-container-lowest)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container-low)]'
                     }`}
                   >
                     <div className="flex items-start gap-2.5">
                       <Icon
                         className={`h-5 w-5 mt-0.5 shrink-0 ${
-                          selected ? 'text-emerald-700 dark:text-emerald-400' : 'text-[var(--md-sys-color-on-surface-variant)]'
+                          selected ? 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]' : 'text-[var(--md-sys-color-on-surface-variant)]'
                         }`}
                       />
                       <div>
@@ -1123,7 +1127,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       </div>
                     </div>
                     {selected && (
-                      <span className="h-5 w-5 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                      <span className="h-5 w-5 rounded-full bg-[var(--md-sys-color-primary)] text-white flex items-center justify-center shrink-0">
                         <Check className="h-3.5 w-3.5" />
                       </span>
                     )}
@@ -1156,12 +1160,12 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 />
               </label>
 
-              <label className="flex items-start justify-between gap-3 p-3 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/30 cursor-pointer">
+              <label className="flex items-start justify-between gap-3 p-3 rounded-2xl border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 bg-[var(--md-sys-color-primary-container)]/50 dark:bg-[var(--md-sys-color-primary)]/30 cursor-pointer">
                 <div>
-                  <div className="font-bold text-emerald-950 dark:text-emerald-200">
+                  <div className="font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                     طباعة فورية مباشرة بدون فتح شاشة المعاينة (سلوك الكاشير السريع)
                   </div>
-                  <div className="text-[11px] text-emerald-800 dark:text-emerald-300 mt-0.5">
+                  <div className="text-[11px] text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] mt-0.5">
                     يطبع فوراً على الطابعة المتصلة دون إظهار شاشة المعاينة أولاً (ويمكنك معاينة آخر بون أو إرساله واتساب من شريط الكاشير في أي وقت).
                   </div>
                 </div>
@@ -1177,7 +1181,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       triggerSavedBanner();
                     }
                   }}
-                  className="mt-1 h-4 w-4 rounded border-emerald-400"
+                  className="mt-1 h-4 w-4 rounded border-[var(--md-sys-color-primary)]"
                 />
               </label>
             </div>
@@ -1246,7 +1250,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     triggerSavedBanner();
                   }
                 }}
-                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-emerald-700 dark:text-emerald-400 font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-mono tabular-nums font-bold text-sm focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
@@ -1327,7 +1331,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 </div>
               </div>
               {(currentSetup.shiftCloseHour ?? 23) <= (currentSetup.shiftOpenHour ?? 9) && (
-                <p className="text-[11px] text-rose-700 dark:text-rose-400 font-bold">
+                <p className="text-[11px] text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-bold">
                   ساعة الإقفال يجب أن تكون بعد ساعة الفتح — يعمل التوقع افتراضياً على 9 ص – 11 م لحين التعديل.
                 </p>
               )}
@@ -1363,7 +1367,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 }}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+              <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--md-sys-color-primary)]"></div>
             </label>
           </div>
         </div>
@@ -1528,7 +1532,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   key={item.field}
                   className={`flex items-center justify-between p-4 rounded-2xl border gap-3 transition-colors ${
                     item.checked
-                      ? 'bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60'
+                      ? 'bg-[var(--md-sys-color-primary-container)]/60 dark:bg-[var(--md-sys-color-primary)]/30 border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60'
                       : 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)]'
                   }`}
                 >
@@ -1547,7 +1551,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       onChange={(e) => handleToggle('cashier', item.field, e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600"></div>
+                    <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--md-sys-color-primary)]"></div>
                   </label>
                 </div>
               ))}
@@ -1617,7 +1621,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     onChange={(e) => handleCashierLimitToggle('enforceMaxDiscount', e.target.checked)}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
+                  <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--md-sys-color-primary)]" />
                 </label>
               </div>
 
@@ -1650,7 +1654,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       <span className="text-[var(--md-sys-color-on-surface-variant)] font-mono font-bold text-xs">%</span>
                     </div>
                   ) : (
-                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">بدون حد</span>
+                    <span className="text-[11px] font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">بدون حد</span>
                   )}
                   <label className="relative inline-flex items-center cursor-pointer shrink-0">
                     <input
@@ -1659,7 +1663,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       onChange={(e) => handleCashierLimitToggle('enforceMaxStoreCredit', e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
+                    <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--md-sys-color-primary)]" />
                   </label>
                 </div>
               </div>
@@ -1693,7 +1697,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       <span className="text-[var(--md-sys-color-on-surface-variant)] font-mono font-bold text-xs">يوم</span>
                     </div>
                   ) : (
-                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">ما بينتهيش</span>
+                    <span className="text-[11px] font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">ما بينتهيش</span>
                   )}
                   <label className="relative inline-flex items-center cursor-pointer shrink-0">
                     <input
@@ -1702,7 +1706,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       onChange={(e) => handleCashierLimitToggle('enforceStoreCreditValidity', e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
+                    <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--md-sys-color-primary)]" />
                   </label>
                 </div>
               </div>
@@ -1762,7 +1766,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   key={mItem.field}
                   className={`flex items-center justify-between p-4 rounded-2xl border gap-3 transition-colors ${
                     mItem.checked
-                      ? 'bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800/60'
+                      ? 'bg-[var(--md-sys-color-primary-container)]/60 dark:bg-[var(--md-sys-color-primary)]/30 border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60'
                       : 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)]'
                   }`}
                 >
@@ -1834,7 +1838,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 />
                 <button
                   type="submit"
-                  className="h-10 px-5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   حفظ
                 </button>
@@ -1880,7 +1884,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   <Lock className="h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
                   <span>3. رمز دخول الكاشير (للبيع فقط)</span>
                 </span>
-                <span className="font-mono tabular-nums font-extrabold text-sm text-emerald-700 dark:text-emerald-400 bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-0.5 rounded-full border border-[var(--md-sys-color-outline-variant)]">
+                <span className="font-mono tabular-nums font-extrabold text-sm text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] bg-[var(--md-sys-color-surface-container-lowest)] px-2.5 py-0.5 rounded-full border border-[var(--md-sys-color-outline-variant)]">
                   {getOwnerDisplayPin(cashierPin, 'cashier')}
                 </span>
               </div>
@@ -1894,11 +1898,11 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   value={newCashierPin}
                   onChange={(e) => setNewCashierPin(e.target.value.replace(/\D/g, ''))}
                   placeholder="PIN الكاشير الجديد (4 أرقام)"
-                  className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-mono tabular-nums text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-emerald-600"
+                  className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-mono tabular-nums text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
                 <button
                   type="submit"
-                  className="h-10 px-5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
                   حفظ
                 </button>
@@ -1906,8 +1910,8 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
             </form>
 
             {pinChangeSuccess && (
-              <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs flex items-center gap-2 font-bold">
-                <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-xs flex items-center gap-2 font-bold">
+                <Check className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] shrink-0" />
                 <span>{pinChangeSuccess}</span>
               </div>
             )}
@@ -2100,7 +2104,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       <button
                         type="button"
                         onClick={handlePairBluetoothPrinter}
-                        className="w-full py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer transition-colors"
+                        className="w-full py-2.5 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer transition-colors"
                       >
                         <Printer className="h-4 w-4 shrink-0" />
                         <span>
@@ -2115,7 +2119,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                       <button
                         type="button"
                         onClick={handlePairBluetoothPrinter}
-                        className="w-full py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer transition-colors"
+                        className="w-full py-2.5 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer transition-colors"
                       >
                         <Printer className="h-4 w-4 shrink-0" />
                         <span>
@@ -2345,14 +2349,14 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   <div
                     className={`p-3 rounded-2xl border text-xs font-bold flex items-start gap-2 leading-relaxed ${
                       isPrinterMsgError
-                        ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200'
-                        : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200'
+                        ? 'bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]'
+                        : 'bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'
                     }`}
                   >
                     {isPrinterMsgError ? (
-                      <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400 mt-0.5" />
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] mt-0.5" />
                     ) : (
-                      <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400 mt-0.5" />
+                      <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] mt-0.5" />
                     )}
                     <span>{btStatusMessage}</span>
                   </div>
@@ -2362,7 +2366,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   <button
                     type="button"
                     onClick={handlePairBluetoothPrinter}
-                    className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer transition-colors"
+                    className="h-10 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs flex items-center justify-center gap-2 text-center leading-snug cursor-pointer transition-colors"
                   >
                     <Bluetooth className="h-4 w-4 shrink-0" />
                     <span>
@@ -2436,7 +2440,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                         reloadPage: true,
                       });
                     }}
-                    className="py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 text-center leading-snug cursor-pointer transition-colors"
+                    className="py-2.5 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold text-xs flex items-center justify-center gap-1.5 text-center leading-snug cursor-pointer transition-colors"
                   >
                     <RefreshCw className="h-4 w-4 shrink-0" />
                     <span>تصفير الداتا التجريبية</span>
@@ -2445,7 +2449,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   <button
                     type="button"
                     onClick={() => setShowDeleteAccountConfirm(true)}
-                    className="py-2.5 px-4 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 text-center leading-snug cursor-pointer transition-colors"
+                    className="py-2.5 px-4 rounded-full bg-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error)] text-white font-bold text-xs flex items-center justify-center gap-1.5 text-center leading-snug cursor-pointer transition-colors"
                   >
                     <Trash2 className="h-4 w-4 shrink-0" />
                     <span>إعادة ضبط المصنع بالكامل</span>
@@ -2512,7 +2516,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                 setDeletionSubmittedMsg('');
               }}
               title="تصفير كافة البيانات وإعادة ضبط المصنع"
-              icon={<AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400" />}
+              icon={<AlertTriangle className="h-4 w-4 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]" />}
               maxWidthClass="max-w-md"
               footer={
                 <div className="flex justify-end gap-2 text-xs">
@@ -2538,7 +2542,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     }}
                     className={`h-10 px-5 rounded-full font-bold whitespace-nowrap shrink-0 transition-colors ${
                       deleteConfirmInput.trim() === 'حذف'
-                        ? 'bg-rose-600 hover:bg-rose-700 text-white cursor-pointer'
+                        ? 'bg-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error)] text-white cursor-pointer'
                         : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]/60 cursor-not-allowed'
                     }`}
                   >
@@ -2557,11 +2561,11 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   value={deleteConfirmInput}
                   onChange={(e) => setDeleteConfirmInput(e.target.value)}
                   placeholder="اكتب كلمة: حذف"
-                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-rose-500"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-center font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-error)]"
                 />
 
                 {deletionSubmittedMsg && (
-                  <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 font-bold">
+                  <div className="p-3 rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-bold">
                     {deletionSubmittedMsg}
                   </div>
                 )}

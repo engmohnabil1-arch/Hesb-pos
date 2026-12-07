@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, lazy, Suspense } from 'react';
 import {
   BellRing,
   CheckCircle2,
@@ -60,19 +60,35 @@ import { LoginScreen } from './components/LoginScreen';
 import { PosSessionLockScreen } from './components/PosSessionLockScreen';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
-import { DashboardView } from './components/DashboardView';
+// v2: شاشة انتظار التحميل السريع — هادئة، بلا تدرجات
+function ViewSuspenseFallback() {
+  return (
+    <div className="w-full min-h-[50vh] flex items-center justify-center py-16" aria-busy="true" aria-live="polite">
+      <div className="md3-card px-8 py-7 flex flex-col items-center gap-4">
+        <span
+          className="inline-block h-8 w-8 rounded-full border-2 animate-spin"
+          style={{ borderColor: 'var(--md-sys-color-outline-variant)', borderTopColor: 'var(--md-sys-color-primary)' }}
+        />
+        <span className="text-sm font-bold text-[var(--md-sys-color-on-surface-variant)]">فتح الشاشة…</span>
+      </div>
+    </div>
+  );
+}
+
+// v2 performance: الشاشات الإدارية الثقيلة تُحمّل عند الطلب (code-splitting) — الكاشير eager
+const DashboardView = lazy(() => import('./components/DashboardView').then(m => ({ default: m.DashboardView })));
 import { PosView } from './components/PosView';
-import { TablesView } from './components/TablesView';
-import { DeliveryView } from './components/DeliveryView';
-import { KdsView } from './components/KdsView';
-import { InventoryView } from './components/InventoryView';
-import { WholesaleView } from './components/WholesaleView';
-import { SuppliersView } from './components/SuppliersView';
-import { ExpensesView } from './components/ExpensesView';
-import { StaffView } from './components/StaffView';
-import { ReportsView } from './components/ReportsView';
-import { PermissionsView } from './components/PermissionsView';
-import { AboutSoftwareView } from './components/AboutSoftwareView';
+const TablesView = lazy(() => import('./components/TablesView').then(m => ({ default: m.TablesView })));
+const DeliveryView = lazy(() => import('./components/DeliveryView').then(m => ({ default: m.DeliveryView })));
+const KdsView = lazy(() => import('./components/KdsView').then(m => ({ default: m.KdsView })));
+const InventoryView = lazy(() => import('./components/InventoryView').then(m => ({ default: m.InventoryView })));
+const WholesaleView = lazy(() => import('./components/WholesaleView').then(m => ({ default: m.WholesaleView })));
+const SuppliersView = lazy(() => import('./components/SuppliersView').then(m => ({ default: m.SuppliersView })));
+const ExpensesView = lazy(() => import('./components/ExpensesView').then(m => ({ default: m.ExpensesView })));
+const StaffView = lazy(() => import('./components/StaffView').then(m => ({ default: m.StaffView })));
+const ReportsView = lazy(() => import('./components/ReportsView').then(m => ({ default: m.ReportsView })));
+const PermissionsView = lazy(() => import('./components/PermissionsView').then(m => ({ default: m.PermissionsView })));
+const AboutSoftwareView = lazy(() => import('./components/AboutSoftwareView').then(m => ({ default: m.AboutSoftwareView })));
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { ThermalReceiptModal } from './components/ThermalReceiptModal';
 import { BarcodeScannerModal } from './components/BarcodeScannerModal';
@@ -82,7 +98,7 @@ import { CustomerDisplayStandalone } from './components/CustomerDisplayModal';
 import { ReceiptSettingsModal } from './components/ReceiptSettingsModal';
 import { LicenseActivationModal } from './components/LicenseActivationModal';
 import { SaasSubscriptionPortalModal } from './components/SaasSubscriptionPortalModal';
-import { CustomerSelfOrderView } from './components/CustomerSelfOrderView';
+const CustomerSelfOrderView = lazy(() => import('./components/CustomerSelfOrderView').then(m => ({ default: m.CustomerSelfOrderView })));
 import { CloudAndBackupModal } from './components/CloudAndBackupModal';
 import { DevicesAndAppsModal } from './components/DevicesAndAppsModal';
 import { SmartQrMenuModal } from './components/SmartQrMenuModal';
@@ -729,6 +745,7 @@ export default function App() {
         return {
           ...parsed,
           instantPrintSkipPreview: parsed.instantPrintSkipPreview !== false,
+          kitchenWorkflow: 'printer_plus_kds', // v2-preview: تفعيل شاشة المطبخ للمعاينة
           businessType: bootMode,
           salonGenderMode:
             parsed.salonGenderMode === 'women_salon' ? 'women_salon' : bootGender,
@@ -739,7 +756,7 @@ export default function App() {
     }
     return {
       deviceEdition: 'cashier_edition',
-      kitchenWorkflow: 'dual_printers',
+      kitchenWorkflow: 'printer_plus_kds', // v2-preview: تفعيل شاشة المطبخ للمعاينة
       themeId: 'royal_gold',
       autoPrintOnCheckout: true,
       instantPrintSkipPreview: true,
@@ -6953,6 +6970,8 @@ export default function App() {
               : 'p-4 sm:p-6 lg:p-7 pb-24 md:pb-8 max-w-[1600px] mx-auto w-full'
           }`}
         >
+        <Suspense fallback={<ViewSuspenseFallback />}>
+        {/* v2: شاشات lazy تُحمّل عند أول فتح — الكاشير eager */}
         {/* Live KDS Order Ready Notification Banner with Sound */}
         {kdsReadyBannerTicket && (
           <div className="mb-4 rounded-2xl border border-emerald-200 dark:border-emerald-800/60 bg-[var(--md-sys-color-surface-container-lowest)] p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
@@ -7551,7 +7570,8 @@ export default function App() {
             onOpenSaasPortal={() => setIsSaasPortalOpen(true)}
           />
         )}
-        </main>
+                </Suspense>
+      </main>
       </div>
 
       {/* Thermal Receipt Modal */}

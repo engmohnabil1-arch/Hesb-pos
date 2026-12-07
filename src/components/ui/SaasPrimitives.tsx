@@ -238,9 +238,9 @@ export const Md3DataTableShell: React.FC<Md3DataTableShellProps> = ({
       <div className="px-4 py-3 bg-[var(--md-sys-color-surface-container-low)] border-b border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5 min-w-0">
           {title && (
-            <h3 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] truncate">
+            <p className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] truncate m-0">
               {title}
-            </h3>
+            </p>
           )}
           {meta && (
             <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)] truncate font-mono tabular-nums">
@@ -325,7 +325,7 @@ export const SearchToolbar: React.FC<SearchToolbarProps> = ({
     className={`rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-3 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5 ${className}`}
   >
     {rightSlot && (
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap">
+      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar scroll-smooth flex-nowrap md:flex-wrap shrink-0 min-w-0" tabIndex={0} role="group" aria-label="فلاتر القائمة">
         {rightSlot}
       </div>
     )}
@@ -372,7 +372,7 @@ export const EmptyStateView: React.FC<EmptyStateViewProps> = ({
     <div className="mx-auto h-11 w-11 rounded-2xl bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center">
       {icon}
     </div>
-    <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">{title}</h3>
+    <p className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] m-0">{title}</p>
     {description && (
       <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] max-w-md mx-auto leading-relaxed">
         {description}
@@ -426,9 +426,9 @@ export const ModalShell: React.FC<ModalShellProps> = ({
               </div>
             )}
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)] truncate">
+              <p className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)] truncate m-0">
                 {title}
-              </h3>
+              </p>
               {subtitle && (
                 <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5">
                   {subtitle}
@@ -501,7 +501,7 @@ export const SideDrawer: React.FC<SideDrawerProps> = ({
               </div>
             )}
             <div className="min-w-0">
-              <h3 className="text-sm font-extrabold truncate">{title}</h3>
+              <p className="text-sm font-extrabold truncate m-0">{title}</p>
               {subtitle && (
                 <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] truncate mt-0.5 font-mono tabular-nums">
                   {subtitle}

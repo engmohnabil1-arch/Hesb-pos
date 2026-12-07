@@ -736,12 +736,12 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
   return (
     <div className="space-y-5">
       {wholesaleError && !selectedCustomerForSale && (
-        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 font-bold text-xs flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-bold text-xs flex items-center justify-between gap-3">
           <span>{wholesaleError}</span>
           <button
             type="button"
             onClick={() => setWholesaleError(null)}
-            className="text-rose-700 dark:text-rose-300 hover:underline font-extrabold px-2 cursor-pointer"
+            className="text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] hover:underline font-extrabold px-2 cursor-pointer"
           >
             إغلاق
           </button>
@@ -905,8 +905,8 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                         <span
                           className={`font-mono tabular-nums font-extrabold text-sm ${
                             cust.balanceDue > 0
-                              ? 'text-rose-700 dark:text-rose-400'
-                              : 'text-emerald-700 dark:text-emerald-400'
+                              ? 'text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]'
+                              : 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'
                           }`}
                         >
                           {formatCurrency(cust.balanceDue, currency, dialect)}
@@ -957,7 +957,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                       disabled={cust.balanceDue <= 0}
                       className={`flex items-center justify-center gap-1 py-2 rounded-full text-[11px] font-bold transition-colors whitespace-nowrap ${
                         cust.balanceDue > 0
-                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer'
+                          ? 'bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white cursor-pointer'
                           : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] opacity-60 cursor-not-allowed'
                       }`}
                     >
@@ -1047,7 +1047,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleConvertQuoteToInvoice(q)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-semibold text-[11px] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                           >
                             <ArrowRightLeft className="h-3 w-3" />
                             <span>تحويل لفاتورة</span>
@@ -1170,7 +1170,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
 
           <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white p-3.5 rounded-2xl flex items-center justify-between">
             <span className="font-semibold text-slate-300">الصافي النهائي شامل الضريبة:</span>
-            <span className="font-mono tabular-nums font-extrabold text-base text-emerald-400">
+            <span className="font-mono tabular-nums font-extrabold text-base text-[var(--md-sys-color-on-primary-container)]">
               {formatCurrency(
                 quoteQty *
                   quoteUnitPrice *
@@ -1367,7 +1367,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
             </button>
             <button
               type="submit"
-              className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               حفظ العميل
             </button>
@@ -1398,7 +1398,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
         {selectedCustomerForSale && (
           <form onSubmit={handleSaleSubmit} className="space-y-3 text-xs">
             {wholesaleError && (
-              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 font-bold text-xs">
+              <div className="p-3 rounded-2xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-bold text-xs">
                 {wholesaleError}
               </div>
             )}
@@ -1487,7 +1487,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                     <span>الإجمالي قبل الخصم:</span>
                     <span className="font-mono tabular-nums">{rawT.toFixed(2)} ج.م</span>
                   </div>
-                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
+                  <div className="flex justify-between text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-semibold">
                     <span>خصم الجملة ({selectedCustomerForSale.discountRate}%):</span>
                     <span className="font-mono tabular-nums">-{discAmt.toFixed(2)} ج.م</span>
                   </div>
@@ -1542,13 +1542,13 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
         {selectedCustomerForPayment && (
           <div className="space-y-4 text-xs">
             {wholesaleError && (
-              <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 font-bold text-xs">
+              <div className="p-3 rounded-2xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-bold text-xs">
                 {wholesaleError}
               </div>
             )}
             <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white p-3.5 rounded-2xl flex items-center justify-between">
               <span className="text-slate-300 font-medium">المديونية الحالية:</span>
-              <span className="text-base font-extrabold text-amber-400 font-mono tabular-nums">
+              <span className="text-base font-extrabold text-[var(--hesba-warn)] font-mono tabular-nums">
                 {formatCurrency(selectedCustomerForPayment.balanceDue, currency, dialect)}
               </span>
             </div>
@@ -1590,7 +1590,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   <label className="block text-[var(--md-sys-color-on-surface-variant)] mb-1 font-semibold">
                     المتبقي بعد الدفعة:
                   </label>
-                  <div className="w-full h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-2 flex items-center justify-center text-emerald-800 dark:text-emerald-200 font-mono tabular-nums font-bold">
+                  <div className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 px-2 flex items-center justify-center text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-mono tabular-nums font-bold">
                     {Math.max(0, subtractMoney(selectedCustomerForPayment.balanceDue, collectAmount || 0)).toFixed(2)} ج.م
                   </div>
                 </div>
@@ -1618,7 +1618,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-full bg-emerald-600 text-white font-bold hover:bg-emerald-700 flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                  className="px-4 py-2 rounded-full bg-[var(--md-sys-color-primary)] text-white font-bold hover:bg-[var(--md-sys-color-primary)] flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   <span>تأكيد وإصدار إيصال 80mm</span>
@@ -1667,7 +1667,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   link.rel = 'noopener noreferrer';
                   link.click();
                 }}
-                className="py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                className="py-2.5 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
               >
                 <MessageCircle className="h-4 w-4" />
                 <span>واتساب</span>
@@ -1714,13 +1714,13 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                   {formatCurrency(printableVoucher.previousBalance, currency, dialect)}
                 </span>
               </div>
-              <div className="flex justify-between text-xs font-bold text-emerald-800 pt-1 border-t border-[#E5E7EB]">
+              <div className="flex justify-between text-xs font-bold text-[var(--md-sys-color-on-primary-container)] pt-1 border-t border-[#E5E7EB]">
                 <span>المبلغ المحصل الآن:</span>
                 <span className="font-mono tabular-nums">
                   {formatCurrency(printableVoucher.paidAmount, currency, dialect)}
                 </span>
               </div>
-              <div className="flex justify-between text-xs font-bold text-rose-700 pt-1 border-t border-[#E5E7EB]">
+              <div className="flex justify-between text-xs font-bold text-[var(--md-sys-color-on-error-container)] pt-1 border-t border-[#E5E7EB]">
                 <span>الرصيد المتبقي بذمة العميل:</span>
                 <span className="font-mono tabular-nums">
                   {formatCurrency(printableVoucher.remainingBalance, currency, dialect)}
@@ -1811,10 +1811,10 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                           {entry.refNumber}
                         </td>
                         <td className="font-medium text-[var(--md-sys-color-on-surface)]">{entry.description}</td>
-                        <td className="font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400">
+                        <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                           {entry.debit > 0 ? `+${entry.debit.toFixed(0)} ج.م` : '—'}
                         </td>
-                        <td className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                        <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                           {entry.credit > 0 ? `-${entry.credit.toFixed(0)} ج.م` : '—'}
                         </td>
                         <td className="text-center">
@@ -1839,7 +1839,7 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                                   notes: entry.description,
                                 })
                               }
-                              className="px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/40 hover:bg-emerald-600 text-emerald-800 dark:text-emerald-200 hover:text-white border border-emerald-200 dark:border-emerald-800/60 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                              className="px-2.5 py-1 rounded-full bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 hover:bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] hover:text-white border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                             >
                               <Printer className="h-3 w-3" />
                               <span>إيصال 80mm</span>

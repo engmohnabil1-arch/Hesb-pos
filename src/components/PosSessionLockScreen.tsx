@@ -250,7 +250,7 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
           <button
             type="button"
             onClick={handlePinClear}
-            className="h-13 rounded-2xl bg-[var(--md-sys-color-error-container)] hover:bg-[var(--md-sys-color-error)] active:scale-95 border border-rose-200 dark:border-rose-900 text-[var(--md-sys-color-on-error-container)] hover:text-white font-semibold text-xs transition flex items-center justify-center whitespace-nowrap shrink-0 cursor-pointer select-none"
+            className="h-13 rounded-2xl bg-[var(--md-sys-color-error-container)] hover:bg-[var(--md-sys-color-error)] active:scale-95 border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error-container)] hover:text-white font-semibold text-xs transition flex items-center justify-center whitespace-nowrap shrink-0 cursor-pointer select-none"
           >
             مسح C
           </button>

@@ -285,7 +285,7 @@ export const EInvoiceQueueView: React.FC<EInvoiceQueueViewProps> = ({
             type="button"
             disabled={isBatchDispatching || counts.signedOrQueued + counts.retryOrRejected === 0}
             onClick={handleDispatchBatch}
-            className="h-9 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            className="h-9 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
           >
             {isBatchDispatching ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -329,10 +329,10 @@ export const EInvoiceQueueView: React.FC<EInvoiceQueueViewProps> = ({
         <div
           className={`rounded-2xl p-3.5 border text-xs font-bold flex items-center gap-2 ${
             feedbackMsg.tone === 'success'
-              ? 'bg-emerald-50 dark:bg-emerald-950/35 border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200'
+              ? 'bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/35 border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'
               : feedbackMsg.tone === 'warning'
-              ? 'bg-amber-50 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200'
-              : 'bg-rose-50 dark:bg-rose-950/35 border-rose-200 dark:border-rose-800/60 text-rose-800 dark:text-rose-200'
+              ? 'bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/35 border-[var(--md-sys-color-secondary-container)] dark:border-[var(--md-sys-color-secondary-container)]/60 text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]'
+              : 'bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/35 border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]'
           }`}
         >
           {feedbackMsg.tone === 'success' ? (
@@ -350,7 +350,7 @@ export const EInvoiceQueueView: React.FC<EInvoiceQueueViewProps> = ({
           <div className="space-y-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--md-sys-color-outline-variant)]">
               <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                <ShieldCheck className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
                 <span className="font-extrabold text-sm">
                   إعدادات الربط مع هيئة الزكاة والضريبة والجمارك (ZATCA Phase 2 — فاتورة)
                 </span>
@@ -416,7 +416,7 @@ export const EInvoiceQueueView: React.FC<EInvoiceQueueViewProps> = ({
           <div className="space-y-3 text-xs">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--md-sys-color-outline-variant)]">
               <div className="flex items-center gap-2">
-                <Usb className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+                <Usb className="h-4 w-4 text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--md-sys-color-on-secondary-container)]" />
                 <span className="font-extrabold text-sm">
                   إعدادات منظومة الإيصال الإلكتروني المصري (ETA E-Receipt v1.2) ووكيل الـ USB Token
                 </span>
@@ -573,7 +573,7 @@ export const EInvoiceQueueView: React.FC<EInvoiceQueueViewProps> = ({
             </div>
             <pre
               dir="ltr"
-              className="max-h-80 overflow-auto rounded-2xl bg-slate-950 text-emerald-300 p-3.5 text-[11px] font-mono leading-relaxed"
+              className="max-h-80 overflow-auto rounded-2xl bg-slate-950 text-[var(--md-sys-color-on-primary-container)] p-3.5 text-[11px] font-mono leading-relaxed"
             >
               {selectedItem.payloadPreview}
             </pre>

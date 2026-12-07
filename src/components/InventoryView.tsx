@@ -696,7 +696,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                   title="رفع ملف إكسل لإضافة أو تحديث الأصناف دفعة واحدة"
                 >
-                  <Upload className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <Upload className="h-3.5 w-3.5 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
                   <span>استيراد Excel</span>
                 </button>
                 <input
@@ -914,8 +914,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               onClick={() => setActiveSubTab('wastage')}
               className={`flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeSubTab === 'wastage'
-                  ? '!bg-rose-600 !text-white'
-                  : '!text-rose-700 dark:!text-rose-300 hover:!bg-rose-50 dark:hover:!bg-rose-950/40'
+                  ? '!bg-[var(--md-sys-color-error)] !text-white'
+                  : '!text-[var(--md-sys-color-on-error-container)] dark:!text-[var(--md-sys-color-on-error-container)] hover:!bg-[var(--md-sys-color-error-container)] dark:hover:!bg-[var(--md-sys-color-error)]/40'
               }`}
             >
               <AlertTriangle className="h-3.5 w-3.5" />
@@ -926,9 +926,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       </div>
 
       {excelImportBanner && (
-        <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-4 py-3 text-xs font-semibold text-emerald-900 dark:text-emerald-200 flex flex-wrap items-center justify-between gap-2">
+        <div className="rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 px-4 py-3 text-xs font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] flex flex-wrap items-center justify-between gap-2">
           <span className="flex items-center gap-2">
-            <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <Check className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] shrink-0" />
             <span>{excelImportBanner}</span>
           </span>
           <div className="flex items-center gap-2 shrink-0">
@@ -945,7 +945,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               type="button"
               onClick={() => setExcelImportBanner(null)}
               aria-label="إغلاق التنبيه"
-              className="text-emerald-700 dark:text-emerald-300 hover:opacity-80 cursor-pointer"
+              className="text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] hover:opacity-80 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -1107,7 +1107,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             )}
                           </div>
                           {p.availableSizes && p.availableSizes.length > 0 && (
-                            <div className="text-[10px] text-amber-700 dark:text-amber-300 font-medium mt-0.5">
+                            <div className="text-[10px] text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] font-medium mt-0.5">
                               المقاسات: {p.availableSizes.join(' · ')}
                             </div>
                           )}
@@ -1147,7 +1147,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                             <button
                               type="button"
                               onClick={() => onUpdateProductStock(p.id, Math.max(0, p.stock - 1))}
-                              className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 hover:border-rose-200 dark:hover:border-rose-800 flex items-center justify-center transition-colors cursor-pointer"
+                              className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error)]/50 hover:text-[var(--md-sys-color-on-error-container)] dark:hover:text-[var(--md-sys-color-on-error-container)] hover:border-[var(--md-sys-color-error-container)] dark:hover:border-[var(--md-sys-color-error)] flex items-center justify-center transition-colors cursor-pointer"
                               title="نقص 1"
                             >
                               <Minus className="h-3.5 w-3.5" />
@@ -1163,13 +1163,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                 onUpdateProductStock(p.id, isNaN(val) ? 0 : Math.max(0, val));
                               }}
                               className="w-16 text-center bg-transparent font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] text-xs focus:outline-none rounded py-1"
+                              aria-label={`الكمية المتاحة من ${p.nameAr || p.sku}`}
                               title="اكتب أي كمية مباشرة"
                             />
 
                             <button
                               type="button"
                               onClick={() => onUpdateProductStock(p.id, p.stock + 1)}
-                              className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-700 dark:hover:text-emerald-300 hover:border-emerald-200 dark:hover:border-emerald-800 flex items-center justify-center transition-colors cursor-pointer"
+                              className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-primary-container)] dark:hover:bg-[var(--md-sys-color-primary)]/50 hover:text-[var(--md-sys-color-on-primary-container)] dark:hover:text-[var(--md-sys-color-on-primary-container)] hover:border-[var(--md-sys-color-primary-container)] dark:hover:border-[var(--md-sys-color-primary)] flex items-center justify-center transition-colors cursor-pointer"
                               title="زود 1"
                             >
                               <Plus className="h-3.5 w-3.5" />
@@ -1298,9 +1299,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <div
                     className={`text-xl sm:text-2xl font-extrabold font-mono tabular-nums mt-1 ${
                       netVarianceValue < 0
-                        ? 'text-rose-400'
+                        ? 'text-[var(--md-sys-color-on-error-container)]'
                         : netVarianceValue > 0
-                        ? 'text-emerald-400'
+                        ? 'text-[var(--md-sys-color-on-primary-container)]'
                         : 'text-white'
                     }`}
                   >
@@ -1330,8 +1331,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             </Md3KpiGrid>
 
             {stocktakeSavedBanner && (
-              <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 text-xs font-semibold flex items-center gap-2">
-                <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-xs font-semibold flex items-center gap-2">
+                <Check className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] shrink-0" />
                 <span>
                   تم اعتماد محضر الجرد الفعلي وتحديث كافة أرصدة الأصناف في المخزن بنجاح!
                 </span>
@@ -1368,9 +1369,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         key={r.product.id}
                         className={
                           isShortage
-                            ? '!bg-rose-50/50 dark:!bg-rose-950/25'
+                            ? '!bg-[var(--md-sys-color-error-container)]/50 dark:!bg-[var(--md-sys-color-error)]/25'
                             : isSurplus
-                            ? '!bg-emerald-50/50 dark:!bg-emerald-950/25'
+                            ? '!bg-[var(--md-sys-color-primary-container)]/50 dark:!bg-[var(--md-sys-color-primary)]/25'
                             : ''
                         }
                       >
@@ -1396,7 +1397,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                   [r.product.id]: Math.max(0, r.actualStock - 1),
                                 }))
                               }
-                              className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 font-semibold flex items-center justify-center cursor-pointer transition-colors"
+                              className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error)]/50 hover:text-[var(--md-sys-color-on-error-container)] dark:hover:text-[var(--md-sys-color-on-error-container)] font-semibold flex items-center justify-center cursor-pointer transition-colors"
                             >
                               -
                             </button>
@@ -1422,7 +1423,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                                   [r.product.id]: r.actualStock + 1,
                                 }))
                               }
-                              className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-emerald-50 dark:hover:bg-emerald-950/50 hover:text-emerald-700 dark:hover:text-emerald-300 font-semibold flex items-center justify-center cursor-pointer transition-colors"
+                              className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-primary-container)] dark:hover:bg-[var(--md-sys-color-primary)]/50 hover:text-[var(--md-sys-color-on-primary-container)] dark:hover:text-[var(--md-sys-color-on-primary-container)] font-semibold flex items-center justify-center cursor-pointer transition-colors"
                             >
                               +
                             </button>
@@ -1441,7 +1442,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           {r.diffValue === 0 ? (
                             <span className="text-[var(--md-sys-color-on-surface-variant)]">0.00</span>
                           ) : (
-                            <span className={isShortage ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'}>
+                            <span className={isShortage ? 'text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]' : 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'}>
                               {r.diffValue > 0 ? '+' : ''}
                               {formatCurrency(r.diffValue, currency, dialect)}
                             </span>
@@ -1534,14 +1535,14 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               </div>
 
               {transferSuccess && (
-                <div className="mb-4 p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-200 text-xs flex items-center gap-2 font-semibold">
+                <div className="mb-4 p-3 rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-xs flex items-center gap-2 font-semibold">
                   <Check className="h-4 w-4 shrink-0" />
                   <span>تم اعتماد إذن التحويل المخزني وخصم الكمية بنجاح!</span>
                 </div>
               )}
 
               {transferError && (
-                <div className="mb-4 p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-200 text-xs flex items-center gap-2 font-semibold">
+                <div className="mb-4 p-3 rounded-2xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] text-xs flex items-center gap-2 font-semibold">
                   <AlertTriangle className="h-4 w-4 shrink-0" />
                   <span>{transferError}</span>
                 </div>
@@ -1753,7 +1754,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 ? `رقم الإذن: ${printableTransferSlip.slipNumber} · ${printableTransferSlip.date}`
                 : ''
             }
-            icon={<ArrowUpDown className="h-4 w-4 text-emerald-400" />}
+            icon={<ArrowUpDown className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)]" />}
             maxWidthClass="max-w-md"
           >
             {printableTransferSlip && (
@@ -1824,15 +1825,15 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       {activeSubTab === 'wastage' && (
         <div className="space-y-4">
           {wasteSavedBanner && (
-            <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 px-4 py-3 text-xs font-semibold text-emerald-900 dark:text-emerald-200 flex items-center justify-between">
+            <div className="rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 px-4 py-3 text-xs font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                <Check className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] shrink-0" />
                 <span>{wasteSavedBanner}</span>
               </div>
               <button
                 type="button"
                 onClick={() => setWasteSavedBanner(null)}
-                className="text-emerald-800 dark:text-emerald-300 hover:text-emerald-950 dark:hover:text-emerald-100 p-1 rounded-full cursor-pointer"
+                className="text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] hover:text-[var(--md-sys-color-on-primary-container)] dark:hover:text-[var(--md-sys-color-on-primary-container)] p-1 rounded-full cursor-pointer"
                 aria-label="إغلاق"
               >
                 <X className="h-4 w-4" />
@@ -1847,7 +1848,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               className="lg:col-span-5 md3-card p-5 space-y-3.5 text-xs"
             >
               <div className="flex items-center gap-2.5 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
-                <div className="h-9 w-9 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 flex items-center justify-center shrink-0">
+                <div className="h-9 w-9 rounded-full bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 flex items-center justify-center shrink-0">
                   <AlertTriangle className="h-4 w-4" />
                 </div>
                 <div>
@@ -1896,7 +1897,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <label className="block text-[var(--md-sys-color-on-surface-variant)] font-semibold mb-1">
                     قيمة الخسارة بالتكلفة:
                   </label>
-                  <div className="w-full h-10 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 px-3 flex items-center text-rose-700 dark:text-rose-300 font-mono tabular-nums font-bold">
+                  <div className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 px-3 flex items-center text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-mono tabular-nums font-bold">
                     {formatCurrency(
                       (products.find((p) => p.id === wasteProductId)?.cost || 0) * wasteQty,
                       currency,
@@ -1999,7 +2000,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="w-full py-3 rounded-full bg-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error)] text-white font-bold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 اعتماد إذن الهالك وخصم الرصيد الآن
               </button>
@@ -2044,7 +2045,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                           </td>
                           <td>
                             <div className="font-bold text-[var(--md-sys-color-on-surface)]">{w.productName}</div>
-                            <div className="text-[11px] font-mono tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
+                            <div className="text-[11px] font-mono tabular-nums text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-semibold">
                               -{w.quantity} {w.unit}
                             </div>
                           </td>
@@ -2054,7 +2055,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)]">{w.notes}</div>
                             )}
                           </td>
-                          <td className="font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400">
+                          <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                             {formatCurrency(w.totalLoss, currency, dialect)}
                           </td>
                           <td className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
@@ -2153,8 +2154,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     <th>التاريخ والوقت</th>
                     <th>نوع الحركة</th>
                     <th>رقم المستند</th>
-                    <th className="text-emerald-700 dark:text-emerald-400">وارد (+)</th>
-                    <th className="text-rose-700 dark:text-rose-400">منصرف (-)</th>
+                    <th className="text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">وارد (+)</th>
+                    <th className="text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">منصرف (-)</th>
                     <th>الرصيد بعد الحركة</th>
                     <th>المسؤول / البيان</th>
                   </tr>
@@ -2164,7 +2165,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">2026-09-01 09:00</td>
                     <td className="font-semibold text-[var(--md-sys-color-on-surface)]">رصيد أول المدة</td>
                     <td className="font-mono tabular-nums">OPEN-2026</td>
-                    <td className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                    <td className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                       +{Math.max(10, binCardProduct.stock - 5)}
                     </td>
                     <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">0</td>
@@ -2175,9 +2176,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   </tr>
                   <tr>
                     <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">2026-09-18 14:20</td>
-                    <td className="font-semibold text-emerald-700 dark:text-emerald-400">إذن إضافة مشتريات</td>
+                    <td className="font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">إذن إضافة مشتريات</td>
                     <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface)] font-semibold">GRN-2026-089</td>
-                    <td className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">+15</td>
+                    <td className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">+15</td>
                     <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">0</td>
                     <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                       {Math.max(10, binCardProduct.stock - 5) + 15}
@@ -2186,10 +2187,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   </tr>
                   <tr>
                     <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">2026-09-28 11:45</td>
-                    <td className="font-semibold text-rose-700 dark:text-rose-400">منصرف مبيعات الكاشير</td>
+                    <td className="font-semibold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">منصرف مبيعات الكاشير</td>
                     <td className="font-mono tabular-nums">POS-DAILY</td>
                     <td className="font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">0</td>
-                    <td className="font-mono tabular-nums font-semibold text-rose-700 dark:text-rose-400">-10</td>
+                    <td className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">-10</td>
                     <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                       {binCardProduct.stock}
                     </td>
@@ -2671,7 +2672,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
               <button
                 type="button"
                 onClick={handleSaveBulkPriceMatrix}
-                className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                className="px-5 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <Check className="h-4 w-4" />
                 <span>حفظ جميع الأسعار</span>
@@ -2790,7 +2791,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               )
                             );
                           }}
-                          className="w-full rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-2 py-1.5 text-center font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-bold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                          className="w-full rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-2 py-1.5 text-center font-mono tabular-nums text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-bold focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                         />
                       </td>
                       <td>

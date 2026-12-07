@@ -676,7 +676,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                 setGrnPaidAmount(0);
                 setShowGrnModal(true);
               }}
-              className="flex items-center gap-1.5 rounded-full bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] px-4 py-2 text-xs font-bold text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <PackagePlus className="h-4 w-4" />
               <span>فاتورة مشتريات / إذن استلام</span>
@@ -691,7 +691,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                 setReturnUnitCost(products[0]?.cost || 100);
                 setShowReturnModal(true);
               }}
-              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-700 dark:text-rose-400 border border-rose-200 dark:border-rose-800/60 px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="flex items-center gap-1.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error)]/40 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" />
               <span>مرتجع مشتريات</span>
@@ -710,12 +710,12 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       />
 
       {supplierError && (
-        <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 font-bold text-xs flex items-center justify-between gap-3">
+        <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error)] dark:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-bold text-xs flex items-center justify-between gap-3">
           <span>{supplierError}</span>
           <button
             type="button"
             onClick={() => setSupplierError(null)}
-            className="text-rose-700 dark:text-rose-300 hover:text-rose-900 dark:hover:text-rose-100 font-extrabold px-2 cursor-pointer"
+            className="text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] hover:text-[var(--md-sys-color-on-error-container)] dark:hover:text-[var(--md-sys-color-on-error-container)] font-extrabold px-2 cursor-pointer"
           >
             إغلاق
           </button>
@@ -801,7 +801,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1 text-[var(--md-sys-color-on-surface)] text-xs font-semibold shrink-0">
-                      <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-500" />
+                      <Star className="h-3.5 w-3.5 fill-[var(--hesba-warn)] text-[var(--hesba-warn)]" />
                       <span className="font-mono tabular-nums">{sup.rating.toFixed(1)}</span>
                     </div>
                   </div>
@@ -852,7 +852,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                       />
                       <span
                         className={`font-mono tabular-nums text-sm font-bold ${
-                          sup.balanceDue > 0 ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-700 dark:text-emerald-400'
+                          sup.balanceDue > 0 ? 'text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]' : 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'
                         }`}
                       >
                         {formatCurrency(sup.balanceDue, currency, dialect)}
@@ -894,7 +894,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                         سداد دفعة
                       </button>
                     ) : (
-                      <div className="rounded-full bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-center text-[11px] text-emerald-800 dark:text-emerald-200 py-2 font-semibold">
+                      <div className="rounded-full bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-center text-[11px] text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] py-2 font-semibold">
                         خالص
                       </div>
                     )}
@@ -964,10 +964,10 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                     <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                       {formatCurrency(grn.totalAmount, currency, dialect)}
                     </td>
-                    <td className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                    <td className="font-mono tabular-nums font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                       {formatCurrency(grn.paidAmount, currency, dialect)}
                     </td>
-                    <td className="font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-300">
+                    <td className="font-mono tabular-nums font-semibold text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]">
                       {formatCurrency(grn.creditAmount, currency, dialect)}
                     </td>
                     <td>
@@ -994,12 +994,12 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         onClose={() => setShowGrnModal(false)}
         title="تسجيل فاتورة مشتريات وإذن إضافة مخزني"
         subtitle="يتم تغذية أرصدة المخزن وتحديث كشف حساب المورد المالي فور الحفظ"
-        icon={<PackagePlus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
+        icon={<PackagePlus className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />}
         maxWidthClass="max-w-3xl"
       >
         <form onSubmit={handleConfirmGrnSubmit} className="space-y-4 text-xs">
           {supplierError && (
-            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 font-bold text-xs">
+            <div className="p-3 rounded-2xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error)] dark:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-bold text-xs">
               {supplierError}
             </div>
           )}
@@ -1139,7 +1139,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                           <button
                             type="button"
                             onClick={() => handleRemoveGrnLine(index)}
-                            className="text-rose-600 dark:text-rose-400 hover:text-rose-800 dark:hover:text-rose-300 p-1 cursor-pointer"
+                            className="text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] hover:text-[var(--md-sys-color-on-error-container)] dark:hover:text-[var(--md-sys-color-on-error-container)] p-1 cursor-pointer"
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -1177,15 +1177,15 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                     Math.min(grnTotalAmount, Math.max(0, Number(e.target.value)))
                   )
                 }
-                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] p-2 font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400 focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] p-2 font-mono tabular-nums font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
 
             <div>
-              <span className="text-[11px] text-amber-800 dark:text-amber-300 font-medium block">
+              <span className="text-[11px] text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--hesba-warn)] font-medium block">
                 المتبقي آجل (يُضاف لمديونية المورد)
               </span>
-              <span className="text-lg font-bold text-amber-700 dark:text-amber-300 font-mono tabular-nums">
+              <span className="text-lg font-bold text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] font-mono tabular-nums">
                 {formatCurrency(grnCreditAmount, currency, dialect)}
               </span>
             </div>
@@ -1232,7 +1232,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="px-5 py-2 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <CheckCircle2 className="h-4 w-4" />
               <span>اعتماد إذن الإضافة وتغذية المخزن</span>
@@ -1247,7 +1247,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         onClose={() => setPreviewGrn(null)}
         title={previewGrn ? `إذن إضافة مخزني معتمد — ${previewGrn.grnNumber}` : ''}
         subtitle={previewGrn ? `المورد: ${previewGrn.supplierName} · مرجع: ${previewGrn.invoiceRef}` : ''}
-        icon={<Receipt className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />}
+        icon={<Receipt className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />}
         maxWidthClass="max-w-lg"
       >
         {previewGrn && (
@@ -1314,13 +1314,13 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                   {formatCurrency(previewGrn.totalAmount, currency, dialect)}
                 </span>
               </div>
-              <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
+              <div className="flex justify-between text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-semibold">
                 <span>المسدد نقداً:</span>
                 <span className="font-mono tabular-nums">
                   {formatCurrency(previewGrn.paidAmount, currency, dialect)}
                 </span>
               </div>
-              <div className="flex justify-between text-amber-800 dark:text-amber-300 font-bold pt-1 border-t border-[var(--md-sys-color-outline-variant)]">
+              <div className="flex justify-between text-[var(--md-sys-color-on-secondary-container)] dark:text-[var(--hesba-warn)] font-bold pt-1 border-t border-[var(--md-sys-color-outline-variant)]">
                 <span>المتبقي آجل لحساب المورد:</span>
                 <span className="font-mono tabular-nums">
                   {formatCurrency(previewGrn.creditAmount, currency, dialect)}
@@ -1355,7 +1355,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         onClose={() => setShowAddModal(false)}
         title="إضافة مورد جديد"
         subtitle="تسجيل بيانات شركة التوريد وفتح حساب مالي في الدليل"
-        icon={<Truck className="h-4 w-4 text-emerald-400" />}
+        icon={<Truck className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)]" />}
         maxWidthClass="max-w-md"
       >
         <form onSubmit={handleAddSubmit} className="space-y-3 text-xs">
@@ -1449,7 +1449,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         onClose={() => setSelectedSupplierForPayment(null)}
         title="سداد دفعة للمورد"
         subtitle={selectedSupplierForPayment ? selectedSupplierForPayment.name : ''}
-        icon={<Receipt className="h-4 w-4 text-emerald-400" />}
+        icon={<Receipt className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)]" />}
         maxWidthClass="max-w-sm"
       >
         {selectedSupplierForPayment && (
@@ -1508,7 +1508,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full bg-emerald-600 text-white font-bold hover:bg-emerald-700 flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
+                  className="px-5 py-2 rounded-full bg-[var(--md-sys-color-primary)] text-white font-bold hover:bg-[var(--md-sys-color-primary)] flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 >
                   <Printer className="h-3.5 w-3.5" />
                   <span>تأكيد السداد وإصدار سند 80mm</span>
@@ -1525,7 +1525,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         onClose={() => setPrintableSupplierVoucher(null)}
         title="سند صرف نقدية لمورد (80mm)"
         subtitle="تم خصم الدفعة من مديونية المورد وتحديث كشف الحساب"
-        icon={<CheckCircle2 className="h-4 w-4 text-emerald-400" />}
+        icon={<CheckCircle2 className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)]" />}
         maxWidthClass="max-w-sm"
       >
         {printableSupplierVoucher && (
@@ -1567,13 +1567,13 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                     {formatCurrency(printableSupplierVoucher.previousBalance, currency, dialect)}
                   </span>
                 </div>
-                <div className="flex justify-between text-xs font-bold text-emerald-700 pt-1.5 border-t border-[#E5E7EB]">
+                <div className="flex justify-between text-xs font-bold text-[var(--md-sys-color-on-primary-container)] pt-1.5 border-t border-[#E5E7EB]">
                   <span>المبلغ المسدد الآن:</span>
                   <span className="font-mono tabular-nums">
                     {formatCurrency(printableSupplierVoucher.paidAmount, currency, dialect)}
                   </span>
                 </div>
-                <div className="flex justify-between text-xs font-bold text-amber-700 pt-1.5 border-t border-[#E5E7EB]">
+                <div className="flex justify-between text-xs font-bold text-[var(--hesba-warn)] pt-1.5 border-t border-[#E5E7EB]">
                   <span>الرصيد المتبقي للمورد:</span>
                   <span className="font-mono tabular-nums">
                     {formatCurrency(printableSupplierVoucher.remainingBalance, currency, dialect)}
@@ -1610,7 +1610,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                   link.rel = 'noopener noreferrer';
                   link.click();
                 }}
-                className="py-2.5 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                className="py-2.5 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
               >
                 <MessageCircle className="h-4 w-4" />
                 <span>واتساب للمورد</span>
@@ -1626,12 +1626,12 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
         onClose={() => setShowReturnModal(false)}
         title="إذن مرتجع مشتريات للمورد (Debit Note)"
         subtitle="خصم الكمية المرتجعة من المخزون وتخفيض رصيد المورد"
-        icon={<RotateCcw className="h-4 w-4 text-rose-500 dark:text-rose-400" />}
+        icon={<RotateCcw className="h-4 w-4 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]" />}
         maxWidthClass="max-w-md"
       >
         <form onSubmit={handleReturnSubmit} className="space-y-3 text-xs">
           {supplierError && (
-            <div className="p-3 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/60 text-rose-800 dark:text-rose-200 font-bold text-xs">
+            <div className="p-3 rounded-2xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error)] dark:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-bold text-xs">
               {supplierError}
             </div>
           )}
@@ -1707,9 +1707,9 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             />
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 flex items-center justify-between gap-2">
-            <span className="font-semibold text-rose-900 dark:text-rose-200">إجمالي قيمة المرتجع (يُخصم من مديونية المورد):</span>
-            <span className="font-mono tabular-nums font-extrabold text-base text-rose-700 dark:text-rose-400 shrink-0">
+          <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error)]/40 border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)]/60 flex items-center justify-between gap-2">
+            <span className="font-semibold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">إجمالي قيمة المرتجع (يُخصم من مديونية المورد):</span>
+            <span className="font-mono tabular-nums font-extrabold text-base text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] shrink-0">
               -{formatCurrency(returnQty * returnUnitCost, currency, dialect)}
             </span>
           </div>
@@ -1724,7 +1724,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             </button>
             <button
               type="submit"
-              className="h-10 px-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold cursor-pointer transition-colors"
+              className="h-10 px-5 rounded-full bg-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error)] text-white font-bold cursor-pointer transition-colors"
             >
               اعتماد المرتجع وخصمه من المخزن
             </button>
@@ -1742,7 +1742,7 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
             ? `المسؤول: ${statementSupplier.contactPerson} · هاتف: ${statementSupplier.phone}`
             : ''
         }
-        icon={<FileSpreadsheet className="h-4 w-4 text-emerald-500 dark:text-emerald-400" />}
+        icon={<FileSpreadsheet className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />}
         widthClass="max-w-2xl"
         footer={
           <div className="flex justify-end gap-2 text-xs">
@@ -1808,10 +1808,10 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
                           {entry.refNumber}
                         </td>
                         <td className="font-medium text-[var(--md-sys-color-on-surface)]">{entry.description}</td>
-                        <td className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                        <td className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
                           {entry.debit > 0 ? `-${entry.debit.toFixed(0)} ج.م` : '—'}
                         </td>
-                        <td className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-300">
+                        <td className="font-mono tabular-nums font-bold text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]">
                           {entry.credit > 0 ? `+${entry.credit.toFixed(0)} ج.م` : '—'}
                         </td>
                       </tr>

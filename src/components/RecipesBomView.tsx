@@ -180,8 +180,8 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
       </div>
 
       {syncedBanner && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-900 dark:text-emerald-200 text-xs font-bold flex items-center gap-2">
-          <Check className="h-4 w-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+        <div className="p-3.5 rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/40 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-xs font-bold flex items-center gap-2">
+          <Check className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] shrink-0" />
           <span>{syncedBanner}</span>
         </div>
       )}
@@ -246,7 +246,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onDeleteRecipe(rec.id)}
-                        className="p-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:border-rose-200 dark:hover:border-rose-800/60 text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-700 dark:hover:text-rose-400 transition-colors cursor-pointer"
+                        className="p-1.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error)]/40 hover:border-[var(--md-sys-color-error-container)] dark:hover:border-[var(--md-sys-color-error)]/60 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-error-container)] dark:hover:text-[var(--md-sys-color-on-error-container)] transition-colors cursor-pointer"
                         title="حذف الريسبي"
                         aria-label="حذف الريسبي"
                       >
@@ -286,7 +286,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                 <div className="px-4 py-3.5 sm:px-5 border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-bold text-[var(--md-sys-color-on-surface-variant)]">إجمالي التكلفة المباشرة</span>
-                    <span className="font-mono tabular-nums font-extrabold text-sm text-rose-700 dark:text-rose-400">
+                    <span className="font-mono tabular-nums font-extrabold text-sm text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)]">
                       {formatCurrency(rec.totalCost, currency, dialect)}
                     </span>
                   </div>
@@ -487,7 +487,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                         )
                       )
                     }
-                    className="col-span-2 h-9 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-1.5 font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400 text-center focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                    className="col-span-2 h-9 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-1.5 font-mono tabular-nums font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] text-center focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                   />
                   <div className="col-span-1 text-center">
                     {ingredientsList.length > 1 && (
@@ -495,7 +495,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
                         type="button"
                         onClick={() => handleRemoveIngredientRow(index)}
                         aria-label="حذف الخامة"
-                        className="text-[var(--md-sys-color-on-surface-variant)] hover:text-rose-600 dark:hover:text-rose-400 p-1 cursor-pointer"
+                        className="text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-error-container)] dark:hover:text-[var(--md-sys-color-on-error-container)] p-1 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -516,7 +516,7 @@ export const RecipesBomView: React.FC<RecipesBomViewProps> = ({
             </button>
             <button
               type="submit"
-              className="h-10 px-5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
+              className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
             >
               <Check className="h-4 w-4" />
               <span>حفظ الريسبي وتحديث التكلفة</span>

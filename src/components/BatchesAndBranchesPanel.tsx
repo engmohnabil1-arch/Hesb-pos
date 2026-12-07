@@ -227,7 +227,7 @@ export const BatchesAndBranchesPanel: React.FC<BatchesAndBranchesPanelProps> = (
       </Md3KpiGrid>
 
       {savedNotice && (
-        <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-200 dark:border-emerald-800/60 p-3 text-xs font-bold text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+        <div className="rounded-2xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary)]/35 border border-[var(--md-sys-color-primary-container)] dark:border-[var(--md-sys-color-primary)]/60 p-3 text-xs font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{savedNotice}</span>
         </div>
@@ -385,7 +385,7 @@ export const BatchesAndBranchesPanel: React.FC<BatchesAndBranchesPanelProps> = (
                           <td className="font-bold">{lot.productName}</td>
                           <td className="text-xs font-semibold">{lot.branchName}</td>
                           <td className="font-mono tabular-nums font-bold">
-                            <span className={lot.remainingQty <= 0 ? 'opacity-50' : 'text-emerald-700 dark:text-emerald-400'}>
+                            <span className={lot.remainingQty <= 0 ? 'opacity-50' : 'text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]'}>
                               {lot.remainingQty}
                             </span>{' '}
                             / {lot.receivedQty} {lot.productUnit}

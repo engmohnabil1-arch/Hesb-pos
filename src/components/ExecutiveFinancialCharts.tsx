@@ -406,7 +406,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                 chartType === 'area_trend' ? 'is-active' : ''
               }`}
             >
-              <TrendingUp className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <TrendingUp className="h-3.5 w-3.5 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
               <span>منحنى التدفق</span>
             </button>
 
@@ -417,7 +417,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                 chartType === 'bar_compare' ? 'is-active' : ''
               }`}
             >
-              <BarChart3 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <BarChart3 className="h-3.5 w-3.5 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
               <span>أعمدة المقارنة</span>
             </button>
 
@@ -428,7 +428,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                 chartType === 'margin_pnl' ? 'is-active' : ''
               }`}
             >
-              <PieChart className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+              <PieChart className="h-3.5 w-3.5 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
               <span>شلال المكسب والهامش</span>
             </button>
           </div>
@@ -473,13 +473,13 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         </div>
 
         <div className="p-4 flex flex-col justify-between bg-[var(--md-sys-color-surface-container-lowest)]">
-          <div className="flex items-center justify-between text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+          <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]">
             <span>صافي الربح الفعلي</span>
-            <span className="text-emerald-700 dark:text-emerald-400 font-mono font-bold text-[11px] tabular-nums">
+            <span className="text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-mono font-bold text-[11px] tabular-nums">
               +{periodTotals.marginPct.toFixed(1)}% هامش
             </span>
           </div>
-          <div className="text-lg sm:text-xl font-extrabold font-mono text-emerald-700 dark:text-emerald-400 tabular-nums mt-1.5">
+          <div className="text-lg sm:text-xl font-extrabold font-mono text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] tabular-nums mt-1.5">
             {formatCurrency(periodTotals.netProfit, currency, dialect)}
           </div>
         </div>
@@ -487,14 +487,14 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         <div className="p-4 flex flex-col justify-between bg-[var(--md-sys-color-surface-container-lowest)]">
           <div className="flex items-center justify-between text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
             <span>إجمالي التكاليف (خامات + مصاريف)</span>
-            <span className="text-rose-600 dark:text-rose-400 font-mono font-bold text-[11px] tabular-nums">
+            <span className="text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-mono font-bold text-[11px] tabular-nums">
               {periodTotals.revenue > 0
                 ? (((periodTotals.cogs + periodTotals.expenses) / periodTotals.revenue) * 100).toFixed(0)
                 : '0'}
               %
             </span>
           </div>
-          <div className="text-lg sm:text-xl font-extrabold font-mono text-rose-700 dark:text-rose-400 tabular-nums mt-1.5">
+          <div className="text-lg sm:text-xl font-extrabold font-mono text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] tabular-nums mt-1.5">
             {formatCurrency(periodTotals.cogs + periodTotals.expenses, currency, dialect)}
           </div>
         </div>
@@ -525,11 +525,11 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
               <span>إجمالي المبيعات</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-sm bg-emerald-600 dark:bg-emerald-400" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[var(--md-sys-color-primary)] dark:bg-[var(--md-sys-color-primary)]" />
               <span>صافي الربح</span>
             </div>
             <div className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-sm bg-rose-600 dark:bg-rose-400" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[var(--md-sys-color-error)] dark:bg-[var(--md-sys-color-error)]" />
               <span>التكاليف والمصاريف</span>
             </div>
           </div>
@@ -548,8 +548,8 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                   </linearGradient>
 
                   <linearGradient id="profitGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#059669" stopOpacity="0.24" />
-                    <stop offset="100%" stopColor="#059669" stopOpacity="0.0" />
+                    <stop offset="0%" stopColor="var(--md-sys-color-primary)" stopOpacity="0.24" />
+                    <stop offset="100%" stopColor="var(--md-sys-color-primary)" stopOpacity="0.0" />
                   </linearGradient>
                 </defs>
 
@@ -596,7 +596,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                 <path
                   d={profitLinePath}
                   fill="none"
-                  stroke="#059669"
+                  stroke="var(--md-sys-color-primary)"
                   strokeWidth="3"
                   strokeLinecap="round"
                 />
@@ -636,7 +636,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                         cx={pt.x}
                         cy={pt.yProfit}
                         r={isHovered ? 6 : 4}
-                        fill="#059669"
+                        fill="var(--md-sys-color-primary)"
                         stroke="var(--md-sys-color-surface-container-lowest)"
                         strokeWidth={isHovered ? 2.5 : 1.5}
                       />
@@ -671,11 +671,11 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
               <span>المبيعات</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-rose-600 dark:bg-rose-400" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[var(--md-sys-color-error)] dark:bg-[var(--md-sys-color-error)]" />
               <span>التكاليف والمصاريف</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-sm bg-emerald-600 dark:bg-emerald-400" />
+              <span className="h-2.5 w-2.5 rounded-sm bg-[var(--md-sys-color-primary)] dark:bg-[var(--md-sys-color-primary)]" />
               <span>المكسب الصافي</span>
             </div>
           </div>
@@ -693,13 +693,13 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                   onClick={() => setHoveredPointIndex(idx)}
                   className={`md3-card-interactive w-full text-right p-4 transition-colors cursor-pointer ${
                     hoveredPointIndex === idx
-                      ? '!border-emerald-500 bg-emerald-50/40 dark:bg-emerald-950/30'
+                      ? '!border-[var(--md-sys-color-primary)] bg-[var(--md-sys-color-primary-container)]/40 dark:bg-[var(--md-sys-color-primary)]/30'
                       : 'bg-[var(--md-sys-color-surface-container-low)]'
                   }`}
                 >
                   <div className="flex items-center justify-between mb-3 pb-2 border-b border-[var(--md-sys-color-outline-variant)]">
                     <span className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">{pt.label}</span>
-                    <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                    <span className="text-xs font-mono font-bold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] tabular-nums">
                       +{pt.marginPct}% هامش
                     </span>
                   </div>
@@ -720,28 +720,28 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                     <div>
                       <div className="flex items-center justify-between text-[11px] text-[var(--md-sys-color-on-surface-variant)] mb-1">
                         <span>تكلفة وخامات ومصاريف</span>
-                        <span className="font-mono text-rose-700 dark:text-rose-400 font-bold tabular-nums">
+                        <span className="font-mono text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-bold tabular-nums">
                           {formatCurrency(pt.totalCost, currency, dialect)}
                         </span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-[var(--md-sys-color-surface-container-highest)] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-rose-600 dark:bg-rose-500"
+                          className="h-full rounded-full bg-[var(--md-sys-color-error)] dark:bg-[var(--md-sys-color-error)]"
                           style={{ width: `${Math.min(100, costPct)}%` }}
                         />
                       </div>
                     </div>
 
                     <div>
-                      <div className="flex items-center justify-between text-[11px] text-emerald-800 dark:text-emerald-300 mb-1">
+                      <div className="flex items-center justify-between text-[11px] text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] mb-1">
                         <span>صافي الربح</span>
-                        <span className="font-mono text-emerald-700 dark:text-emerald-400 font-extrabold tabular-nums">
+                        <span className="font-mono text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-extrabold tabular-nums">
                           {formatCurrency(pt.netProfit, currency, dialect)}
                         </span>
                       </div>
                       <div className="h-1.5 w-full rounded-full bg-[var(--md-sys-color-surface-container-highest)] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500"
+                          className="h-full rounded-full bg-[var(--md-sys-color-primary)] dark:bg-[var(--md-sys-color-primary)]"
                           style={{ width: `${Math.min(100, profitPct)}%` }}
                         />
                       </div>
@@ -761,7 +761,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         <div className="space-y-4 pt-2">
           <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] space-y-4">
             <h4 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2">
-              <Layers className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <Layers className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
               <span>توزيع المبيعات وقائمة الدخل التراكمية للفترة المحددة</span>
             </h4>
 
@@ -774,14 +774,14 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
               ) : (
                 <>
                   <div
-                    className="h-full bg-emerald-600 flex items-center justify-center text-[11px] font-bold text-white truncate px-1.5"
+                    className="h-full bg-[var(--md-sys-color-primary)] flex items-center justify-center text-[11px] font-bold text-white truncate px-1.5"
                     style={{ width: `${Math.max(0, periodTotals.marginPct)}%` }}
                     title={`صافي الربح: ${periodTotals.marginPct.toFixed(1)}%`}
                   >
                     ربح {Math.max(0, periodTotals.marginPct).toFixed(0)}%
                   </div>
                   <div
-                    className="h-full bg-rose-600 flex items-center justify-center text-[11px] font-bold text-white truncate px-1.5"
+                    className="h-full bg-[var(--md-sys-color-error)] flex items-center justify-center text-[11px] font-bold text-white truncate px-1.5"
                     style={{
                       width: `${(periodTotals.cogs / periodTotals.revenue) * 100}%`,
                     }}
@@ -790,7 +790,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                     خامات {((periodTotals.cogs / periodTotals.revenue) * 100).toFixed(0)}%
                   </div>
                   <div
-                    className="h-full bg-amber-500 flex items-center justify-center text-[11px] font-bold text-[#0F172A] truncate px-1.5"
+                    className="h-full bg-[var(--hesba-warn)] flex items-center justify-center text-[11px] font-bold text-[#0F172A] truncate px-1.5"
                     style={{
                       width: `${(periodTotals.expenses / periodTotals.revenue) * 100}%`,
                     }}
@@ -804,30 +804,30 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
 
             <div className="grid grid-cols-1 sm:grid-cols-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] divide-y sm:divide-y-0 sm:divide-x sm:divide-x-reverse divide-[var(--md-sys-color-outline-variant)] text-xs overflow-hidden">
               <div className="flex items-center gap-2.5 p-3.5">
-                <span className="h-3 w-3 rounded-sm bg-emerald-600 dark:bg-emerald-400 shrink-0" />
+                <span className="h-3 w-3 rounded-sm bg-[var(--md-sys-color-primary)] dark:bg-[var(--md-sys-color-primary)] shrink-0" />
                 <div className="min-w-0">
                   <div className="font-semibold text-[var(--md-sys-color-on-surface-variant)] text-[11px]">صافي الربح</div>
-                  <div className="font-mono font-extrabold text-sm text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
+                  <div className="font-mono font-extrabold text-sm text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] tabular-nums mt-0.5">
                     {formatCurrency(periodTotals.netProfit, currency, dialect)}
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-2.5 p-3.5">
-                <span className="h-3 w-3 rounded-sm bg-rose-600 dark:bg-rose-400 shrink-0" />
+                <span className="h-3 w-3 rounded-sm bg-[var(--md-sys-color-error)] dark:bg-[var(--md-sys-color-error)] shrink-0" />
                 <div className="min-w-0">
                   <div className="font-semibold text-[var(--md-sys-color-on-surface-variant)] text-[11px]">تكلفة البضاعة والخامات</div>
-                  <div className="font-mono font-extrabold text-sm text-rose-700 dark:text-rose-400 tabular-nums mt-0.5">
+                  <div className="font-mono font-extrabold text-sm text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] tabular-nums mt-0.5">
                     {formatCurrency(periodTotals.cogs, currency, dialect)}
                   </div>
                 </div>
               </div>
 
               <div className="flex items-center gap-2.5 p-3.5">
-                <span className="h-3 w-3 rounded-sm bg-amber-500 dark:bg-amber-400 shrink-0" />
+                <span className="h-3 w-3 rounded-sm bg-[var(--hesba-warn)] dark:bg-[var(--hesba-warn)] shrink-0" />
                 <div className="min-w-0">
                   <div className="font-semibold text-[var(--md-sys-color-on-surface-variant)] text-[11px]">مصروفات التشغيل والرواتب</div>
-                  <div className="font-mono font-extrabold text-sm text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
+                  <div className="font-mono font-extrabold text-sm text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)] tabular-nums mt-0.5">
                     {formatCurrency(periodTotals.expenses, currency, dialect)}
                   </div>
                 </div>
@@ -842,7 +842,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
         <div className="mt-5 pt-4 border-t border-[var(--md-sys-color-outline-variant)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
             <div className="h-9 w-9 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center shrink-0">
-              <BarChart3 className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              <BarChart3 className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
             </div>
             <div>
               <div className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm">{activePoint.label}</div>
@@ -862,21 +862,21 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
 
             <div className="text-right">
               <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] block font-sans">التكاليف</span>
-              <span className="font-bold text-rose-700 dark:text-rose-400 text-sm tabular-nums">
+              <span className="font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] text-sm tabular-nums">
                 -{formatCurrency(activePoint.totalCost, currency, dialect)}
               </span>
             </div>
 
             <div className="text-right">
-              <span className="text-[11px] text-emerald-700 dark:text-emerald-400 block font-sans font-semibold">صافي الربح</span>
-              <span className="font-extrabold text-emerald-700 dark:text-emerald-400 text-base tabular-nums">
+              <span className="text-[11px] text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] block font-sans font-semibold">صافي الربح</span>
+              <span className="font-extrabold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] text-base tabular-nums">
                 {formatCurrency(activePoint.netProfit, currency, dialect)}
               </span>
             </div>
 
             <div className="text-right">
               <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] block font-sans">هامش الربح</span>
-              <span className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
+              <span className="text-sm font-extrabold text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] font-mono tabular-nums">
                 {activePoint.marginPct}%
               </span>
             </div>
