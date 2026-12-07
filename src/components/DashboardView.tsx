@@ -38,8 +38,10 @@ import {
   Check,
   Plus,
   ShieldAlert,
+  Undo2,
 } from 'lucide-react';
 import { analyzeBusinessAdvisor } from '../utils/businessAdvisorEngine';
+import { readSectorScopedHubState } from '../utils/sectorHubSync';
 import { normalizeLang } from '../utils/i18n';
 import {
   Order,
@@ -105,6 +107,7 @@ interface DashboardViewProps {
   /** ساعة إقفال المحل (24h) — من إعدادات الوردية */
   shiftCloseHour?: number;
   businessType?: BusinessActivityMode;
+  salonGenderMode?: string;
   onNavigateTab: (tab: ActiveTab) => void;
   onViewOrderReceipt: (order: Order) => void;
   onOpenShiftClosing?: () => void;
@@ -137,6 +140,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   shiftOpenHour = 9,
   shiftCloseHour = 23,
   businessType = 'restaurant_cafe',
+  salonGenderMode,
   onNavigateTab,
   onViewOrderReceipt,
   onOpenShiftClosing,
@@ -185,6 +189,39 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     'zreports' | 'top_items' | 'menu_matrix' | 'orders' | 'hours' | 'advisor' | 'advanced_analytics'
   >('zreports');
   const advisorReport = analyzeBusinessAdvisor(products, scopedOrders);
+
+  /* v2: شريط «يحتاج تدخّلك» — مهام تشغيلية مشتقة من البيانات، بقرار مباشر لكل مهمة */
+  const attentionTasks = React.useMemo(() => {
+    const todayIso = new Date().toISOString().slice(0, 10);
+    const isToday = (iso?: string) => (iso || '').slice(0, 10) === todayIso;
+    // أصناف موقوفة 86 من الكاشير (محفوظة في hub القطاع) — تُحسب نافدة
+    let oos86Set: Set<string> | null = null;
+    try {
+      const saved86 = readSectorScopedHubState<Record<string, boolean> | null>('hisba_pos_86_items_v1', businessType, null, salonGenderMode);
+      if (saved86 && typeof saved86 === 'object') {
+        oos86Set = new Set(Object.keys(saved86).filter((id) => saved86[id]));
+      }
+    } catch { oos86Set = null; }
+    const is86 = (id: string) => Boolean(oos86Set?.has(id));
+    const outOfStock = products.filter((p) => p.stock <= 0 || p.isOutOfStock86 || is86(p.id));
+    const lowStock = products.filter((p) => p.stock > 0 && p.stock <= p.lowStockThreshold);
+    const pendingInvoices = scopedOrders.filter((o) => o.status === 'pending');
+    const refundsToday = scopedOrders.filter((o) => o.status === 'refunded' && isToday(o.refundedAtIso || o.timestamp));
+    const tasks: Array<{ id: string; icon: 'package' | 'warn' | 'invoice' | 'undo'; title: string; detail: string; count: number; tab: 'inventory' | 'reports' }> = [];
+    if (outOfStock.length > 0) {
+      tasks.push({ id: 'oos', icon: 'warn', title: 'أصناف نافدة', detail: 'أعد التوريد أو أوقفها عن البيع', count: outOfStock.length, tab: 'inventory' });
+    }
+    if (lowStock.length > 0) {
+      tasks.push({ id: 'low', icon: 'package', title: 'تحت حد التنبيه', detail: 'اقترب من النفاد — راجعها قبل الوردية القادمة', count: lowStock.length, tab: 'inventory' });
+    }
+    if (refundsToday.length > 0) {
+      tasks.push({ id: 'refund', icon: 'undo', title: 'مرتجعات اليوم', detail: 'تأكد من أسباب الإرجاع وتسويتها', count: refundsToday.length, tab: 'reports' });
+    }
+    if (pendingInvoices.length > 0) {
+      tasks.push({ id: 'pending', icon: 'invoice', title: 'فواتير معلقة', detail: 'لم تُكمل تحصيلها — راجعها من التقارير', count: pendingInvoices.length, tab: 'reports' });
+    }
+    return tasks;
+  }, [products, scopedOrders, businessType, salonGenderMode]);
   const [selectedZReport, setSelectedZReport] = useState<ShiftZReport | null>(null);
   const [matrixFilter, setMatrixFilter] = useState<
     'all' | 'stars' | 'plowhorses' | 'puzzles' | 'dogs'
@@ -624,6 +661,61 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         onOpenCloudModal={onOpenCloudModal || (() => {})}
         onViewOrderReceipt={onViewOrderReceipt}
       />
+      {/* =====================================================================
+          v2: شريط «يحتاج تدخّلك» — مهام مبنية من البيانات الحية (اقتصاد لون هادئ)
+         ===================================================================== */}
+      {attentionTasks.length > 0 && (
+        <section aria-label="مهام تحتاج تدخلك" className="md3-card p-3.5 sm:p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <span className="inline-flex items-center justify-center h-7 w-7 rounded-full bg-[var(--hesba-warn)]/15 text-[var(--hesba-warn)]">
+              <AlertTriangle className="h-4 w-4" />
+            </span>
+            <h2 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] m-0">يحتاج تدخّلك</h2>
+            <span className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
+              {attentionTasks.length} مهام
+            </span>
+          </div>
+          <div className="flex gap-2.5 overflow-x-auto no-scrollbar pb-1">
+            {attentionTasks.map((task) => (
+              <div
+                key={task.id}
+                className="shrink-0 min-w-[230px] max-w-[260px] rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-3 flex flex-col gap-2"
+              >
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`inline-flex items-center justify-center h-6 w-6 rounded-full shrink-0 ${task.icon === 'warn' ? 'bg-[var(--hesba-warn)]/15 text-[var(--hesba-warn)]' : 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]'}`}
+                  >
+                    {task.icon === 'warn' ? (
+                      <ShieldAlert className="h-3.5 w-3.5" />
+                    ) : task.icon === 'package' ? (
+                      <Package className="h-3.5 w-3.5" />
+                    ) : task.icon === 'undo' ? (
+                      <Undo2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <FileCheck2 className="h-3.5 w-3.5" />
+                    )}
+                  </span>
+                  <span className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] truncate">{task.title}</span>
+                  <span
+                    className={`ms-auto text-xs font-extrabold font-mono tabular-nums px-1.5 py-0.5 rounded-full ${task.icon === 'warn' ? 'bg-[var(--hesba-warn)]/15 text-[var(--hesba-warn)]' : 'bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)]'}`}
+                  >
+                    {task.count}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] leading-relaxed m-0 line-clamp-2">{task.detail}</p>
+                <button
+                  type="button"
+                  onClick={() => onNavigateTab(task.tab)}
+                  className="mt-auto self-start px-3 py-1.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-[11px] font-extrabold cursor-pointer hover:opacity-90 transition-opacity"
+                >
+                  {task.tab === 'inventory' ? 'افحص المخزون' : 'راجع التقارير'}
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
 
       {/* =====================================================================
           ROW 0: MD3 EXECUTIVE HERO COCKPIT + DAYLIGHT PACE BAR

@@ -2231,8 +2231,8 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                       <td className="text-[var(--md-sys-color-on-surface-variant)] text-xs">
                         تمت معالجة المخزن
                       </td>
-                      <td className="font-mono font-extrabold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] tabular-nums">
-                        {ord.total.toFixed(2)} ج.م
+                      <td className="font-mono font-extrabold text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)] tabular-nums">
+                        − {ord.total.toFixed(2)} ج.م
                       </td>
                     </tr>
                   ))}
@@ -2685,8 +2685,16 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                         {log.reason || '—'}
                       </td>
                       <td className="text-[var(--md-sys-color-on-surface-variant)]">{log.cashierName}</td>
-                      <td className="font-mono font-bold text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] tabular-nums">
-                        {log.amountImpact ? `${log.amountImpact.toFixed(2)} ج.م` : '—'}
+                      <td
+                        className={`font-mono font-bold tabular-nums ${
+                          log.amountImpact
+                            ? log.amountImpact > 0
+                              ? 'text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-on-primary-container)]'
+                              : 'text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)]'
+                            : 'text-[var(--md-sys-color-on-surface-variant)]'
+                        }`}
+                      >
+                        {log.amountImpact ? `${log.amountImpact > 0 ? '+' : '−'} ${Math.abs(log.amountImpact).toFixed(2)} ج.م` : '—'}
                       </td>
                     </tr>
                   ))}

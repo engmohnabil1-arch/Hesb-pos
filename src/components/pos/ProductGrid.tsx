@@ -27,6 +27,13 @@ import { getProductPriceSummary } from '../../utils/menuCatalogPackage';
 import { formatCurrency } from '../../utils/formatters';
 import { DEFAULT_VIRTUAL_BRANDS } from '../../utils/i18n';
 import { EmptyStateView } from '../ui/SaasPrimitives';
+import { resolveProductImage } from '../../utils/productImages';
+
+/** v2: صورة التيل — لو imageUrl هو بانر الشوكييس العام نستخدم الرسم التوضيحي المطابق للصنف */
+function resolveProductTileImage(product: { imageUrl: string; nameEg: string; category: string; sku: string }, fallbackImageUrl: string): string {
+  const explicit = product.imageUrl && !/showcase/i.test(product.imageUrl) ? product.imageUrl : null;
+  return explicit || resolveProductImage(product.nameEg, product.category, product.sku) || fallbackImageUrl;
+}
 
 export interface ProductGridCategory {
   id: string;
@@ -562,12 +569,12 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               >
                 {/* Tier 1: Visual Media Header */}
                 <div
-                  className={`relative ${
+                  className={`relative shrink-0 ${
                     isTouchModeLarge ? 'h-36 sm:h-40' : 'h-28 sm:h-32'
                   } w-full overflow-hidden bg-[var(--md-sys-color-surface-container)] border-b border-[var(--md-sys-color-outline-variant)]`}
                 >
                   <img
-                    src={product.imageUrl || fallbackImageUrl}
+                    src={resolveProductTileImage(product, fallbackImageUrl)}
                     alt={product.nameEg}
                     referrerPolicy="no-referrer"
                     onError={(event) => {
@@ -754,7 +761,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               >
                 <div className="flex items-start gap-2.5">
                   <img
-                    src={product.imageUrl || fallbackImageUrl}
+                    src={resolveProductTileImage(product, fallbackImageUrl)}
                     alt={product.nameEg}
                     referrerPolicy="no-referrer"
                     onError={(event) => {
@@ -821,7 +828,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <img
-                    src={product.imageUrl || fallbackImageUrl}
+                    src={resolveProductTileImage(product, fallbackImageUrl)}
                     alt={product.nameEg}
                     referrerPolicy="no-referrer"
                     onError={(event) => {
