@@ -2,7 +2,8 @@ import * as ed from '@noble/ed25519';
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
 import { BusinessActivityMode } from '../types';
 import { getActiveBridgePort, getLocalBridgeAuthHeaders } from './directPrinter';
-import { fetchCloudDeviceActivation } from './firebaseSync';
+import { auth as firebaseAuth, fetchCloudDeviceActivation } from './firebaseSync';
+import { deriveDeviceSealHex } from './securityEngine';
 
 ed.hashes.sha512 = sha512;
 
@@ -56,57 +57,54 @@ function fromBase64Url(b64u: string): Uint8Array {
   return out;
 }
 
+/**
+ * SECURITY (audit C-01): the license verification key is pinned to the build.
+ *
+ * It used to be read from `window.__HESBA_LICENSE_PUBLIC_KEY__` and could be replaced at
+ * runtime through `setActiveLicensePublicKeyHex`, which let an attacker inject their own
+ * public key, sign a `LIFETIME` license for their own serial and activate the app without
+ * the developer key. Only the compiled-in constant is trusted now; no `window`, `localStorage`
+ * or server-provided key can ever introduce a verification key of its own.
+ */
 export function getActiveLicensePublicKeyHex(): string {
-  try {
-    if (typeof window !== 'undefined') {
-      const injected = String(
-        (window as unknown as { __HESBA_LICENSE_PUBLIC_KEY__?: string })
-          .__HESBA_LICENSE_PUBLIC_KEY__ || ''
-      )
-        .trim()
-        .toLowerCase()
-        .replace(/[^0-9a-f]/g, '');
-      if (injected.length === 64) {
-        return injected;
-      }
-    }
-    if (_runtimePublicKeyHex && _runtimePublicKeyHex.length === 64) {
-      return _runtimePublicKeyHex;
-    }
-  } catch {
-    // ignore runtime errors
-  }
   return DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX;
 }
 
-export function setActiveLicensePublicKeyHex(pkHex: string): void {
+/**
+ * Kept for the offline keygen/vault tooling that compiles a bundle with an explicit key.
+ * A runtime override is accepted only when it equals the compiled-in key; anything else is
+ * ignored, so this can never widen license acceptance in a shipped build.
+ */
+export function setActiveLicensePublicKeyHex(pkHex: string): boolean {
   const clean = (pkHex || '')
     .trim()
     .toLowerCase()
     .replace(/[^0-9a-f]/g, '');
-  if (clean.length !== 64) return;
+  if (clean.length !== 64) return false;
+  if (clean !== DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX) return false;
   _runtimePublicKeyHex = clean;
-  try {
-    if (typeof window !== 'undefined') {
-      const desc = Object.getOwnPropertyDescriptor(window, '__HESBA_LICENSE_PUBLIC_KEY__');
-      if (!desc || desc.writable) {
-        (
-          window as unknown as { __HESBA_LICENSE_PUBLIC_KEY__?: string }
-        ).__HESBA_LICENSE_PUBLIC_KEY__ = clean;
-      }
-    }
-  } catch {
-    // ignore frozen property error when server-injected
-  }
+  return true;
 }
 
+/**
+ * SECURITY (audit C-01): the server can no longer rotate the verification key at runtime.
+ * It only *reports* its key so the owner console can show it; a mismatch with the compiled-in
+ * key means the build must be recompiled with the new key — never silently retrusted.
+ */
 export async function refreshLicensePublicKeyFromServer(): Promise<string> {
   const current = getActiveLicensePublicKeyHex();
   if (typeof window === 'undefined') return current;
   const proto = window.location?.protocol || '';
   if (proto !== 'http:' && proto !== 'https:') return current;
   try {
-    const resp = await fetch('/api/license/public-key', { cache: 'no-store' });
+    // SECURITY (audit C-01): the endpoint now needs a signed-in owner token — report only, never
+    // trust, exactly as before.
+    const idToken = await firebaseAuth.currentUser?.getIdToken().catch(() => '') || '';
+    if (!idToken) return current;
+    const resp = await fetch('/api/license/public-key', {
+      cache: 'no-store',
+      headers: { Authorization: `Bearer ${idToken}` },
+    });
     if (!resp.ok) return current;
     const data = (await resp.json().catch(() => null)) as {
       ok?: boolean;
@@ -116,9 +114,11 @@ export async function refreshLicensePublicKeyFromServer(): Promise<string> {
       .trim()
       .toLowerCase()
       .replace(/[^0-9a-f]/g, '');
-    if (data?.ok && cleanPk.length === 64) {
-      setActiveLicensePublicKeyHex(cleanPk);
-      return cleanPk;
+    if (data?.ok && cleanPk.length === 64 && cleanPk !== current) {
+      console.warn(
+        'HESBA_LICENSE_KEY_MISMATCH: the server signing key differs from the compiled-in key. ' +
+          'Licenses signed with the new key will be rejected until this build is recompiled.'
+      );
     }
   } catch {
     // offline or unreachable
@@ -450,8 +450,12 @@ export function calculateExpiryDateFromDays(days: number | null): {
 }
 
 function computeClockChecksum(ts: number, serial: string): string {
-  const bytes = new TextEncoder().encode(`HESBA_CLK_V2::${serial}::${ts}`);
-  return bytesToHex(sha256(bytes)).slice(0, 16);
+  // SECURITY (audit C-02): the high-water mark used to be sealed with a plain SHA-256 of the
+  // timestamp, so a user could simply re-seal any earlier date in DevTools and roll the clock
+  // back for as long as they liked. It is now bound to the device serial AND to the internal
+  // secret, so only code holding both can produce a value this device will trust.
+  const bytes = new TextEncoder().encode(`HESBA_CLK_V3::${serial}::${ts}::${deriveDeviceSealHex('monotonic_clock')}`);
+  return bytesToHex(sha256(bytes)).slice(0, 32);
 }
 
 /**
@@ -479,7 +483,11 @@ export function checkAndRecordMonotonicClock(): {
       }
     }
 
-    const prevTs = raw ? (JSON.parse(raw)?.ts || 0) : 0;
+    // Only a value we could have sealed ourselves may raise the high-water mark; anything else
+    // (hand-edited, or sealed by an older build) is treated as "no record" and rebuilt.
+    const recordedTs = raw ? Number(JSON.parse(raw)?.ts || 0) : 0;
+    const prevTs =
+      raw && JSON.parse(raw)?.h === computeClockChecksum(recordedTs, serial) ? recordedTs : 0;
     const maxTs = Math.max(nowMs, prevTs);
     localStorage.setItem(
       MONOTONIC_CLOCK_STORAGE_KEY,
@@ -924,10 +932,17 @@ export function getSavedLicenseState(
   targetActivity?: BusinessActivityMode
 ): DeviceLicenseState {
   const deviceSerial = getOrCreateDeviceSerial();
+  // LICENSING (audit H-09): `general_commercial` is issued and signed as GYM, and it shares the
+  // gym catalogue (`INITIAL_GENERAL_COMMERCIAL_PRODUCTS === INITIAL_GYM_PRODUCTS`). It used to be
+  // normalised to `restaurant_cafe` here, so a gym account activated with a GYM key was read
+  // back as a *restaurant* record: the activation looked successful and then the licence
+  // silently vanished on next launch. It now resolves to the gym record it actually bills as.
   const normalizedTarget: BusinessActivityMode | undefined =
-    targetActivity === 'general_commercial' || targetActivity === 'both'
-      ? 'restaurant_cafe'
-      : targetActivity;
+    targetActivity === 'general_commercial'
+      ? 'gym_fitness'
+      : targetActivity === 'both'
+        ? 'restaurant_cafe'
+        : targetActivity;
 
   let savedRecord: CustomerLicenseRecord | null = null;
   let otherLicensedActivity: BusinessActivityMode | null = null;
@@ -1480,9 +1495,27 @@ export async function pullDeviceStateFromLocalBridge(): Promise<{
     let syncedAny = false;
     let resolvedMode: BusinessActivityMode | undefined = explicitSectorLock || undefined;
 
-    if (data.deviceSerial && typeof data.deviceSerial === 'string') {
-      localStorage.setItem(DEVICE_SERIAL_STORAGE_KEY, data.deviceSerial);
-      syncedAny = true;
+    // SECURITY (audit S-02): the local bridge used to overwrite the machine serial with any
+    // string, which turned `deviceSerial` into an editable license identity. Accept it only when
+    // it is a well-formed serial AND this terminal has no anchored identity yet.
+    const bridgeSerial =
+      data.deviceSerial && typeof data.deviceSerial === 'string'
+        ? data.deviceSerial.trim().toUpperCase()
+        : '';
+    if (/^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(bridgeSerial)) {
+      let hasAnchoredIdentity = false;
+      try {
+        const anchorRaw = localStorage.getItem(DEVICE_ANCHOR_STORAGE_KEY) || '';
+        const [anchoredSerial, anchoredTag] = anchorRaw.split('|');
+        hasAnchoredIdentity = Boolean(
+          anchoredSerial && anchoredTag === computeDeviceAnchorTag(anchoredSerial)
+        );
+      } catch {}
+      if (!hasAnchoredIdentity) {
+        localStorage.setItem(DEVICE_SERIAL_STORAGE_KEY, bridgeSerial);
+        mirrorDeviceSerialToAnchorStore(bridgeSerial);
+        syncedAny = true;
+      }
     }
     if (
       data.deviceLockedActivity &&

@@ -7,6 +7,11 @@ import {
   collectSectorHubsSnapshot,
   isSectorHubStorageKey,
 } from './sectorHubSync';
+import {
+  RECOVERY_ENVELOPE_PREFIX,
+  openBackupWithRecoveryKey,
+  sealBackupWithRecoveryKey,
+} from './securityEngine';
 
 /**
  * Generates a UTF-8 BOM CSV string of all products so Microsoft Excel opens Arabic text cleanly.
@@ -577,7 +582,10 @@ export function parseProductsFromCsv(
 /**
  * Exports all localStorage ERP keys and active state into a single timestamped JSON backup file.
  */
-export function downloadFullSystemBackup(extraMeta?: Record<string, unknown>): void {
+export function downloadFullSystemBackup(
+  extraMeta?: Record<string, unknown>,
+  recoveryKey?: string
+): void {
   const storageObj: Record<string, unknown> = {};
   const rawStorageObj: Record<string, string> = {};
 
@@ -618,13 +626,22 @@ export function downloadFullSystemBackup(extraMeta?: Record<string, unknown>): v
     extraMeta && typeof extraMeta.businessType === 'string'
       ? `-${extraMeta.businessType}`
       : '';
-  const blob = new Blob([JSON.stringify(backupData, null, 2)], {
-    type: 'application/json;charset=utf-8;',
+  // OWNER DECISION (recovery key): when a recovery key is supplied the whole file is sealed.
+  // Without this, the encrypted records inside are only openable by THIS device's serial.
+  const cleanRecoveryKey = String(recoveryKey || '').trim();
+  const isSealed = cleanRecoveryKey.length > 0;
+  const fileBody = isSealed
+    ? sealBackupWithRecoveryKey(JSON.stringify(backupData), cleanRecoveryKey)
+    : JSON.stringify(backupData, null, 2);
+  const blob = new Blob([fileBody], {
+    type: isSealed ? 'text/plain;charset=utf-8;' : 'application/json;charset=utf-8;',
   });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `hesba-erp-full-backup${actTag}-${new Date().toISOString().slice(0, 10)}.json`;
+  link.download = isSealed
+    ? `hesba-erp-sealed-backup${actTag}-${new Date().toISOString().slice(0, 10)}.hsbrec`
+    : `hesba-erp-full-backup${actTag}-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
@@ -634,13 +651,34 @@ export function downloadFullSystemBackup(extraMeta?: Record<string, unknown>): v
 /**
  * Restores a full JSON backup into localStorage and returns true if valid.
  */
-export function restoreFullSystemBackupFromJson(jsonText: string): {
+export function restoreFullSystemBackupFromJson(
+  jsonText: string,
+  recoveryKey?: string
+): {
   ok: boolean;
   keysRestored: number;
   message: string;
+  needsRecoveryKey?: boolean;
 } {
   try {
-    const parsed = JSON.parse(jsonText);
+    // OWNER DECISION (recovery key): a sealed backup opens on ANY machine with the key, and is
+    // refused (never half-restored) without it.
+    let payloadText = String(jsonText || '').trim();
+    if (payloadText.startsWith(RECOVERY_ENVELOPE_PREFIX)) {
+      const opened = openBackupWithRecoveryKey(payloadText, String(recoveryKey || ''));
+      if (opened === null) {
+        return {
+          ok: false,
+          keysRestored: 0,
+          needsRecoveryKey: true,
+          message: String(recoveryKey || '').trim()
+            ? 'مفتاح الاسترجاع غير صحيح أو الملف تم التلاعب به. لم يتم تعديل أي بيانات.'
+            : 'هذا الملف مُشفَّر بمفتاح استرجاع. أدخل مفتاح الاسترجاع (12 حرفاً) لفتحه.',
+        };
+      }
+      payloadText = opened;
+    }
+    const parsed = JSON.parse(payloadText);
     if (
       !parsed ||
       typeof parsed !== 'object' ||
@@ -668,7 +706,12 @@ export function restoreFullSystemBackupFromJson(jsonText: string): {
       const rawMap = parsed.rawStorage as Record<string, unknown>;
       for (const [key, rawVal] of Object.entries(rawMap)) {
         if (isAllowedKey(key) && typeof rawVal === 'string') {
-          localStorage.setItem(key, rawVal);
+          try {
+            localStorage.setItem(key, rawVal);
+          } catch {
+            // A damaged/quota-limited key must not abort the whole restore.
+            continue;
+          }
           keysRestored++;
           if (isSectorHubStorageKey(key)) restoredHubKeys.push(key);
         }
@@ -707,9 +750,16 @@ export function restoreFullSystemBackupFromJson(jsonText: string): {
     }
 
     if (parsed.hubs && typeof parsed.hubs === 'object') {
+      // rawStorage restores the exact on-disk envelope per key. Re-applying the decoded `hubs`
+      // map on top would rewrite those same keys from a possibly stale/foreign snapshot, so it
+      // is only used as a fallback for legacy backups that carry no raw strings.
       const appliedHubs = applySectorHubsSnapshot(
         parsed.hubs as Record<string, unknown>,
-        { merge: Boolean(parsed.rawStorage || parsed.storage), notify: true }
+        {
+          merge: Boolean(parsed.rawStorage) ? false : Boolean(parsed.storage),
+          skipExisting: Boolean(parsed.rawStorage),
+          notify: true,
+        }
       );
       keysRestored += appliedHubs.updatedKeys.length;
     } else if (restoredHubKeys.length > 0 && typeof window !== 'undefined') {

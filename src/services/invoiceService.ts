@@ -30,6 +30,66 @@ const INVOICE_SEQ_TERM_PREFIX = 'hisba_invoice_seq_v2_';
 const TERMINAL_CODE_STORAGE_KEY = 'hisba_terminal_code_v1';
 const SHIFT_SEQ_STORAGE_PREFIX = 'hisba_shift_seq_v1_';
 
+// Original sequence value restored when a reserved number never reaches the ledger.
+const pendingSequenceRestores = new Map<string, number>();
+
+function reserveSequenceValue(storageKey: string, reservedValue: number): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const previousRaw = parseInt(localStorage.getItem(storageKey) || '0', 10) || 0;
+    localStorage.setItem(storageKey, String(reservedValue));
+    // Only remember the FIRST pending reservation so nested re-tries stay consistent.
+    if (!pendingSequenceRestores.has(storageKey)) {
+      pendingSequenceRestores.set(storageKey, previousRaw);
+    }
+  } catch {
+    // ignore storage quota failure
+  }
+}
+
+function releaseSequenceValue(storageKey: string, reservedValue: number): void {
+  const previous = pendingSequenceRestores.get(storageKey);
+  if (previous === undefined) return;
+  pendingSequenceRestores.delete(storageKey);
+  try {
+    if (typeof localStorage === 'undefined') return;
+    const currentRaw = parseInt(localStorage.getItem(storageKey) || '0', 10) || 0;
+    // Do not clobber a newer reservation made by a parallel flow.
+    localStorage.setItem(storageKey, String(currentRaw === reservedValue ? previous : currentRaw));
+  } catch {
+    // ignore storage quota failure
+  }
+}
+
+/**
+ * Gives back the invoice number reserved by the last getNextSequentialInvoiceNumber() call when
+ * the sale was rejected afterwards (stock shortfall, DB write failure, user cancel). Without this
+ * the counter kept advancing and the ledger filled with gaps (SKIPPED invoice numbers).
+ */
+export function releaseReservedInvoiceNumber(orderNumber: string): void {
+  const trimmed = String(orderNumber || '').trim();
+  if (!trimmed) return;
+  const year = new Date().getFullYear();
+  for (const key of Array.from(pendingSequenceRestores.keys())) {
+    if (!key.startsWith(INVOICE_SEQ_TERM_PREFIX) || !key.startsWith(`${INVOICE_SEQ_TERM_PREFIX}${year}_`)) {
+      continue;
+    }
+    // Keys are `<prefix><year>_<terminal>[_<device>]`; the invoice number only carries the
+    // terminal part, so match the longest key segment that reproduces the order number.
+    const segments = key.slice(`${INVOICE_SEQ_TERM_PREFIX}${year}_`.length).split('_');
+    let matched = false;
+    for (let take = segments.length; take >= 1 && !matched; take -= 1) {
+      const suffix = segments.slice(0, take).join('_');
+      const pattern = new RegExp(`^${escapeRegExp(DEFAULT_STORE_CONFIG.invoicePrefix)}-${escapeRegExp(suffix)}-${year}-(\\d+)$`);
+      const match = pattern.exec(trimmed);
+      if (!match) continue;
+      releaseSequenceValue(key, parseInt(match[1], 10) || 0);
+      matched = true;
+    }
+    if (matched) return;
+  }
+}
+
 export function sanitizeTerminalCode(raw: string | undefined | null): string {
   const cleaned = String(raw || '')
     .trim()
@@ -54,6 +114,9 @@ export function getOrCreateTerminalPrefix(): string {
     if (typeof localStorage === 'undefined') {
       return 'T1';
     }
+    // OWNER DECISION: the code is generated ONCE and then pinned. Every later read returns the
+    // pinned value, so re-installing/re-opening the app can never mint a second terminal identity
+    // for the same machine (which was how two copies could share one invoice sequence).
     const existing = sanitizeTerminalCode(localStorage.getItem(TERMINAL_CODE_STORAGE_KEY));
     if (existing.length >= 2) {
       return existing;
@@ -107,13 +170,31 @@ function parseInvoiceSequence(orderNumber: string, year: number, terminalCode: s
   return 0;
 }
 
+// OWNER DECISION (invoice sequence across terminals): a terminal code that the operator never
+// pinned used to be derived from the local device id, so two copies of the same installation on
+// one PC could derive the same code AND read the same local counter — a duplicate invoice number.
+// The code is now pinned on first use (see getOrCreateTerminalPrefix) and the reservation is
+// stored per terminal AND per device, so an accidental second device can never replay a sequence.
+function deviceSequenceScope(): string {
+  try {
+    // sanitizeTerminalCode caps at 6 chars, so 'DEVICEA' would collapse into 'DEVICE' (and
+    // 'DEVICEB' too). The scope is hashed instead, giving a short, stable, collision-resistant tag.
+    const deviceId = String(localStorage.getItem('hisba_web_sync_device_id_v1') || '').trim();
+    const serial = String(localStorage.getItem('hisba_device_serial_v1') || '').trim();
+    const seed = deviceId || serial;
+    return seed ? deriveShortTerminalHash(`seq:${seed}`) : 'DEV';
+  } catch {
+    return 'DEV';
+  }
+}
+
 export function getNextSequentialInvoiceNumber(
   existingInvoices: readonly Invoice[],
   targetYear: number = new Date().getFullYear(),
   terminalCodeOverride?: string
 ): string {
   const terminalCode = sanitizeTerminalCode(terminalCodeOverride) || getOrCreateTerminalPrefix();
-  const storageKey = `${INVOICE_SEQ_TERM_PREFIX}${targetYear}_${terminalCode}`;
+  const storageKey = `${INVOICE_SEQ_TERM_PREFIX}${targetYear}_${terminalCode}_${deviceSequenceScope()}`;
   const legacyStorageKey = `${INVOICE_SEQ_STORAGE_PREFIX}${targetYear}`;
   let storedSequence = 0;
 
@@ -137,13 +218,7 @@ export function getNextSequentialInvoiceNumber(
 
   const nextSequence = Math.max(storedSequence, maxObservedSequence) + 1;
 
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(storageKey, String(nextSequence));
-    }
-  } catch {
-    // ignore storage quota failure
-  }
+  reserveSequenceValue(storageKey, nextSequence);
 
   return `${DEFAULT_STORE_CONFIG.invoicePrefix}-${terminalCode}-${targetYear}-${String(nextSequence).padStart(5, '0')}`;
 }
@@ -175,13 +250,7 @@ export function getNextSequentialShiftNumber(
 
   const nextSequence = Math.max(storedSequence, maxObservedSequence) + 1;
 
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(storageKey, String(nextSequence));
-    }
-  } catch {
-    // ignore storage quota failure
-  }
+  reserveSequenceValue(storageKey, nextSequence);
 
   return `${DEFAULT_STORE_CONFIG.shiftPrefix}-${targetYear}-${String(nextSequence).padStart(4, '0')}`;
 }
@@ -210,6 +279,8 @@ export interface BuildInvoiceParams {
   splitCashAmount?: number;
   splitCardAmount?: number;
   creditDueAmount?: number;
+  /** Store credit the customer redeemed on this invoice (owner decision: it is a liability). */
+  storeCreditRedeemedAmount?: number;
   aggregatorPlatform?: DeliveryAggregatorPlatform;
   aggregatorOrderReference?: string;
   virtualBrandId?: string;
@@ -344,6 +415,10 @@ export function buildCompletedInvoice(params: BuildInvoiceParams): Invoice {
       params.paymentMethod === 'split' ? roundMoney(params.splitCashAmount ?? 0) : undefined,
     splitCardAmount:
       params.paymentMethod === 'split' ? roundMoney(params.splitCardAmount ?? 0) : undefined,
+    storeCreditRedeemedAmount:
+      params.storeCreditRedeemedAmount && params.storeCreditRedeemedAmount > 0
+        ? roundMoney(params.storeCreditRedeemedAmount)
+        : undefined,
     creditDueAmount:
       params.paymentMethod === 'credit' ? roundMoney(params.creditDueAmount ?? 0) : undefined,
     printCount: 1,

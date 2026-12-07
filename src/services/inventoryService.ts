@@ -149,11 +149,48 @@ function updateProductBranchEntry(
       updatedAtIso: new Date().toISOString(),
     };
   }
+  if (branchId) {
+    return {
+      ...product,
+      stock: safeStock,
+      cost: safeCost,
+      branchStocks: nextBranchStocks,
+    };
+  }
+
+  // ACCOUNTING (audit H-04): a movement with no branch used to overwrite the product-level
+  // `stock` with ONE branch's figure and, worse, wrote that branch's cost as the product cost —
+  // money silently moved between branches. Without a branch the position can only be the sum of
+  // every branch, so derive it instead of trusting a caller that forgot the branch.
+  const branchEntries = Object.values(nextBranchStocks);
+  if (branchEntries.length > 0) {
+    const summedStock = branchEntries.reduce(
+      (sum, entry) => sum + Math.max(0, Number(entry?.stock) || 0),
+      0
+    );
+    const costedEntries = branchEntries.filter(
+      (entry) => (Number(entry?.stock) || 0) > 0 && Number(entry?.avgCost) >= 0
+    );
+    const costedQty = costedEntries.reduce((sum, entry) => sum + (Number(entry?.stock) || 0), 0);
+    const weightedCost =
+      costedQty > 0
+        ? costedEntries.reduce(
+            (sum, entry) => sum + (Number(entry?.stock) || 0) * (Number(entry?.avgCost) || 0),
+            0
+          ) / costedQty
+        : Number(product.cost) || 0;
+    return {
+      ...product,
+      stock: roundQuantity(summedStock),
+      cost: Math.round(weightedCost * 100) / 100,
+      branchStocks: nextBranchStocks,
+    };
+  }
+
   return {
     ...product,
     stock: safeStock,
     cost: safeCost,
-    ...(branchId ? { branchStocks: nextBranchStocks } : product.branchStocks ? { branchStocks: nextBranchStocks } : {}),
   };
 }
 
@@ -490,9 +527,18 @@ export function restoreStockFromRefund(params: {
     const nextProducts = params.products.map((product) => {
       const restoreQty = qtyToRestore.get(product.id) ?? 0;
       if (restoreQty <= 0) return product;
-      const nextStock = roundQuantity(product.stock + restoreQty);
+      // ACCOUNTING (audit H-05): the refund used to be added to the PRODUCT total, so returning a
+      // Cairo invoice grew Alexandria's availability. It now goes back to the branch that sold it.
+      const branchEntry = params.branchId ? product.branchStocks?.[params.branchId] : undefined;
+      const baseStock = branchEntry ? Number(branchEntry.stock) || 0 : product.stock;
+      const nextStock = roundQuantity(baseStock + restoreQty);
       const nextBatches = restoreBatches(product.batches, restoreQty, params.branchId);
-      const updated = updateProductBranchEntry(product, params.branchId, nextStock, product.cost);
+      const updated = updateProductBranchEntry(
+        product,
+        params.branchId,
+        nextStock,
+        branchEntry ? Number(branchEntry.avgCost) || product.cost : product.cost
+      );
       return {
         ...updated,
         ...(nextBatches ? { batches: nextBatches } : {}),
@@ -553,13 +599,16 @@ export function applyExchangeInventoryDelta(params: {
 
     for (const product of params.products) {
       const delta = deltaByProductId.get(product.id) ?? 0;
-      if (delta < 0 && product.stock + 0.0001 < Math.abs(delta)) {
+      if (delta >= 0) continue;
+      const branchEntry = params.branchId ? product.branchStocks?.[params.branchId] : undefined;
+      const availableStock = branchEntry ? Number(branchEntry.stock) || 0 : product.stock;
+      if (availableStock + 0.0001 < Math.abs(delta)) {
         return {
           ok: false,
           alreadyCommitted: false,
           nextProducts: rollbackStockSnapshot(previousSnapshot),
           previousSnapshot,
-          errorMessage: `الرصيد المتاح للصنف البديل "${product.nameEg}" هو ${product.stock} فقط ولا يكفي للاستبدال.`,
+          errorMessage: `الرصيد المتاح للصنف البديل "${product.nameEg}" هو ${availableStock} فقط ولا يكفي للاستبدال.`,
         };
       }
     }
@@ -567,7 +616,11 @@ export function applyExchangeInventoryDelta(params: {
     const nextProducts = params.products.map((product) => {
       const delta = deltaByProductId.get(product.id) ?? 0;
       if (delta === 0) return product;
-      const nextStock = Math.max(0, roundQuantity(product.stock + delta));
+      // ACCOUNTING (audit H-06): the exchange delta moved the product total while the availability
+      // check read that same total — both sides are now measured on the branch that is trading.
+      const branchEntry = params.branchId ? product.branchStocks?.[params.branchId] : undefined;
+      const baseStock = branchEntry ? Number(branchEntry.stock) || 0 : product.stock;
+      const nextStock = Math.max(0, roundQuantity(baseStock + delta));
       const nextBatches =
         delta < 0
           ? consumeBatchesFefo(product.batches, Math.abs(delta), params.branchId).nextBatches
@@ -704,26 +757,38 @@ export function applyPurchaseReceiptStock(
     const matched = aggMap.get(product.id);
     if (!matched || matched.quantity <= 0) return product;
 
-    const existingStock = Math.max(0, product.stock);
+    // The receipt lands in ONE branch, so the moving average must be computed against that
+    // branch's own stock/cost. Using the top-level `product.stock`/`product.cost` (which mirror
+    // whichever branch is currently projected) mixed one branch's quantity with another
+    // branch's valuation and produced a corrupted avgCost + inflated receiving stock.
+    const receiptBranch = options?.branchId;
+    const branchEntry =
+      receiptBranch && product.branchStocks && product.branchStocks[receiptBranch]
+        ? product.branchStocks[receiptBranch]
+        : undefined;
+    const existingStock = Math.max(
+      0,
+      roundQuantity(branchEntry ? Number(branchEntry.stock) || 0 : product.stock)
+    );
+    const existingCost = Math.max(0, branchEntry ? Number(branchEntry.avgCost) || 0 : product.cost);
     const nextStock = roundQuantity(existingStock + matched.quantity);
 
-    let nextCost = product.cost;
+    let nextCost = existingCost;
     if (matched.pricedQty > 0 && nextStock > 0) {
       const incomingAvgCost = matched.totalCostValue / matched.pricedQty;
-      const totalStockAfterPriced = existingStock + matched.quantity;
-      const totalVal = existingStock * Math.max(0, product.cost) + matched.quantity * incomingAvgCost;
-      nextCost = Math.round((totalVal / totalStockAfterPriced) * 100) / 100;
+      const totalVal = existingStock * existingCost + matched.quantity * incomingAvgCost;
+      nextCost = Math.round((totalVal / nextStock) * 100) / 100;
     }
 
     const hydratedLots = matched.lots.map((l) => ({
       ...l,
-      unitCost: l.unitCost > 0 ? l.unitCost : product.cost,
+      unitCost: l.unitCost > 0 ? l.unitCost : nextCost,
     }));
 
     const existingBatches = Array.isArray(product.batches) ? product.batches : [];
     const updated = updateProductBranchEntry(
       product,
-      options?.branchId,
+      receiptBranch,
       nextStock,
       nextCost
     );

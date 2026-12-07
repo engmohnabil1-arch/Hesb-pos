@@ -265,6 +265,44 @@ export function calculateProportionalRefundAmount(params: {
   return roundMoney(refundableItemsTotal * ratio);
 }
 
+/**
+ * Refund for a *subsequent* partial return on the same invoice.
+ *
+ * ACCOUNTING (audit M-14): the proportional refund above is correct for the first return, but it
+ * was reused for every later one, so returning 25% of a discounted invoice four times paid back
+ * more than the customer ever handed over. Each return now shares out the money that is still
+ * un-refunded, weighted by the *remaining* raw item value, and a full return of the remaining
+ * items settles the exact leftover — no rounding drift, no over-refund.
+ */
+export function calculateRemainingRefundAmount(params: {
+  orderTotal: number;
+  deliveryFee?: number;
+  itemsRawSubtotal: number;
+  alreadyRefundedAmount?: number;
+  returnedRawAmount: number;
+  remainingRawAmount: number;
+}): number {
+  const safeOrderTotal = roundMoney(Math.max(0, params.orderTotal));
+  const safeDelivery = roundMoney(Math.max(0, params.deliveryFee || 0));
+  const refundableItemsTotal = Math.max(0, subtractMoney(safeOrderTotal, safeDelivery));
+  const alreadyRefunded = Math.min(
+    refundableItemsTotal,
+    roundMoney(Math.max(0, params.alreadyRefundedAmount || 0))
+  );
+  const remainingRefundable = Math.max(0, subtractMoney(refundableItemsTotal, alreadyRefunded));
+  if (remainingRefundable <= 0) return 0;
+
+  const returnedRaw = roundMoney(Math.max(0, params.returnedRawAmount));
+  if (returnedRaw <= 0) return 0;
+
+  const remainingRaw = roundMoney(Math.max(0, params.remainingRawAmount));
+  // Returning everything that is left closes the invoice: hand back the exact remaining money.
+  if (remainingRaw <= 0 || returnedRaw >= remainingRaw) {
+    return remainingRefundable;
+  }
+  return roundMoney(remainingRefundable * (returnedRaw / remainingRaw));
+}
+
 export function calculateProportionalRefundBreakdown(params: {
   orderTotal: number;
   orderTaxAmount?: number;

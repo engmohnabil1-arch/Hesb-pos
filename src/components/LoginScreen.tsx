@@ -37,6 +37,56 @@ import { getLuxurySectorTheme } from '../utils/sectorLuxuryTheme';
 import { OfflineIndicator } from './PWAInstallButton';
 import type { WebStoreSyncSession } from '../utils/webStoreSync';
 import { ThemeModeToggle, UiColorMode } from './ui/SaasPrimitives';
+import { deriveDeviceSealHex } from '../utils/securityEngine';
+
+/**
+ * SECURITY (audit C-03): failed-attempt counter and lockout deadline for the login pad.
+ *
+ * Stored in `localStorage` (not `sessionStorage`) so that closing the tab is no longer a way to
+ * reset the lockout, and sealed with a device-bound MAC so that editing the value by hand is
+ * detected and treated as "still locked". Nothing secret is stored — only a count and a timestamp.
+ */
+const AUTH_THROTTLE_STORAGE_KEY = 'hisba_auth_throttle_v2';
+
+interface PersistedAuthThrottle {
+  failedAttempts: number;
+  lockoutUntilMs: number;
+}
+
+function computeAuthThrottleSeal(failedAttempts: number, lockoutUntilMs: number): string {
+  return deriveDeviceSealHex(
+    `auth_throttle::${failedAttempts}::${lockoutUntilMs}`
+  ).slice(0, 24);
+}
+
+function readPersistedAuthThrottle(): PersistedAuthThrottle {
+  try {
+    const raw = localStorage.getItem(AUTH_THROTTLE_STORAGE_KEY);
+    if (!raw) return { failedAttempts: 0, lockoutUntilMs: 0 };
+    const parsed = JSON.parse(raw) as Partial<PersistedAuthThrottle> & { seal?: string };
+    const fails = Math.max(0, Math.floor(Number(parsed.failedAttempts) || 0));
+    const until = Math.max(0, Math.floor(Number(parsed.lockoutUntilMs) || 0));
+    if (parsed.seal !== computeAuthThrottleSeal(fails, until)) {
+      // Someone edited the file to unlock themselves: keep them locked for a full hour and stop
+      // trusting the record until it expires.
+      return { failedAttempts: 12, lockoutUntilMs: Date.now() + 60 * 60 * 1000 };
+    }
+    return { failedAttempts: fails, lockoutUntilMs: until };
+  } catch {
+    return { failedAttempts: 0, lockoutUntilMs: 0 };
+  }
+}
+
+function writePersistedAuthThrottle(next: PersistedAuthThrottle): void {
+  try {
+    const fails = Math.max(0, Math.floor(Number(next.failedAttempts) || 0));
+    const until = Math.max(0, Math.floor(Number(next.lockoutUntilMs) || 0));
+    localStorage.setItem(
+      AUTH_THROTTLE_STORAGE_KEY,
+      JSON.stringify({ failedAttempts: fails, lockoutUntilMs: until, seal: computeAuthThrottleSeal(fails, until) })
+    );
+  } catch {}
+}
 
 interface LoginScreenProps {
   branches: Branch[];
@@ -226,7 +276,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   adminPin,
   managerPin = '',
   cashierPin = '',
-  defaultOpeningFloat = 500,
+  // ACCOUNTING (audit M-12): no assumed float. Whatever is not entered is simply zero, so the
+  // drawer's expected cash always equals what was really counted at the start of the shift.
+  defaultOpeningFloat = 0,
   cafeName,
   softwareBrandId = 'bunni_pro',
   businessType = 'restaurant_cafe',
@@ -286,7 +338,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   // Unified PIN State
   const [pinDigits, setPinDigits] = useState<string>('');
   const [openingFloatInput, setOpeningFloatInput] = useState<string>(
-    String(lockedOpeningFloat ?? defaultOpeningFloat ?? 500)
+    String(lockedOpeningFloat ?? defaultOpeningFloat ?? 0)
   );
 
   // Password-based manual login toggle (Optional modal or fallback for text password)
@@ -298,25 +350,17 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [isPinShaking, setIsPinShaking] = useState<boolean>(false);
 
-  // Brute-force & Rate Limiting Protection Engine
-  const [failedAttempts, setFailedAttempts] = useState<number>(() => {
-    try {
-      const saved = sessionStorage.getItem('hisba_auth_fails');
-      return saved ? parseInt(saved, 10) || 0 : 0;
-    } catch {
-      return 0;
-    }
-  });
+  // SECURITY (audit C-03): the counter used to live in `sessionStorage`, so the fastest brute
+  // force was simply "close the tab" — the lockout vanished with it. Attempts and the lockout
+  // deadline now persist across reloads, restarts and tab closes, sealed against hand editing.
+  const [failedAttempts, setFailedAttempts] = useState<number>(() =>
+    readPersistedAuthThrottle().failedAttempts
+  );
 
   const [lockoutRemaining, setLockoutRemaining] = useState<number>(() => {
-    try {
-      const until = sessionStorage.getItem('hisba_auth_lockout_until');
-      if (until) {
-        const diffSec = Math.ceil((parseInt(until, 10) - Date.now()) / 1000);
-        return diffSec > 0 ? diffSec : 0;
-      }
-    } catch {}
-    return 0;
+    const until = readPersistedAuthThrottle().lockoutUntilMs;
+    const diffSec = Math.ceil((until - Date.now()) / 1000);
+    return diffSec > 0 ? diffSec : 0;
   });
 
   // Countdown timer for lockout
@@ -325,9 +369,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
     const interval = setInterval(() => {
       setLockoutRemaining((prev) => {
         if (prev <= 1) {
-          try {
-            sessionStorage.removeItem('hisba_auth_lockout_until');
-          } catch {}
+          setFailedAttempts(0);
+          writePersistedAuthThrottle({ failedAttempts: 0, lockoutUntilMs: 0 });
           return 0;
         }
         return prev - 1;
@@ -346,36 +389,38 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   }, []);
 
   const resetAuthThrottle = useCallback(() => {
-    try {
-      sessionStorage.removeItem('hisba_auth_fails');
-      sessionStorage.removeItem('hisba_auth_lockout_until');
-    } catch {}
+    writePersistedAuthThrottle({ failedAttempts: 0, lockoutUntilMs: 0 });
     setFailedAttempts(0);
     setLockoutRemaining(0);
   }, []);
 
   const recordAuthFailure = useCallback(
     (failurePrefix: string) => {
-      const nextFails = failedAttempts + 1;
+      // Read back from storage rather than trusting the React value, so two tabs cannot each
+      // "start from zero" and hand an attacker double the guesses.
+      const nextFails = readPersistedAuthThrottle().failedAttempts + 1;
       setFailedAttempts(nextFails);
-      try {
-        sessionStorage.setItem('hisba_auth_fails', String(nextFails));
-      } catch {}
 
       if (nextFails >= 5) {
-        const penaltySeconds = nextFails >= 10 ? 300 : nextFails >= 7 ? 60 : 30;
-        const unlockAt = Date.now() + penaltySeconds * 1000;
-        try {
-          sessionStorage.setItem('hisba_auth_lockout_until', String(unlockAt));
-        } catch {}
+        // Escalating penalty, and it never decays on its own: one more wrong guess after the
+        // lockout expires costs 5 minutes, then 15, then an hour.
+        const penaltySeconds =
+          nextFails >= 12 ? 3600 : nextFails >= 9 ? 900 : nextFails >= 7 ? 300 : 60;
+        writePersistedAuthThrottle({
+          failedAttempts: nextFails,
+          lockoutUntilMs: Date.now() + penaltySeconds * 1000,
+        });
         setLockoutRemaining(penaltySeconds);
-        triggerError(`تم تجميد لوحة الدخول مؤقتاً لمدة ${penaltySeconds} ثانية لمنع هجمات التخمين`);
+        triggerError(
+          `تم تجميد لوحة الدخول مؤقتاً لمدة ${Math.round(penaltySeconds / 60)} دقيقة لمنع هجمات التخمين`
+        );
       } else {
+        writePersistedAuthThrottle({ failedAttempts: nextFails, lockoutUntilMs: 0 });
         const remainingAttempts = 5 - nextFails;
         triggerError(`${failurePrefix} — يتبقى ${remainingAttempts} محاولات قبل الإيقاف المؤقت`);
       }
     },
-    [failedAttempts, triggerError]
+    [triggerError]
   );
 
   // Quick cash float adder

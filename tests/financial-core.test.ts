@@ -12,6 +12,7 @@ import {
   calculateInstantExchangeDiff,
   calculateInvoiceTotals,
   calculatePartialRefundTotals,
+  calculateRemainingRefundAmount,
   calculateSplitPayment,
   multiplyMoney,
   percentOfMoney,
@@ -20,6 +21,8 @@ import {
 } from '../src/utils/money';
 import { calculateOrderTaxes } from '../src/utils/taxAndEInvoicingEngine';
 import {
+  claimFinalizedInvoiceId,
+  releaseFinalizedInvoiceIdClaim,
   calculateShiftExpectedSummary,
   clearActiveShiftSession,
   closeShiftSessionAndBuildZReport,
@@ -279,6 +282,24 @@ test('refunded invoices leave the drawer but stay in the refund totals', () => {
   assertMoney(r.totalShiftSales, 200, 'totalShiftSales');
 });
 
+test('store credit is booked as a liability, never as drawer cash (owner decision)', () => {
+  const r = shiftSummary(
+    [
+      // a cash sale where the customer paid 100 in credit from an earlier return
+      invoice({ id: 'a', total: 0, paymentMethod: 'cash', storeCreditRedeemedAmount: 100 }),
+      // the return that created 250 of credit: cash out, no cash in
+      invoice({ id: 'b', total: 0, paymentMethod: 'cash', storeCreditOpenedAmount: 250 }),
+    ],
+    500,
+    0
+  );
+  assertMoney(r.storeCreditOpenedTotal, 250, 'storeCreditOpenedTotal');
+  assertMoney(r.storeCreditRedeemedTotal, 100, 'storeCreditRedeemedTotal');
+  // Neither number may leak into the drawer: credit is not cash.
+  assertMoney(r.cashSales, 0, 'cashSales');
+  assertMoney(r.expectedCashInDrawer, 500, 'expectedCashInDrawer');
+});
+
 test('aggregator orders never enter the cashier drawer', () => {
   const r = shiftSummary(
     [
@@ -440,6 +461,77 @@ test('terminal-prefixed invoice numbers prevent offline cross-terminal collision
   assertEqual(cn1.orderNumber, 'CN-POS1-2026-00001', 'CN preserves POS1 terminal tag');
   assertEqual(cn2.orderNumber, 'CN-POS2-2026-00001', 'CN preserves POS2 terminal tag');
   assertEqual(cn1.orderNumber !== cn2.orderNumber, true, 'credit notes across terminals stay distinct');
+});
+
+test('a rejected sale gives its number back, and a second copy of the app cannot replay it (owner decision)', async () => {
+  const { getNextSequentialInvoiceNumber, releaseReservedInvoiceNumber } = await import(
+    '../src/services/invoiceService'
+  );
+  const store = new Map<string, string>();
+  const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  (globalThis as { localStorage?: Storage }).localStorage = {
+    get length() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+    getItem(k: string) {
+      return store.has(k) ? store.get(k)! : null;
+    },
+    key(idx: number) {
+      return Array.from(store.keys())[idx] ?? null;
+    },
+    removeItem(k: string) {
+      store.delete(k);
+    },
+    setItem(k: string, v: string) {
+      store.set(k, String(v));
+    },
+  };
+  try {
+    store.set('hisba_terminal_code_v1', 'POS1');
+    store.set('hisba_web_sync_device_id_v1', 'DEVICEA');
+
+    // 1. A rejected sale must not leave a hole in the legal invoice sequence.
+    const reserved = getNextSequentialInvoiceNumber([], 2026);
+    releaseReservedInvoiceNumber(reserved);
+    const afterRelease = getNextSequentialInvoiceNumber([], 2026);
+    assertEqual(afterRelease, reserved, 'rejected sale re-uses its own reserved number');
+    assertEqual(reserved, 'INV-POS1-2026-00001', 'first invoice of the year on this device');
+
+    // 2. Two copies of one installation (same terminal, different device id) write to different
+    //    sequence slots, so neither can replay (re-issue) the other's number.
+    const sequenceKeys = () =>
+      Array.from(store.keys()).filter((k) => k.startsWith('hisba_invoice_seq_v2_2026_POS1'));
+    const keysForDeviceA = sequenceKeys();
+
+    assertEqual(keysForDeviceA.length >= 1, true, 'device A created its own sequence slot');
+    assertEqual(
+      keysForDeviceA.some((k) => k === 'hisba_invoice_seq_v2_2026_POS1'),
+      false,
+      'the unscoped terminal counter is never written by one device'
+    );
+
+    store.set('hisba_web_sync_device_id_v1', 'DEVICEB');
+    const deviceB = getNextSequentialInvoiceNumber([], 2026);
+    assertEqual(deviceB, 'INV-POS1-2026-00001', 'device B starts fresh instead of replaying device A');
+    assertEqual(
+      sequenceKeys().length > keysForDeviceA.length,
+      true,
+      'device B reserves under a second, separate slot'
+    );
+
+    store.set('hisba_web_sync_device_id_v1', 'DEVICEA');
+    const deviceAAfter = getNextSequentialInvoiceNumber([], 2026);
+    assertEqual(deviceAAfter, 'INV-POS1-2026-00002', 'device A keeps its own running counter');
+  } finally {
+    if (prevStorage === undefined) {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    } else {
+      (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    }
+  }
 });
 
 test('card, wallet, and split collections reconcile both cash-outflow and non-cash partial refunds', () => {
@@ -644,6 +736,50 @@ test('cashier discount ceiling combines percentage discount and discretionary ca
   );
 });
 
+test('cashier discount ceiling is also enforced on the split-bill path', async () => {
+  const { executeSplitItemsSale } = await import('../src/services/posService');
+  const { resetCommittedTransactionLog } = await import('../src/services/inventoryService');
+  resetCommittedTransactionLog();
+
+  const splitProd = {
+    id: 'p-split-disc',
+    nameAr: 'كيكة',
+    nameEg: 'كيكة',
+    price: 200,
+    cost: 50,
+    stock: 20,
+    unit: 'قطعة',
+    category: 'dessert',
+  } as unknown as Product;
+
+  const res = executeSplitItemsSale({
+    isLicenseActivated: true,
+    existingInvoices: [],
+    products: [splitProd],
+    paidItems: [{ product: splitProd, quantity: 1 }],
+    branchName: 'الفرع الرئيسي',
+    branchId: 'b1',
+    taxNumber: '',
+    cashierName: 'كاشير',
+    userRole: 'cashier',
+    maxDiscountPercent: 10,
+    orderType: 'takeaway',
+    paymentMethod: 'cash',
+    discountPercent: 25, // above the 10% cashier ceiling
+    taxRatePercent: 0,
+    paidAmount: 150,
+    changeAmount: 0,
+    receiptSettings: { cafeName: 'اختبار' } as any,
+  });
+
+  assertEqual(res.ok, false, 'split-bill path rejects a discount above the cashier ceiling');
+  assertEqual(
+    res.ok ? false : Boolean(res.errorMessage?.includes('يتجاوز سقف صلاحية الكاشير')),
+    true,
+    'split-bill path returns the cashier ceiling message'
+  );
+});
+
 test('validateOrderStockAvailability checks branch-specific stock balances', async () => {
   const { validateOrderStockAvailability } = await import('../src/services/inventoryService');
   const prod = {
@@ -793,6 +929,96 @@ test('closeShiftSessionAndBuildZReport records shiftDurationHours and flags shor
     });
     assertEqual(typeof zReport.shiftDurationHours === 'number', true, 'shiftDurationHours populated');
     assertEqual(zReport.isShortShift, true, 'newly opened & closed shift flagged as short shift (< 15m)');
+  } finally {
+    if (prevStorage === undefined) {
+      delete (globalThis as { localStorage?: Storage }).localStorage;
+    } else {
+      (globalThis as { localStorage?: Storage }).localStorage = prevStorage;
+    }
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Progressive refunds on one invoice (audit M-14)
+// ---------------------------------------------------------------------------
+
+test('four quarter returns never pay back more than the invoice collected', () => {
+  // 100.00 of goods, 10% discount, 14% VAT -> customer paid 102.60.
+  const orderTotal = 102.6;
+  const remainingRaw = 100;
+  let refunded = 0;
+  for (let i = 0; i < 4; i += 1) {
+    const slice = calculateRemainingRefundAmount({
+      orderTotal,
+      itemsRawSubtotal: 100,
+      alreadyRefundedAmount: refunded,
+      returnedRawAmount: 25,
+      remainingRawAmount: remainingRaw - i * 25,
+    });
+    refunded = roundMoney(refunded + slice);
+  }
+  assertMoney(refunded, orderTotal, 'total refunded across four partial returns');
+});
+
+test('a full return of what is left settles the exact remaining money', () => {
+  const refund = calculateRemainingRefundAmount({
+    orderTotal: 102.6,
+    itemsRawSubtotal: 100,
+    alreadyRefundedAmount: 30,
+    returnedRawAmount: 70,
+    remainingRawAmount: 70,
+  });
+  assertMoney(refund, 72.6, 'remaining after an earlier 30.00 refund');
+});
+
+test('delivery fees are never refunded by a goods return', () => {
+  const refund = calculateRemainingRefundAmount({
+    orderTotal: 130,
+    deliveryFee: 20,
+    itemsRawSubtotal: 100,
+    alreadyRefundedAmount: 0,
+    returnedRawAmount: 100,
+    remainingRawAmount: 100,
+  });
+  assertMoney(refund, 110, 'collection minus the delivery fee');
+});
+
+test('a fully refunded invoice returns nothing more', () => {
+  const refund = calculateRemainingRefundAmount({
+    orderTotal: 102.6,
+    itemsRawSubtotal: 100,
+    alreadyRefundedAmount: 102.6,
+    returnedRawAmount: 25,
+    remainingRawAmount: 75,
+  });
+  assertMoney(refund, 0, 'nothing left to refund');
+});
+
+// ---------------------------------------------------------------------------
+// Duplicate-sale claim (audit M-13)
+// ---------------------------------------------------------------------------
+
+test('the same invoice id can only be claimed once', () => {
+  const prevStorage = (globalThis as { localStorage?: Storage }).localStorage;
+  const memory = new Map<string, string>();
+  (globalThis as { localStorage?: Storage }).localStorage = {
+    getItem: (k: string) => memory.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      memory.set(k, v);
+    },
+    removeItem: (k: string) => {
+      memory.delete(k);
+    },
+    clear: () => memory.clear(),
+    key: () => null,
+    length: 0,
+  } as Storage;
+  try {
+    assertEqual(claimFinalizedInvoiceId('inv-1'), true, 'first claim wins');
+    assertEqual(claimFinalizedInvoiceId('inv-1'), false, 'second claim refused');
+    assertEqual(claimFinalizedInvoiceId('inv-2'), true, 'a different invoice is unaffected');
+    releaseFinalizedInvoiceIdClaim('inv-1');
+    assertEqual(claimFinalizedInvoiceId('inv-1'), true, 'released claim can be retried');
   } finally {
     if (prevStorage === undefined) {
       delete (globalThis as { localStorage?: Storage }).localStorage;

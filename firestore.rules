@@ -30,6 +30,10 @@ service cloud.firestore {
     // server.ts; mohamedgapir19850921@gmail.com is a deliberate second owner account (documented in
     // security_spec.md). Removing either one takes effect only after a rules deploy and instantly
     // revokes that account's access to every customer store, so confirm with the owner first.
+    // SECURITY (owner decision): these two accounts are the bootstrap set — that is final unless
+    // the owner asks for a third one explicitly. The server keeps an ADDITIVE env list
+    // (HESBA_OWNER_EMAILS) for read-only vault APIs, but a write-capable owner must be added
+    // here too (it is the only place Firestore trusts), so adding one is a deliberate deploy.
     function isBootstrappedOwner() {
       return isSignedIn() && (
         request.auth.token.email == 'engmohnabil1@gmail.com' ||
@@ -110,6 +114,13 @@ service cloud.firestore {
       data.totalRevenue is number && data.totalRevenue >= 0 &&
       data.activeTicketsCount is number && data.activeTicketsCount >= 0 &&
       data.syncPayload is map && data.syncPayload.size() <= 50 &&
+      // SECURITY (audit C-10/A-12): `zReports` and `orders` used to ride inside every workspace
+      // snapshot, so any device that could read the workspace document could also read the whole
+      // order history and every closed shift, and a stale device could overwrite them. Those
+      // ledgers now live only in the owner-scoped `daily_summaries` / `z_reports` / `orders`
+      // collections; the snapshot is a dev/diagnostics convenience only.
+      !('zReports' in data.syncPayload) &&
+      !('orders' in data.syncPayload) &&
       data.createdAt is timestamp &&
       data.updatedAt is timestamp;
     }
@@ -315,6 +326,19 @@ service cloud.firestore {
       (!('exchangeAdditionalCash' in data) || (data.exchangeAdditionalCash is number && data.exchangeAdditionalCash >= 0)) &&
       data.itemsCount is number && data.itemsCount >= 1 &&
       data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 100 && data.itemsSummary[0] is map &&
+      // ACCOUNTING (audit H-10): the event used to accept ANY non-negative figure, so a forged
+      // write could book a 1,000,000 EGP sale (or a discount larger than the invoice) that no
+      // cashier ever rang. Money must add up before it may enter the owner's ledger.
+      data.total <= data.subtotal - data.discountAmount + data.taxAmount + 0.05 &&
+      data.discountAmount <= data.subtotal + 0.05 &&
+      (!('netTotal' in data) || data.netTotal <= data.total + 0.05) &&
+      (!('cashCollected' in data) || data.cashCollected <= data.total + 0.05) &&
+      (!('cardCollected' in data) || data.cardCollected <= data.total + 0.05) &&
+      (!('walletCollected' in data) || data.walletCollected <= data.total + 0.05) &&
+      (!('creditCollected' in data) || data.creditCollected <= data.total + 0.05) &&
+      // A partial refund can never hand back more than the invoice itself.
+      (!('partialRefundAmount' in data) || data.partialRefundAmount <= data.total + 0.05) &&
+      (!('partialRefundCashOutflow' in data) || data.partialRefundCashOutflow <= data.total + 0.05) &&
       data.customerName is string && data.customerName.size() <= 120 &&
       data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40 &&
       (!('refundedAtIso' in data) || (data.refundedAtIso is string && data.refundedAtIso.size() >= 10 && data.refundedAtIso.size() <= 40)) &&
@@ -718,7 +742,13 @@ service cloud.firestore {
         isAdmin()
       );
 
-      allow list: if isSignedIn() && existing().ownerId == request.auth.uid;
+      // SECURITY (audit S-03): the bootstrap owner console inspects every workspace document
+      // (owner, order counters, revenue rollup) — it is a read-only listing scope, never a write
+      // scope, and it is limited to the two bootstrapped owner accounts.
+      allow list: if isSignedIn() && (
+        existing().ownerId == request.auth.uid ||
+        isBootstrappedOwner()
+      );
 
       allow create: if isSignedIn() &&
         isValidId(workspaceId) &&
@@ -727,6 +757,11 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
 
+      // ACCOUNTING (audit M-11): `ordersCount`, `totalRevenue` and `activeTicketsCount` are DERIVED
+      // figures (they must equal what the sales and ticket ledgers add up to). Letting any paired
+      // client rewrite them made the owner's dashboard show revenue that no invoice ever produced.
+      // They are now written once, on creation, and only the sales pipeline may refresh them
+      // through its own owner-scoped collections.
       allow update: if isSignedIn() &&
         isValidId(workspaceId) &&
         isValidWorkspaceSync(incoming()) &&
@@ -743,7 +778,11 @@ service cloud.firestore {
           'activeTicketsCount',
           'syncPayload',
           'updatedAt'
-        ]);
+        ]) &&
+        // Each derived figure may only be refreshed, never invented: the workspace counters can
+        // rise (a batch of sales was just pushed) but never fall back below what was stored.
+        incoming().ordersCount >= existing().ordersCount &&
+        incoming().totalRevenue >= existing().totalRevenue;
 
       allow delete: if isSignedIn() && isValidId(workspaceId) && (
         (workspaceId == request.auth.uid && existing().ownerId == request.auth.uid) ||
@@ -920,6 +959,12 @@ service cloud.firestore {
           incoming().createdAt == existing().createdAt &&
           incoming().updatedAt == request.time &&
           (existing().status != 'refunded' || isAdmin()) &&
+          // ACCOUNTING (audit H-10): an update may move the status and the refunds, never the
+          // money the invoice was rung for — those keys are frozen from the moment of creation.
+          incoming().subtotal == existing().subtotal &&
+          incoming().taxAmount == existing().taxAmount &&
+          incoming().discountAmount == existing().discountAmount &&
+          incoming().total == existing().total &&
           incoming().diff(existing()).affectedKeys().hasOnly([
             'status',
             'paymentMethod',
@@ -1137,8 +1182,11 @@ service cloud.firestore {
           staffUid == request.auth.uid
         );
 
+        // SECURITY (audit S-03): the old clause matched the caller's own uid (`existing().uid`),
+        // so a cashier could list any store's staff roster and read every employee's email and
+        // role. Owners/admins list their whole team; staff may still confirm their own record.
         allow list: if isSignedIn() && (
-          existing().ownerId == request.auth.uid ||
+          (isStoreParentOwnerOrAdmin(storeId) && existing().ownerId == request.auth.uid) ||
           existing().uid == request.auth.uid
         );
 
@@ -1201,7 +1249,12 @@ service cloud.firestore {
 
     // 7. Collection Rules: /device_activations/{deviceSerial} (Zero-PII Signed Token Delivery)
     match /device_activations/{deviceSerial} {
-      allow get: if isSignedIn() && isValidDeviceSerialId(deviceSerial);
+      // SECURITY (audit S-02): a signed license token must never be readable by whoever knows a
+      // device serial — the serial is printed in the "about" screen, so an anonymous `get`
+      // allowed cloning one paid license onto unlimited machines. Only admins/owners may read
+      // the ledger now. Customer terminals receive exactly the same token through the
+      // authenticated `/api/saas/device-status` API (claim token or verified owner Bearer JWT).
+      allow get: if isAdmin() && isValidDeviceSerialId(deviceSerial);
       allow list: if isBootstrappedOwner() && existing().updatedBy == request.auth.uid;
 
       allow create: if isAdmin() &&

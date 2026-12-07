@@ -137,6 +137,34 @@ test('license PII reads require an admin', () => {
   assertEqual(/allow list: if isBootstrappedOwner\(\)/.test(licenses), true, 'list guarded');
 });
 
+test('device activation tokens are never readable by non-admins', () => {
+  // Audit S-02: an authenticated `get` by serial let anyone clone a paid license.
+  const activations = body('device_activations');
+  assertEqual(/allow get: if isAdmin\(\)/.test(activations), true, 'get guarded by isAdmin()');
+  assertEqual(/allow get: if isSignedIn\(\)/.test(activations), false, 'no bare isSignedIn() read');
+});
+
+test('workspace snapshot never carries the sales ledger or the closed-shift ledger', () => {
+  // Audit C-10/A-12: orders and z_reports already live in owner-scoped collections; shipping a
+  // second copy inside the shared workspace document leaked the ledger and let stale devices
+  // resurrect deleted records.
+  const helpers = RULES.slice(0, findBlock('workspaces').start);
+  const syncValidator = /function isValidWorkspaceSync\(data\) \{[\s\S]*?\n    \}/.exec(helpers)?.[0] || '';
+  assertEqual(syncValidator.length > 0, true, 'isValidWorkspaceSync found');
+  assertEqual(/!\('zReports' in data\.syncPayload\)/.test(syncValidator), true, 'zReports forbidden');
+  assertEqual(/!\('orders' in data\.syncPayload\)/.test(syncValidator), true, 'orders forbidden');
+});
+
+test('staff roster listing is scoped to the store owner, not the caller own uid', () => {
+  // Audit S-03: `existing().uid == request.auth.uid` let any signed-in user list /staff.
+  const staffBlock = body('staff/{staffUid}');
+  assertEqual(
+    /allow list: if isSignedIn\(\) && \(\s*\(isStoreParentOwnerOrAdmin\(storeId\)/.test(staffBlock),
+    true,
+    'list requires the parent store owner/admin'
+  );
+});
+
 test('store subcollections scope access to the parent store owner', () => {
   for (const path of ['daily_summaries', 'orders', 'z_reports', 'expenses', 'devices', 'audit_logs']) {
     assertEqual(

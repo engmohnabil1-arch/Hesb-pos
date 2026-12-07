@@ -36,6 +36,10 @@ export interface ShiftExpectedSummary {
   refundsTotal: number;
   refundsCount: number;
   creditNotesCount: number;
+  /** Credit opened by returns inside the shift (a liability, never cash). */
+  storeCreditOpenedTotal: number;
+  /** Credit redeemed on invoices inside the shift. */
+  storeCreditRedeemedTotal: number;
   totalShiftSales: number;
   expectedCashInDrawer: number;
   totalExpectedAllMethods: number;
@@ -126,6 +130,8 @@ export function calculateShiftExpectedSummary(params: {
   let aggregatorOrdersCount = 0;
   let sameShiftPartialCashOutflow = 0;
   let sameShiftPartialRefundTotal = 0;
+  let storeCreditOpenedTotal = 0;
+  let storeCreditRedeemedTotal = 0;
 
   for (const invoice of completedOrders) {
     const isAggregator = Boolean(
@@ -144,9 +150,28 @@ export function calculateShiftExpectedSummary(params: {
       continue;
     }
 
+    // `exchangeAdditionalCash` belongs to the cash drawer of an exchange invoice. It used to be
+    // booked as cash even when the extra was collected by card/Visa, inflating the expected cash.
     const exchangeExtraCash = Math.max(0, invoice.exchangeAdditionalCash || 0);
+    const exchangeTender = String(invoice.paymentMethod || 'cash');
     if (exchangeExtraCash > 0) {
-      cashSales = addMoney(cashSales, exchangeExtraCash);
+      if (exchangeTender === 'cash') {
+        cashSales = addMoney(cashSales, exchangeExtraCash);
+      } else if (exchangeTender === 'card') {
+        cardOnlySales = addMoney(cardOnlySales, exchangeExtraCash);
+      } else if (exchangeTender === 'instapay') {
+        instapayOnlySales = addMoney(instapayOnlySales, exchangeExtraCash);
+      } else if (exchangeTender === 'mada') {
+        madaSales = addMoney(madaSales, exchangeExtraCash);
+      } else if (exchangeTender === 'apple_pay') {
+        applePaySales = addMoney(applePaySales, exchangeExtraCash);
+      } else if (exchangeTender === 'stc_pay') {
+        stcPaySales = addMoney(stcPaySales, exchangeExtraCash);
+      } else if (exchangeTender === 'vodafone_cash' || exchangeTender === 'mobile_wallet') {
+        vodafoneCashSales = addMoney(vodafoneCashSales, exchangeExtraCash);
+      } else {
+        cashSales = addMoney(cashSales, exchangeExtraCash);
+      }
     }
     const partialCashOut = Math.max(0, invoice.partialRefundCashOutflow || 0);
     if (partialCashOut > 0) {
@@ -155,6 +180,16 @@ export function calculateShiftExpectedSummary(params: {
     const partialRefundAmt = Math.max(0, invoice.partialRefundAmount || 0);
     if (partialRefundAmt > 0) {
       sameShiftPartialRefundTotal = addMoney(sameShiftPartialRefundTotal, partialRefundAmt);
+    }
+    // OWNER DECISION (store_credit): credit opened by a return in this shift, and credit redeemed
+    // on an invoice in this shift. Both are liabilities moving, never cash in the drawer.
+    const creditOpened = Math.max(0, invoice.storeCreditOpenedAmount || 0);
+    if (creditOpened > 0) {
+      storeCreditOpenedTotal = addMoney(storeCreditOpenedTotal, creditOpened);
+    }
+    const creditRedeemed = Math.max(0, invoice.storeCreditRedeemedAmount || 0);
+    if (creditRedeemed > 0) {
+      storeCreditRedeemedTotal = addMoney(storeCreditRedeemedTotal, creditRedeemed);
     }
 
     const pm = invoice.paymentMethod;
@@ -186,10 +221,16 @@ export function calculateShiftExpectedSummary(params: {
       if (paidNow > 0) cashSales = addMoney(cashSales, paidNow);
       if (dueAmount > 0) creditSales = addMoney(creditSales, dueAmount);
     } else if (pm === 'split') {
-      const splitCash = Math.min(
-        invoice.total,
-        Math.max(0, invoice.splitCashAmount ?? roundMoney(invoice.total / 2))
-      );
+      // Never invent a 50/50 split: an invoice with no recorded split amounts is booked entirely
+      // on the cash side only when it was really paid in cash (legacy records), otherwise we
+      // would report cash that never entered the drawer.
+      const recordedSplitCash =
+        typeof invoice.splitCashAmount === 'number' && Number.isFinite(invoice.splitCashAmount)
+          ? invoice.splitCashAmount
+          : typeof invoice.splitCardAmount === 'number' && Number.isFinite(invoice.splitCardAmount)
+          ? subtractMoney(invoice.total, invoice.splitCardAmount)
+          : invoice.total;
+      const splitCash = Math.min(invoice.total, Math.max(0, recordedSplitCash));
       const splitCard =
         invoice.splitCardAmount !== undefined
           ? invoice.splitCardAmount
@@ -211,10 +252,13 @@ export function calculateShiftExpectedSummary(params: {
       priorShiftPartialRefundTotal,
       Math.max(0, pInv.partialRefundAmount || 0)
     );
-    priorShiftExchangeCashIn = addMoney(
-      priorShiftExchangeCashIn,
-      Math.max(0, pInv.exchangeAdditionalCash || 0)
-    );
+    // Only the cash tender actually enters the drawer; card/wallet exchanges are not cash-in.
+    if (String(pInv.paymentMethod || 'cash') === 'cash') {
+      priorShiftExchangeCashIn = addMoney(
+        priorShiftExchangeCashIn,
+        Math.max(0, pInv.exchangeAdditionalCash || 0)
+      );
+    }
   }
   if (priorShiftExchangeCashIn > 0) {
     cashSales = addMoney(cashSales, priorShiftExchangeCashIn);
@@ -304,6 +348,8 @@ export function calculateShiftExpectedSummary(params: {
     refundsTotal,
     refundsCount,
     creditNotesCount,
+    storeCreditOpenedTotal,
+    storeCreditRedeemedTotal,
     totalShiftSales,
     expectedCashInDrawer,
     totalExpectedAllMethods,

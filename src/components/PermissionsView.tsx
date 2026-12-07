@@ -512,6 +512,34 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     triggerSavedBanner();
   };
 
+  // OWNER DECISION (switchable caps): each limit below is a PERMISSION the owner can turn on or
+  // off. Off = no limit at all (the default the owner asked for).
+  const handleCashierLimitToggle = (
+    field:
+      | 'enforceMaxDiscount'
+      | 'enforceMaxStoreCredit'
+      | 'enforceStoreCreditValidity',
+    value: boolean
+  ) => {
+    handleToggle('cashier', field, value);
+  };
+
+  const handleCashierNumberChange = (
+    field: 'maxStoreCreditPercent' | 'storeCreditValidityDays',
+    value: number
+  ) => {
+    const updated = {
+      ...localPerms,
+      cashier: {
+        ...localPerms.cashier,
+        [field]: value,
+      },
+    };
+    setLocalPerms(updated);
+    onUpdatePermissions(updated);
+    triggerSavedBanner();
+  };
+
   const handleMaxDiscountChange = (val: number) => {
     const updated = {
       ...localPerms,
@@ -1570,6 +1598,112 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                   >
                     +1
                   </button>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-[180px]">
+                  <span className="text-[var(--md-sys-color-on-surface)] font-bold block text-xs sm:text-sm">
+                    مفتاح سقف نسبة الخصم
+                  </span>
+                  <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                    مقفول = الكاشير يخصم بدون سقف (زي المدير). مفتوح = السقف اللي فوق بيتطبق
+                  </span>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(localPerms.cashier.enforceMaxDiscount)}
+                    onChange={(e) => handleCashierLimitToggle('enforceMaxDiscount', e.target.checked)}
+                    className="sr-only peer"
+                  />
+                  <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
+                </label>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-[180px]">
+                  <span className="text-[var(--md-sys-color-on-surface)] font-bold block text-xs sm:text-sm">
+                    سقف نسبه السداد من رصيد الاستبدال (%)
+                  </span>
+                  <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                    اقصى نسبة من الفاتورة يدفعها العميل من رصيد المرتجعات. المفتاح مقفول = بدون حد
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  {localPerms.cashier.enforceMaxStoreCredit ? (
+                    <div className="flex items-center gap-1.5 bg-[var(--md-sys-color-surface-container-lowest)] p-1.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
+                      <input
+                        type="number"
+                        min="1"
+                        max="100"
+                        step="1"
+                        value={localPerms.cashier.maxStoreCreditPercent}
+                        onChange={(e) =>
+                          handleCashierNumberChange(
+                            'maxStoreCreditPercent',
+                            Math.min(100, Math.max(1, Number(e.target.value) || 1))
+                          )
+                        }
+                        className="w-16 text-center bg-transparent font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] focus:outline-none"
+                      />
+                      <span className="text-[var(--md-sys-color-on-surface-variant)] font-mono font-bold text-xs">%</span>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">بدون حد</span>
+                  )}
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(localPerms.cashier.enforceMaxStoreCredit)}
+                      onChange={(e) => handleCashierLimitToggle('enforceMaxStoreCredit', e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
+                  </label>
+                </div>
+              </div>
+
+              <div className="p-4 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-[180px]">
+                  <span className="text-[var(--md-sys-color-on-surface)] font-bold block text-xs sm:text-sm">
+                    صلاحية رصيد الاستبدال (ايام)
+                  </span>
+                  <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+                    بعد كام يوم الرصيد يبقى غير صالح. المفتاح مقفول = ما بينتهيش
+                  </span>
+                </div>
+                <div className="flex items-center gap-3">
+                  {localPerms.cashier.enforceStoreCreditValidity ? (
+                    <div className="flex items-center gap-1.5 bg-[var(--md-sys-color-surface-container-lowest)] p-1.5 rounded-2xl border border-[var(--md-sys-color-outline-variant)]">
+                      <input
+                        type="number"
+                        min="0"
+                        max="3650"
+                        step="1"
+                        value={localPerms.cashier.storeCreditValidityDays}
+                        onChange={(e) =>
+                          handleCashierNumberChange(
+                            'storeCreditValidityDays',
+                            Math.min(3650, Math.max(0, Number(e.target.value) || 0))
+                          )
+                        }
+                        className="w-16 text-center bg-transparent font-mono tabular-nums font-extrabold text-[var(--md-sys-color-on-surface)] focus:outline-none"
+                      />
+                      <span className="text-[var(--md-sys-color-on-surface-variant)] font-mono font-bold text-xs">يوم</span>
+                    </div>
+                  ) : (
+                    <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">ما بينتهيش</span>
+                  )}
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(localPerms.cashier.enforceStoreCreditValidity)}
+                      onChange={(e) => handleCashierLimitToggle('enforceStoreCreditValidity', e.target.checked)}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-emerald-600" />
+                  </label>
                 </div>
               </div>
             </div>

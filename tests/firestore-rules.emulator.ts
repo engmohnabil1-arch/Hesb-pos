@@ -522,6 +522,17 @@ async function main(): Promise<void> {
     await assertSucceeds(getDoc(doc(owner, 'device_activations', 'HSB-ABCD-1234')));
   });
 
+  // --- Audit S-02: a signed token must not be readable with a signed-in staff session ---
+  await test('device activation tokens are admin-only (no license cloning)', async () => {
+    const staffDb = testEnv
+      .authenticatedContext('staffCashier1', {
+        email: 'cashier1@example.com',
+        email_verified: true,
+      })
+      .firestore();
+    await assertFails(getDoc(doc(staffDb, 'device_activations', 'HSB-ABCD-1234')));
+  });
+
   await testEnv.cleanup();
 
   const total = passed + failures.length;

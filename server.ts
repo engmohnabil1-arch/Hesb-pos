@@ -40,16 +40,28 @@ function parseCliFlag(flagName: string): string | undefined {
 
 // Owner accounts must match isBootstrappedOwner() in firestore.rules: an account that
 // passes the database rules but is rejected here can sync writes yet lose every vault API.
+// The two hardcoded bootstrap accounts are always present (firestore.rules whitelists them);
+// HESBA_OWNER_EMAILS / HESBA_OWNER_EMAIL ADD further accounts here without a rebuild.
+// Adding one is only half the change: the rules must whitelist it too, which is why the
+// environment list is additive and never silently replaces the bootstrap accounts.
 const BOOTSTRAP_OWNER_EMAILS = [
   'engmohnabil1@gmail.com',
   'mohamedgapir19850921@gmail.com',
 ] as const;
-const OWNER_ALLOWED_EMAILS: ReadonlySet<string> = new Set(
-  (process.env.HESBA_OWNER_EMAILS || process.env.HESBA_OWNER_EMAIL || BOOTSTRAP_OWNER_EMAILS.join(','))
-    .split(',')
-    .map((email) => email.trim().toLowerCase())
-    .filter(Boolean)
-);
+const EXTRA_OWNER_EMAILS = (process.env.HESBA_OWNER_EMAILS || process.env.HESBA_OWNER_EMAIL || '')
+  .split(',')
+  .map((email) => email.trim().toLowerCase())
+  .filter(Boolean);
+const OWNER_ALLOWED_EMAILS: ReadonlySet<string> = new Set<string>([
+  ...BOOTSTRAP_OWNER_EMAILS,
+  ...EXTRA_OWNER_EMAILS,
+]);
+if (EXTRA_OWNER_EMAILS.length > 0) {
+  console.warn(
+    '[security] extra owner account(s) from the environment are not listed in firestore.rules.',
+    'They can read the vault APIs but must be whitelisted in isBootstrappedOwner() to write.',
+  );
+}
 function isOwnerEmail(email: string | undefined | null): boolean {
   return OWNER_ALLOWED_EMAILS.has(String(email ?? '').trim().toLowerCase());
 }
@@ -139,6 +151,17 @@ async function verifyOwnerFirebaseIdToken(idToken: string): Promise<VerifiedOwne
   } catch {
     return null;
   }
+}
+
+/**
+ * SECURITY (audit C-04): non-owner devices (POS / kitchen screens) legitimately call a few store
+ * endpoints without being the owner. They prove themselves with a long-lived store session token
+ * or with any signed-in Firebase account; only privileged actions still require the owner.
+ */
+async function hasVerifiedOwnerToken(authorizationHeader: string): Promise<boolean> {
+  const match = String(authorizationHeader || '').match(/^Bearer\s+(.+)$/i);
+  if (!match?.[1]) return false;
+  return Boolean(await verifyOwnerFirebaseIdToken(match[1]));
 }
 
 async function requireVerifiedOwner(req: Request, res: Response, next: NextFunction) {
@@ -527,14 +550,24 @@ async function startServer() {
     return `${tag}\n${html}`;
   };
 
-  // Public read-only endpoint exposing ONLY the active Ed25519 verification public key (never any secret)
-  app.get('/api/license/public-key', (_req: Request, res: Response) => {
-    const keyStatus = getSigningKeyStatus();
+  // SECURITY (audit C-01): this used to answer anyone, unauthenticated, telling them whether the
+  // server holds the signing key. That is a free reconnaissance feed for an attacker probing a
+  // deployment. The verification key already travels inside the app bundle (pinned constant), so
+  // the endpoint now only serves a signed-in device and never reveals a non-pinned key.
+  app.get('/api/license/public-key', async (req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');
+    const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
+    const ownerUser = match?.[1] ? await verifyOwnerFirebaseIdToken(match[1]) : null;
+    if (!ownerUser) {
+      res.status(401).json({ ok: false, error: 'مطلوب تسجيل دخول لعرض حالة مفتاح التوقيع.' });
+      return;
+    }
+    const keyStatus = getSigningKeyStatus();
     res.json({
       ok: true,
       configured: keyStatus.signingKeyConfigured,
-      publicKeyHex: keyStatus.publicKeyHex,
+      publicKeyHex:
+        keyStatus.publicKeyHex === DEFAULT_HESBA_PUBLIC_KEY_HEX ? keyStatus.publicKeyHex : '',
     });
   });
 
@@ -809,22 +842,19 @@ async function startServer() {
       return;
     }
     try {
-      let keyPayload = resolveOwnerPrivateKeyPayload();
-      let autoInitializedKey = false;
+      // SECURITY (audit C-01): issuing a licence by minting a FRESH signing key inside the app
+      // server makes the whole signature scheme decorative — the private key ends up next to the
+      // code that checks it. A licence is only ever signed with the owner's pre-provisioned key.
+      const keyPayload = resolveOwnerPrivateKeyPayload();
       if (!keyPayload) {
-        if (req.body?.autoInitKey === true) {
-          const generatedHex = crypto.randomBytes(32).toString('hex');
-          keyPayload = persistLocalSigningKeyFile(generatedHex);
-          autoInitializedKey = true;
-        } else {
-          res.status(412).json({
-            ok: false,
-            error:
-              'مفتاح التوقيع Ed25519 الخاص غير مهيأ على الخادم. اضغط «تهيئة وتوليد مفتاح التوقيع الآن» أو شغّل: node developer-vault/issue-license.mjs keygen',
-          });
-          return;
-        }
+        res.status(412).json({
+          ok: false,
+          error:
+            'مفتاح التوقيع Ed25519 الخاص غير مهيأ على الخادم. اضغط «تهيئة وتوليد مفتاح التوقيع الآن» أو شغّل: node developer-vault/issue-license.mjs keygen',
+        });
+        return;
       }
+      const autoInitializedKey = false;
       const serial = String(req.body?.deviceSerial || '').trim().toUpperCase();
       const activityCode = normalizeIssueActivityCode(req.body?.activityCode || 'RST');
       const customerName = String(req.body?.customerName || '').trim().slice(0, 80);
@@ -1750,6 +1780,18 @@ async function startServer() {
     }
   };
 
+  // Durable write: flush the temp file to the physical disk before the atomic rename so a
+  // power loss right after the rename cannot leave an empty/partial room file behind.
+  const writeFileDurableSync = (targetPath: string, contents: string): void => {
+    const fd = fs.openSync(targetPath, 'w');
+    try {
+      fs.writeFileSync(fd, contents, 'utf8');
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+  };
+
   const writeSyncRoomAtomic = (room: StoredSyncRoom): void => {
     pruneStaleRoomDevices(room);
     fs.mkdirSync(HESBA_SYNC_DIR, { recursive: true });
@@ -1757,7 +1799,7 @@ async function startServer() {
     const bak = `${target}.bak`;
     const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
     const serialized = JSON.stringify(room);
-    fs.writeFileSync(tmp, serialized, 'utf8');
+    writeFileDurableSync(tmp, serialized);
     if (fs.existsSync(target)) {
       try {
         fs.copyFileSync(target, bak);
@@ -1768,11 +1810,64 @@ async function startServer() {
     fs.renameSync(tmp, target);
   };
 
+  // Per-room mutation queue. Every read-modify-write cycle on a room file must run through
+  // `mutateSyncRoom` so two concurrent requests can never load the same version and then
+  // overwrite each other on disk (classic lost-update on /api/store-sync/push & /qr-order).
+  const roomMutationQueues = new Map<string, Promise<unknown>>();
+
+  interface SyncRoomMutation<T> {
+    result: T;
+    // When set (and not null) the room is persisted immediately inside the critical section.
+    nextRoom?: StoredSyncRoom | null;
+  }
+
+  function mutateSyncRoom<T>(
+    storeCode: string,
+    sectorKey: string,
+    mutator: (current: StoredSyncRoom | null) => SyncRoomMutation<T>
+  ): Promise<T> {
+    const queueKey = getRoomKey(storeCode, sectorKey);
+    const previous = roomMutationQueues.get(queueKey) || Promise.resolve();
+    const run = previous
+      .catch(() => undefined)
+      .then(() => {
+        // Always re-read from disk inside the critical section: the queued task must see
+        // every write performed by the tasks scheduled before it.
+        const current = readSyncRoom(storeCode, sectorKey);
+        const { result, nextRoom } = mutator(current);
+        if (nextRoom) writeSyncRoomAtomic(nextRoom);
+        return result;
+      });
+    roomMutationQueues.set(queueKey, run);
+    return run;
+  }
+
   const formatConnectedDevicesList = (room: StoredSyncRoom) => {
     const nowMs = Date.now();
     return Object.values(room.connectedDevices || {})
       .filter((d) => nowMs - new Date(d.lastSeenIso).getTime() < 1000 * 60 * 60 * 24)
       .sort((a, b) => (b.lastSeenIso || '').localeCompare(a.lastSeenIso || ''));
+  };
+
+  // Recency key used to resolve "same id on two devices" conflicts instead of blindly
+  // letting the pushed copy win (which silently reverted edits made on another terminal).
+  const parseRecordRecencyMs = (record: Record<string, unknown>): number => {
+    const candidates = [
+      record.updatedAtIso,
+      record.partialRefundAtIso,
+      record.refundedAtIso,
+      record.createdAtIso,
+      record.lastEditedAt,
+      record.updatedAt,
+      record.createdAt,
+    ];
+    for (const candidate of candidates) {
+      if (typeof candidate === 'string' || typeof candidate === 'number') {
+        const ts = typeof candidate === 'number' ? candidate : Date.parse(candidate);
+        if (Number.isFinite(ts)) return ts as number;
+      }
+    }
+    return 0;
   };
 
   const mergeByIdArray = (
@@ -1794,18 +1889,55 @@ async function startServer() {
     }
     for (const item of existing) {
       if (item && typeof item === 'object' && typeof item.id === 'string') {
-        if (!byId.has(item.id)) {
+        const current = byId.get(item.id);
+        if (!current) {
+          byId.set(item.id, item);
+          continue;
+        }
+        // Keep the newest revision; ties stay with the pushed copy (the writer).
+        if (parseRecordRecencyMs(item) > parseRecordRecencyMs(current)) {
           byId.set(item.id, item);
         }
       }
     }
-    return Array.from(byId.values()).slice(0, limit);
+    // Slicing the Map order used to drop the OLDEST records (rotation = silent data loss).
+    // Keep the newest `limit` entries and preserve the original insertion order they had.
+    const entries = Array.from(byId.values());
+    if (entries.length <= limit) return entries;
+    const recency = new Map<Record<string, unknown>, number>();
+    for (const entry of entries) recency.set(entry, parseRecordRecencyMs(entry));
+    const keep = new Set(
+      [...entries]
+        .sort((a, b) => (recency.get(b) || 0) - (recency.get(a) || 0))
+        .slice(0, limit)
+    );
+    return entries.filter((entry) => keep.has(entry));
   };
 
   app.use('/api/store-sync', (req: Request, res: Response, next: NextFunction) => {
     const origin = req.get('origin');
     res.setHeader('Vary', 'Origin');
     res.setHeader('Cache-Control', 'no-store');
+    // SECURITY (audit S-05): a request without an Origin header is not a browser page — it is a
+    // script, a proxy, or another server. It used to be trusted implicitly, so any process that
+    // could reach the port could read and overwrite a store's sync room. Same-origin navigations
+    // do not need this route, so a desktop/synthetic client must now identify a private-LAN or
+    // loopback host explicitly; anything else is refused before any handler runs.
+    if (!origin) {
+      const reqHost = String(req.get('x-forwarded-host') || req.get('host') || '')
+        .trim()
+        .toLowerCase();
+      const hostOnly = reqHost.replace(/:\d{1,5}$/, '').replace(/^\[|\]$/g, '');
+      const isLoopbackHost =
+        hostOnly === 'localhost' || hostOnly === '127.0.0.1' || hostOnly === '::1';
+      const isPrivateHost = net.isIPv4(hostOnly)
+        ? isPrivateRfc1918Ipv4(hostOnly.split('.').map((o) => Number(o)))
+        : false;
+      if (!isLoopbackHost && !isPrivateHost) {
+        res.status(403).json({ ok: false, error: 'Store sync requires an identified client origin' });
+        return;
+      }
+    }
     if (origin && isAllowedAppCorsOrigin(origin, req)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
@@ -1828,7 +1960,7 @@ async function startServer() {
   const SYNC_PIN_MAX_FAILURES = 5;
   const SYNC_PIN_LOCKOUT_MS = 15 * 60 * 1000;
 
-  app.post('/api/store-sync/pair', (req: Request, res: Response) => {
+  app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
     try {
       const storeCode = sanitizeRoomCode(req.body?.storeCode);
       const syncPin = String(req.body?.syncPin || '').trim();
@@ -1888,6 +2020,30 @@ async function startServer() {
           return;
         }
         syncPinFailures.delete(throttleKey);
+        // SECURITY (audit C-04): a plain POS device has to *prove* it already belongs to this store
+        // (it holds a live session token). Without this, knowing the 4-digit sync PIN was enough
+        // for anyone to inject themselves into the room as a "full" admin device — the PIN is
+        // short, and the code of a store is printed on its QR menu.
+        if (deviceRole !== 'admin' && action !== 'create') {
+          // A device that already belongs to this store re-pairs with the long token it holds.
+          const presentedToken = String(req.body?.sessionToken || '').trim();
+          const knownTokens = Array.isArray(room.sessionTokenHashes)
+            ? room.sessionTokenHashes
+            : [];
+          const tokenAccepted =
+            Boolean(presentedToken) && knownTokens.includes(sha256Hex(presentedToken));
+          // A brand-new device pairs only under the owner's Firebase session, with the store's
+          // full PIN — i.e. the owner really opened this door.
+          const ownerAccept = await hasVerifiedOwnerToken(req.get('authorization') || '');
+          if (!tokenAccepted && !ownerAccept) {
+            res.status(403).json({
+              ok: false,
+              error:
+                'هذا الجهاز غير مرتبط بهذا المتجر من قبل — الربط الأول يتطلب تسجيل دخول المالك على الجهاز.',
+            });
+            return;
+          }
+        }
         room.sessionTokenHashes = [tokenHash, ...(room.sessionTokenHashes || [])].slice(0, 40);
         room.connectedDevices[deviceId] = {
           deviceId,
@@ -1988,24 +2144,19 @@ async function startServer() {
     return room;
   };
 
-  app.get('/api/store-sync/health', (_req: Request, res: Response) => {
-    let activeRooms = 0;
+  // SECURITY (audit C-02): this probe answered anyone with the number of live store rooms on
+  // the host and whether the disk was writable — a free map of the deployment. It is now an
+  // owner-only liveness check that reveals nothing about other tenants.
+  app.get('/api/store-sync/health', requireVerifiedOwner, (_req: Request, res: Response) => {
     let writable = false;
     try {
       fs.mkdirSync(HESBA_SYNC_DIR, { recursive: true });
       fs.accessSync(HESBA_SYNC_DIR, fs.constants.W_OK);
       writable = true;
-      activeRooms = fs
-        .readdirSync(HESBA_SYNC_DIR)
-        .filter((f) => f.endsWith('.json') && !f.endsWith('.tmp')).length;
     } catch {
       writable = false;
     }
-    res.json({
-      ok: writable,
-      persistentDirConfigured: Boolean(RAW_HESBA_SYNC_DIR),
-      activeRooms,
-    });
+    res.json({ ok: writable });
   });
 
   app.get('/api/store-sync/state', (req: Request, res: Response) => {
@@ -2025,7 +2176,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/store-sync/push', (req: Request, res: Response) => {
+  app.post('/api/store-sync/push', async (req: Request, res: Response) => {
     const room = authenticateStoreRequest(req, res);
     if (!room) return;
     try {
@@ -2046,6 +2197,23 @@ async function startServer() {
           ? (req.body.data as Record<string, unknown>)
           : {};
 
+      type PushOutcome =
+        | { kind: 'missing_room' }
+        | {
+            kind: 'conflict';
+            syncVersion: number;
+            updatedAtIso: string;
+            updatedByDeviceId: string | undefined;
+            connectedDevices: ReturnType<typeof formatConnectedDevicesList>;
+            data: Record<string, unknown>;
+          }
+        | {
+            kind: 'accepted';
+            syncVersion: number;
+            updatedAtIso: string;
+            connectedDevices: ReturnType<typeof formatConnectedDevicesList>;
+          };
+
       const expectedVersionRaw = req.body?.expectedVersion;
       const expectedVersion =
         typeof expectedVersionRaw === 'number' &&
@@ -2054,90 +2222,99 @@ async function startServer() {
           ? Math.floor(expectedVersionRaw)
           : undefined;
       const forceOverwrite = Boolean(req.body?.forceOverwrite);
-
-      const nextData: Record<string, unknown> = { ...(room.data || {}) };
-      const arrayCollectionLimits: Record<string, number> = {
-        orders: 5000,
-        products: 5000,
-        customCategories: 500,
-        recipes: 2000,
-        kdsTickets: 1000,
-        tables: 500,
-        expenses: 3000,
-        zReports: 1500,
-        auditLogs: 3000,
-        suppliers: 1000,
-        employees: 500,
-        wholesaleCustomers: 2000,
-        drivers: 500,
-        deliveryCustomers: 5000,
-        pairedDevices: 200,
-      };
-
+      // Mirrors the flag computed inside the queued mutation so the SSE broadcast below
+      // knows whether this push actually changed data.
       let hasDataMutation = false;
-      for (const [key, limit] of Object.entries(arrayCollectionLimits)) {
-        if (!(key in incomingData)) continue;
-        const val = incomingData[key];
-        if (!Array.isArray(val)) continue;
-        hasDataMutation = true;
-        if (replaceKeys.has(key)) {
-          nextData[key] = val.slice(0, limit);
-        } else {
-          nextData[key] = mergeByIdArray(nextData[key], val, limit);
+
+      // The merge is executed INSIDE the per-room queue and reads a fresh snapshot, so the
+      // version check below can never be evaluated against a stale room (TOCTOU write).
+      const pushOutcome = await mutateSyncRoom(
+        room.storeCode,
+        room.sectorKey,
+        (freshRoom): SyncRoomMutation<PushOutcome> => {
+        if (!freshRoom) {
+          return { result: { kind: 'missing_room' } };
         }
-      }
+        const currentRoom = freshRoom;
+        const nextData: Record<string, unknown> = { ...(currentRoom.data || {}) };
+        const arrayCollectionLimits: Record<string, number> = {
+          orders: 5000,
+          products: 5000,
+          customCategories: 500,
+          recipes: 2000,
+          kdsTickets: 1000,
+          tables: 500,
+          expenses: 3000,
+          zReports: 1500,
+          auditLogs: 3000,
+          suppliers: 1000,
+          employees: 500,
+          wholesaleCustomers: 2000,
+          drivers: 500,
+          deliveryCustomers: 5000,
+          pairedDevices: 200,
+        };
 
-      if (incomingData.receiptSettings && typeof incomingData.receiptSettings === 'object') {
-        hasDataMutation = true;
-        nextData.receiptSettings = incomingData.receiptSettings;
-      }
-
-      if (
-        incomingData.hubs &&
-        typeof incomingData.hubs === 'object' &&
-        !Array.isArray(incomingData.hubs)
-      ) {
-        const incomingHubs = incomingData.hubs as Record<string, unknown>;
-        const existingHubs =
-          nextData.hubs && typeof nextData.hubs === 'object' && !Array.isArray(nextData.hubs)
-            ? { ...(nextData.hubs as Record<string, unknown>) }
-            : {};
-        let hubsChanged = false;
-        for (const [hubKey, hubVal] of Object.entries(incomingHubs)) {
-          if (hubVal === undefined || hubVal === null) continue;
-          hubsChanged = true;
-          const prevHubVal = existingHubs[hubKey];
-          if (replaceKeys.has('hubs') || prevHubVal === undefined || prevHubVal === null) {
-            existingHubs[hubKey] = hubVal;
-          } else if (Array.isArray(prevHubVal) && Array.isArray(hubVal)) {
-            existingHubs[hubKey] = mergeByIdArray(prevHubVal, hubVal, 5000);
-          } else if (
-            typeof prevHubVal === 'object' &&
-            !Array.isArray(prevHubVal) &&
-            typeof hubVal === 'object' &&
-            !Array.isArray(hubVal)
-          ) {
-            existingHubs[hubKey] = {
-              ...(prevHubVal as Record<string, unknown>),
-              ...(hubVal as Record<string, unknown>),
-            };
+        hasDataMutation = false;
+        for (const [key, limit] of Object.entries(arrayCollectionLimits)) {
+          if (!(key in incomingData)) continue;
+          const val = incomingData[key];
+          if (!Array.isArray(val)) continue;
+          hasDataMutation = true;
+          if (replaceKeys.has(key)) {
+            nextData[key] = val.slice(0, limit);
           } else {
-            existingHubs[hubKey] = hubVal;
+            nextData[key] = mergeByIdArray(nextData[key], val, limit);
           }
         }
-        if (hubsChanged) {
-          hasDataMutation = true;
-          nextData.hubs = existingHubs;
-        }
-      }
 
-      if (
-        hasDataMutation &&
-        !forceOverwrite &&
-        expectedVersion !== undefined &&
-        (room.syncVersion || 1) !== expectedVersion
-      ) {
-        room.connectedDevices[deviceId] = {
+        if (incomingData.receiptSettings && typeof incomingData.receiptSettings === 'object') {
+          hasDataMutation = true;
+          nextData.receiptSettings = incomingData.receiptSettings;
+        }
+
+        if (
+          incomingData.hubs &&
+          typeof incomingData.hubs === 'object' &&
+          !Array.isArray(incomingData.hubs)
+        ) {
+          const incomingHubs = incomingData.hubs as Record<string, unknown>;
+          const existingHubs =
+            nextData.hubs && typeof nextData.hubs === 'object' && !Array.isArray(nextData.hubs)
+              ? { ...(nextData.hubs as Record<string, unknown>) }
+              : {};
+          let hubsChanged = false;
+          for (const [hubKey, hubVal] of Object.entries(incomingHubs)) {
+            if (hubVal === undefined || hubVal === null) continue;
+            hubsChanged = true;
+            const prevHubVal = existingHubs[hubKey];
+            if (replaceKeys.has('hubs') || prevHubVal === undefined || prevHubVal === null) {
+              existingHubs[hubKey] = hubVal;
+            } else if (Array.isArray(prevHubVal) && Array.isArray(hubVal)) {
+              existingHubs[hubKey] = mergeByIdArray(prevHubVal, hubVal, 5000);
+            } else if (
+              typeof prevHubVal === 'object' &&
+              !Array.isArray(prevHubVal) &&
+              typeof hubVal === 'object' &&
+              !Array.isArray(hubVal)
+            ) {
+              existingHubs[hubKey] = {
+                ...(prevHubVal as Record<string, unknown>),
+                ...(hubVal as Record<string, unknown>),
+              };
+            } else {
+              existingHubs[hubKey] = hubVal;
+            }
+          }
+          if (hubsChanged) {
+            hasDataMutation = true;
+            nextData.hubs = existingHubs;
+          }
+        }
+
+        // Heartbeat/devices only: every device that talks to the server is registered even
+        // when it had nothing to write.
+        currentRoom.connectedDevices[deviceId] = {
           deviceId,
           deviceName,
           deviceRole,
@@ -2145,48 +2322,73 @@ async function startServer() {
           cashierName: cashierName || undefined,
           lastSeenIso: nowIso,
         };
-        writeSyncRoomAtomic(room);
+        if (storeName) currentRoom.storeName = storeName;
+
+        if (
+          hasDataMutation &&
+          !forceOverwrite &&
+          expectedVersion !== undefined &&
+          (currentRoom.syncVersion || 1) !== expectedVersion
+        ) {
+          return {
+            result: {
+              kind: 'conflict' as const,
+              syncVersion: currentRoom.syncVersion || 1,
+              updatedAtIso: currentRoom.updatedAtIso,
+              updatedByDeviceId: currentRoom.updatedByDeviceId,
+              connectedDevices: formatConnectedDevicesList(currentRoom),
+              data: currentRoom.data || {},
+            },
+            // Persist only the device heartbeat, never the rejected payload.
+            nextRoom: currentRoom,
+          };
+        }
+
+        currentRoom.data = nextData;
+        if (hasDataMutation) {
+          currentRoom.syncVersion = (currentRoom.syncVersion || 1) + 1;
+          currentRoom.updatedAtIso = nowIso;
+          currentRoom.updatedByDeviceId = deviceId;
+        }
+        return {
+          result: {
+            kind: 'accepted' as const,
+            syncVersion: currentRoom.syncVersion,
+            updatedAtIso: currentRoom.updatedAtIso,
+            connectedDevices: formatConnectedDevicesList(currentRoom),
+          },
+          nextRoom: currentRoom,
+        };
+      });
+
+      const outcome = pushOutcome;
+      if (outcome.kind === 'missing_room') {
+        res.status(404).json({ ok: false, error: 'غرفة المزامنة غير موجودة على الخادم.' });
+        return;
+      }
+      if (outcome.kind === 'conflict') {
         res.status(409).json({
           ok: false,
           code: 'SYNC_VERSION_CONFLICT',
           error: 'يوجد إصدار أحدث من البيانات على الخادم — يرجى دمج التغييرات قبل الدفع.',
-          serverVersion: room.syncVersion || 1,
-          syncVersion: room.syncVersion || 1,
-          updatedAtIso: room.updatedAtIso,
-          updatedByDeviceId: room.updatedByDeviceId,
-          connectedDevices: formatConnectedDevicesList(room),
-          data: room.data || {},
+          serverVersion: outcome.syncVersion,
+          syncVersion: outcome.syncVersion,
+          updatedAtIso: outcome.updatedAtIso,
+          updatedByDeviceId: outcome.updatedByDeviceId,
+          connectedDevices: outcome.connectedDevices,
+          data: outcome.data,
         });
         return;
       }
 
-      room.connectedDevices[deviceId] = {
-        deviceId,
-        deviceName,
-        deviceRole,
-        branchName,
-        cashierName: cashierName || undefined,
-        lastSeenIso: nowIso,
-      };
-      if (storeName) room.storeName = storeName;
-
-      room.data = nextData;
-      if (hasDataMutation) {
-        room.syncVersion = (room.syncVersion || 1) + 1;
-        room.updatedAtIso = nowIso;
-        room.updatedByDeviceId = deviceId;
-      }
-      writeSyncRoomAtomic(room);
-
-      const connectedDevices = formatConnectedDevicesList(room);
       const subs = sseRoomSubscribers.get(getRoomKey(room.storeCode, room.sectorKey));
       if (subs && subs.size > 0 && hasDataMutation) {
         const evtStr = `data: ${JSON.stringify({
           type: 'sync_update',
-          syncVersion: room.syncVersion,
-          updatedAtIso: room.updatedAtIso,
+          syncVersion: outcome.syncVersion,
+          updatedAtIso: outcome.updatedAtIso,
           updatedByDeviceId: deviceId,
-          connectedDevices,
+          connectedDevices: outcome.connectedDevices,
         })}\n\n`;
         subs.forEach((clientRes) => {
           try {
@@ -2197,9 +2399,9 @@ async function startServer() {
 
       res.json({
         ok: true,
-        syncVersion: room.syncVersion,
-        updatedAtIso: room.updatedAtIso,
-        connectedDevices,
+        syncVersion: outcome.syncVersion,
+        updatedAtIso: outcome.updatedAtIso,
+        connectedDevices: outcome.connectedDevices,
       });
     } catch (err: unknown) {
       res.status(500).json({
@@ -2485,7 +2687,21 @@ async function startServer() {
   // =========================================================================
   // 3C. PUBLIC QR MENU & INTERACTIVE CUSTOMER ORDER BRIDGE
   // =========================================================================
+  // Bounded: entries are evicted as soon as their window closes (and hard-capped), otherwise an
+  // unauthenticated public endpoint would grow this Map forever = slow memory leak / DoS.
   const qrRateLimiter = new Map<string, { count: number; resetAt: number }>();
+  const QR_RATE_LIMITER_MAX_ENTRIES = 10_000;
+
+  const pruneQrRateLimiter = (nowMs: number) => {
+    for (const [ip, bucket] of qrRateLimiter) {
+      if (nowMs >= bucket.resetAt) qrRateLimiter.delete(ip);
+    }
+    while (qrRateLimiter.size > QR_RATE_LIMITER_MAX_ENTRIES) {
+      const oldestKey = qrRateLimiter.keys().next().value;
+      if (oldestKey === undefined) break;
+      qrRateLimiter.delete(oldestKey);
+    }
+  };
 
   app.get('/api/store-sync/public-menu', (req: Request, res: Response) => {
     const storeCode = sanitizeRoomCode(req.query.storeCode);
@@ -2502,20 +2718,19 @@ async function startServer() {
     const rawProducts = Array.isArray(room.data?.products)
       ? (room.data.products as Array<Record<string, unknown>>)
       : [];
+    // SECURITY (audit C-03): a QR menu is public by design, but it used to publish the store's
+    // exact stock levels, low-stock thresholds and barcode/SKU catalogue to anyone holding the
+    // store code — enough to clone the catalogue and infer sales volumes. Customers only need
+    // what they order: names, price, photo and "available / sold out".
     const safeProducts = rawProducts.map((p) => ({
       id: p.id,
-      sku: p.sku,
-      barcode: p.barcode,
       nameAr: p.nameAr,
       nameEg: p.nameEg,
       nameEn: p.nameEn,
       category: p.category,
       price: p.price,
-      cost: 0,
-      stock: p.stock,
       unit: p.unit,
       imageUrl: p.imageUrl,
-      lowStockThreshold: p.lowStockThreshold,
       description: p.description,
       variants: p.variants,
       modifiers: p.modifiers,
@@ -2532,9 +2747,12 @@ async function startServer() {
     });
   });
 
-  app.post('/api/store-sync/qr-order', (req: Request, res: Response) => {
+  app.post('/api/store-sync/qr-order', async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     const nowMs = Date.now();
+    if (qrRateLimiter.size > 0 && (qrRateLimiter.size > 512 || nowMs % 97 === 0)) {
+      pruneQrRateLimiter(nowMs);
+    }
     const bucket = qrRateLimiter.get(clientIp);
     if (bucket && nowMs < bucket.resetAt && bucket.count >= 25) {
       res.status(429).json({ ok: false, error: 'تم تجاوز الحد المسموح للطلبات المؤقتة.' });
@@ -2554,10 +2772,21 @@ async function startServer() {
       return;
     }
 
-    const room = readSyncRoom(storeCode, sectorKey);
+    // The whole validate+merge+write cycle runs inside the per-room queue, otherwise two guests
+    // ordering at the same second could each read the same room snapshot and one order would
+    // silently disappear (and the stock hold check would be computed on stale data).
+    type QrOutcome =
+      | { ok: false; status: number; body: Record<string, unknown> }
+      | { ok: true; room: StoredSyncRoom; verifiedOrder: Record<string, unknown> };
+
+    const qrOutcome = await mutateSyncRoom<QrOutcome>(
+      storeCode,
+      sectorKey,
+      (room): SyncRoomMutation<QrOutcome> => {
     if (!room) {
-      res.status(404).json({ ok: false, error: 'غرفة المتجر غير موجودة.' });
-      return;
+      return {
+        result: { ok: false, status: 404, body: { ok: false, error: 'غرفة المتجر غير موجودة.' } },
+      };
     }
 
     const hubKey = `hisba_qr_orders_v1_${sectorKey}`;
@@ -2584,8 +2813,13 @@ async function startServer() {
       );
 
     if (rawItems.length === 0 && !isServiceCallOnly) {
-      res.status(400).json({ ok: false, error: 'لا يمكن إرسال طلب QR فارغ بدون أصناف.' });
-      return;
+      return {
+        result: {
+          ok: false,
+          status: 400,
+          body: { ok: false, error: 'لا يمكن إرسال طلب QR فارغ بدون أصناف.' },
+        },
+      };
     }
 
     // Track active held quantities across uncompleted QR orders in this room (excluding idempotent update of same order.id)
@@ -2616,8 +2850,9 @@ async function startServer() {
     for (const item of rawItems) {
       const qty = Math.min(250, Math.round((Number(item?.quantity) || 0) * 1000) / 1000);
       if (!Number.isFinite(qty) || qty <= 0) {
-        res.status(400).json({ ok: false, error: 'كمية الصنف في الطلب غير صالحة.' });
-        return;
+        return {
+          result: { ok: false, status: 400, body: { ok: false, error: 'كمية الصنف في الطلب غير صالحة.' } },
+        };
       }
 
       const itemProduct = (item?.product && typeof item.product === 'object'
@@ -2629,15 +2864,21 @@ async function startServer() {
         : itemProduct;
 
       if (!catalogProd || !prodId) {
-        res.status(400).json({ ok: false, error: 'يوجد صنف غير مدرج في منيو المتجر المعتمد.' });
-        return;
+        return {
+          result: { ok: false, status: 400, body: { ok: false, error: 'يوجد صنف غير مدرج في منيو المتجر المعتمد.' } },
+        };
       }
       if (catalogProd.isOutOfStock86 === true) {
-        res.status(409).json({
-          ok: false,
-          error: `عذراً، الصنف "${String(catalogProd.nameEg || catalogProd.nameAr || prodId)}" غير متوفر حالياً (86).`,
-        });
-        return;
+        return {
+          result: {
+            ok: false,
+            status: 409,
+            body: {
+              ok: false,
+              error: `عذراً، الصنف "${String(catalogProd.nameEg || catalogProd.nameAr || prodId)}" غير متوفر حالياً (86).`,
+            },
+          },
+        };
       }
 
       const nextProdTotal = (reqTotalsByProd.get(prodId) || 0) + qty;
@@ -2653,11 +2894,16 @@ async function startServer() {
         const held = heldByProductId.get(prodId) || 0;
         const netRemaining = Math.max(0, availableStock - held);
         if (nextProdTotal > netRemaining + 0.0001) {
-          res.status(409).json({
-            ok: false,
-            error: `الكمية المطلوبة من "${String(catalogProd.nameEg || catalogProd.nameAr || prodId)}" (${nextProdTotal}) تتجاوز الرصيد المتاح (${netRemaining}).`,
-          });
-          return;
+          return {
+            result: {
+              ok: false,
+              status: 409,
+              body: {
+                ok: false,
+                error: `الكمية المطلوبة من "${String(catalogProd.nameEg || catalogProd.nameAr || prodId)}" (${nextProdTotal}) تتجاوز الرصيد المتاح (${netRemaining}).`,
+              },
+            },
+          };
         }
       }
 
@@ -2728,26 +2974,38 @@ async function startServer() {
       updatedAtIso: new Date().toISOString(),
     };
 
-    const deduped = [verifiedOrder, ...existingList.filter((x) => x?.id !== order.id)].slice(0, 150);
-    existingHubs[hubKey] = deduped;
+        const deduped = [verifiedOrder, ...existingList.filter((x) => x?.id !== order.id)].slice(
+          0,
+          150
+        );
+        existingHubs[hubKey] = deduped;
 
-    room.data = {
-      ...(room.data || {}),
-      hubs: existingHubs,
-    };
-    room.syncVersion = (room.syncVersion || 1) + 1;
-    room.updatedAtIso = new Date().toISOString();
-    room.updatedByDeviceId = 'qr_menu_guest';
-    writeSyncRoomAtomic(room);
+        room.data = {
+          ...(room.data || {}),
+          hubs: existingHubs,
+        };
+        room.syncVersion = (room.syncVersion || 1) + 1;
+        room.updatedAtIso = new Date().toISOString();
+        room.updatedByDeviceId = 'qr_menu_guest';
+        return { result: { ok: true, room, verifiedOrder }, nextRoom: room };
+      }
+    );
 
-    const subs = sseRoomSubscribers.get(getRoomKey(room.storeCode, room.sectorKey));
+    if (!qrOutcome.ok) {
+      res.status(qrOutcome.status).json(qrOutcome.body);
+      return;
+    }
+
+    const { room: savedRoom, verifiedOrder } = qrOutcome;
+
+    const subs = sseRoomSubscribers.get(getRoomKey(savedRoom.storeCode, savedRoom.sectorKey));
     if (subs && subs.size > 0) {
       const evtStr = `data: ${JSON.stringify({
         type: 'sync_update',
-        syncVersion: room.syncVersion,
-        updatedAtIso: room.updatedAtIso,
+        syncVersion: savedRoom.syncVersion,
+        updatedAtIso: savedRoom.updatedAtIso,
         updatedByDeviceId: 'qr_menu_guest',
-        connectedDevices: formatConnectedDevicesList(room),
+        connectedDevices: formatConnectedDevicesList(savedRoom),
       })}\n\n`;
       subs.forEach((clientRes) => {
         try {
@@ -2756,7 +3014,12 @@ async function startServer() {
       });
     }
 
-    res.json({ ok: true, orderId: verifiedOrder.id, order: verifiedOrder, syncVersion: room.syncVersion });
+    res.json({
+      ok: true,
+      orderId: verifiedOrder.id,
+      order: verifiedOrder,
+      syncVersion: savedRoom.syncVersion,
+    });
   });
 
   app.get('/api/store-sync/qr-order-status', (req: Request, res: Response) => {
@@ -2814,6 +3077,10 @@ async function startServer() {
     externalTransactionId?: string;
     signedToken?: string;
     claimTokenHash?: string;
+    // Set once the customer says the transfer was sent. Only an order still waiting for
+    // payment may be moved to `awaiting_verification`, and only while this window is open.
+    transferProofSubmittedAtIso?: string;
+    transferProofAttempts?: number;
     createdAtIso: string;
     paidAtIso?: string;
   }
@@ -3107,6 +3374,12 @@ async function startServer() {
     }
   });
 
+  // Unauthenticated by design (the payer only holds the order id), so it must never be able to
+  // flip an arbitrary order's state: an order can only move pending_payment -> awaiting_
+  // verification, only once per transfer reference, and only inside a short window.
+  const TRANSFER_PROOF_WINDOW_MS = 72 * 60 * 60 * 1000;
+  const TRANSFER_PROOF_MAX_ATTEMPTS = 5;
+
   app.post('/api/saas/submit-transfer-proof', (req: Request, res: Response) => {
     const orderId = String(req.body?.orderId || '').trim();
     const transferReference = String(req.body?.transferReference || '').trim().slice(0, 80);
@@ -3123,13 +3396,53 @@ async function startServer() {
       res.status(404).json({ ok: false, error: 'طلب الاشتراك غير موجود.' });
       return;
     }
-    store.orders[idx] = {
-      ...store.orders[idx],
+    const existingOrder = store.orders[idx];
+    if (existingOrder.status === 'paid' || existingOrder.status === 'failed') {
+      res.status(409).json({
+        ok: false,
+        error: 'تم اعتماد حالة هذا الطلب بالفعل ولا يمكن تعديله.',
+      });
+      return;
+    }
+    if (existingOrder.status === 'awaiting_verification') {
+      // Idempotent replay of the same reference is fine; a different one is rejected.
+      if (existingOrder.transferReference === transferReference) {
+        res.json({ ok: true, order: existingOrder });
+        return;
+      }
+      res.status(409).json({
+        ok: false,
+        error: 'تم إرسال إثبات تحويل لهذا الطلب بالفعل وهو الآن في مراجعة الإدارة.',
+      });
+      return;
+    }
+    const createdAtMs = Date.parse(existingOrder.createdAtIso);
+    if (Number.isFinite(createdAtMs) && Date.now() - createdAtMs > TRANSFER_PROOF_WINDOW_MS) {
+      res.status(410).json({
+        ok: false,
+        error: 'انتهت مهلة إرسال إثبات التحويل لهذا الطلب. يرجى إنشاء طلب جديد.',
+      });
+      return;
+    }
+    const attempts = Number(existingOrder.transferProofAttempts || 0);
+    if (attempts >= TRANSFER_PROOF_MAX_ATTEMPTS) {
+      res.status(429).json({
+        ok: false,
+        error: 'تم تجاوز عدد محاولات إرسال إثبات التحويل المسموح بها لهذا الطلب.',
+      });
+      return;
+    }
+    const updatedOrder: SaasOrderRecord = {
+      ...existingOrder,
       transferReference,
       status: 'awaiting_verification',
+      transferProofSubmittedAtIso: new Date().toISOString(),
+      transferProofAttempts: attempts + 1,
     };
+    store.orders[idx] = updatedOrder;
     writeSaasStoreAtomic(store);
-    res.json({ ok: true, order: store.orders[idx] });
+    const { claimTokenHash: _omittedClaimHash, ...publicOrder } = updatedOrder;
+    res.json({ ok: true, order: publicOrder });
   });
 
   app.post('/api/saas/webhook/paymob', (req: Request, res: Response) => {

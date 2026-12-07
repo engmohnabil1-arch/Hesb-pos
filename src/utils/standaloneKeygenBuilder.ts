@@ -904,10 +904,13 @@ export async function buildStandaloneBundleHtmlString(
   }
 
   // Android `content://` & Windows `file://` Safe Boot Polyfill
+  // SECURITY (audit S-04 boot integrity): `computeBootModeSignature` binds mode + role to the
+  // activity code, so both verifiers need it. The generated page publishes it as
+  // __HESBA_BOOT_ACT_CODE__, otherwise a signed bundle could carry a tampered mode/role.
   const bootSignature = signBootRoleAndMode(
     dedicatedModeVal,
     sessionRoleVal,
-    embeddedSerial || 'HSB-2026-PRO1'
+    resolvedActivity || embeddedSerial || 'HSB-2026-PRO1'
   );
   const customStoreTrimmed = (options?.customStoreName || '').trim();
   const storeCloudCodeTrimmed = (options?.storeCloudCode || '').trim().toUpperCase();
@@ -986,6 +989,7 @@ export async function buildStandaloneBundleHtmlString(
     '  window.__HESBA_AUTO_AUTH__ = false;',
     '  window.__HESBA_BOOT_MODE__ = "' + dedicatedModeVal + '";',
     '  window.__HESBA_BOOT_ROLE__ = "' + sessionRoleVal + '";',
+    '  window.__HESBA_BOOT_ACT_CODE__ = "' + resolvedActivity + '";',
     '  window.__HESBA_BOOT_SIG__ = "' + bootSignature + '";',
     '  var activeBootAct = "' + resolvedActivity + '";',
     '  try {',

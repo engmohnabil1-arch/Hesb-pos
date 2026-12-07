@@ -1396,7 +1396,13 @@ export const OwnerDriveSyncApp: React.FC = () => {
         '7_days': 7,
       };
       const daysVal = durationDaysMap[vaultGenDuration] ?? 0;
-      const shouldAutoInit = !vaultStatus?.signingKeyConfigured;
+      // SECURITY (audit C-01): the server no longer mints a signing key on demand. A licence is
+      // signed only with the owner's pre-provisioned key (env or local key file).
+      if (!vaultStatus?.signingKeyConfigured) {
+        throw new Error(
+          'مفتاح التوقيع Ed25519 غير مهيّأ على الخادم. رتّب المفتاح الخاص أولاً (متغير HESBA_* أو ملف المفتاح) ثم أعد الإصدار.'
+        );
+      }
       const resp = await fetch('/api/vault/issue-license', {
         method: 'POST',
         headers: {
@@ -1410,7 +1416,6 @@ export const OwnerDriveSyncApp: React.FC = () => {
           durationDays: daysVal,
           customerName: vaultGenCustomer.trim() || 'عميل حِسبة',
           customerPhone: vaultGenPhone.trim() || undefined,
-          autoInitKey: shouldAutoInit,
         }),
       });
       const data = (await resp.json().catch(() => ({}))) as {
@@ -1605,6 +1610,9 @@ export const OwnerDriveSyncApp: React.FC = () => {
     );
   }, [licenses, ledgerSearch]);
 
+  // The activation-token ledger is admin-only (see listOwnerDeviceActivations), so the console
+  // relies on `issued_licenses` for status. Kept for the devices panel that lists activations
+  // created in this session only.
   const activationStatusMap = useMemo(() => {
     const m = new Map<string, OwnerDeviceActivationRecord>();
     for (const a of activations) m.set(a.deviceSerial, a);
@@ -3328,8 +3336,9 @@ export const OwnerDriveSyncApp: React.FC = () => {
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {filteredLicenses.map((lic) => {
-                        const liveAct = activationStatusMap.get(lic.deviceSerial);
-                        const isRevoked = liveAct ? liveAct.revoked : lic.revoked;
+                        // Audit C-02/S-02: the owner-scoped licence record is the authoritative
+                        // status now that activation tokens are admin-only.
+                        const isRevoked = lic.revoked;
                         return (
                           <tr key={lic.licenseId} className="hover:bg-slate-50/70">
                             <td className="py-3 px-3 font-mono font-bold text-slate-900 tabular-nums" dir="ltr">

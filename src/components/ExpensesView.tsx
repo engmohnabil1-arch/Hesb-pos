@@ -259,33 +259,44 @@ export const ExpensesView: React.FC<ExpensesViewProps> = ({
   );
   const [approvedBy] = useState('إدارة الفرع والمالك');
 
+  // Audit M-09: unbranched records were counted for every branch. They now only count for the
+  // selected branch when the store really has a single branch.
+  const hasSingleBranch = branches.length <= 1;
   const scopedExpenses = React.useMemo(
     () =>
       branchScope === 'all_branches'
         ? expenses
-        : expenses.filter((e) => !e.branch || e.branch === currentBranch.name),
-    [expenses, branchScope, currentBranch.name]
+        : expenses.filter(
+            (e) => e.branch === currentBranch.name || (!e.branch && hasSingleBranch)
+          ),
+    [expenses, branchScope, currentBranch.name, hasSingleBranch]
   );
   const scopedOrders = React.useMemo(
     () =>
       branchScope === 'all_branches'
         ? orders
-        : orders.filter((o) => !o.branch || o.branch === currentBranch.name),
-    [orders, branchScope, currentBranch.name]
+        : orders.filter(
+            (o) => o.branch === currentBranch.name || (!o.branch && hasSingleBranch)
+          ),
+    [orders, branchScope, currentBranch.name, hasSingleBranch]
   );
   const scopedZReports = React.useMemo(
     () =>
       branchScope === 'all_branches'
         ? zReports
-        : zReports.filter((z) => !z.branch || z.branch === currentBranch.name),
-    [zReports, branchScope, currentBranch.name]
+        : zReports.filter(
+            (z) => z.branch === currentBranch.name || (!z.branch && hasSingleBranch)
+          ),
+    [zReports, branchScope, currentBranch.name, hasSingleBranch]
   );
   const scopedVouchers = React.useMemo(
     () =>
       branchScope === 'all_branches'
         ? vouchers
-        : vouchers.filter((v) => !v.branch || v.branch === currentBranch.name),
-    [vouchers, branchScope, currentBranch.name]
+        : vouchers.filter(
+            (v) => v.branch === currentBranch.name || (!v.branch && hasSingleBranch)
+          ),
+    [vouchers, branchScope, currentBranch.name, hasSingleBranch]
   );
 
   const totalExpenseAmount = sumMoney(scopedExpenses.map((e) => e.amount || 0));

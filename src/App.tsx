@@ -95,6 +95,7 @@ import {
   getCustomStoreNameForActivity,
   setCustomStoreNameForActivity,
   getSavedLicenseState,
+  clearActivatedCustomerLicense,
   pullDeviceStateFromLocalBridge,
   pushDeviceStateToLocalBridge,
   refreshLicensePublicKeyFromServer,
@@ -109,6 +110,7 @@ import {
   subscribeToWorkspaceCloud,
   ensureStoreContextExists,
   pushStoreOrderRealtime,
+  deleteStoreOrderRealtime,
   pushStoreZReportRealtime,
   pushStoreExpenseRealtime,
   pushStoreAuditLogRealtime,
@@ -206,6 +208,7 @@ import {
 } from './services/invoiceService';
 import {
   calculateShiftExpectedSummary,
+  completeShiftSessionClose,
   openShiftSession,
 } from './services/posService';
 import {
@@ -267,7 +270,10 @@ export default function App() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [userRole, setUserRole] = useState<UserRole>('cashier');
   const [cashierName, setCashierName] = useState<string>('الكاشير');
-  const [openingFloat, setOpeningFloat] = useState<number>(1500);
+  // ACCOUNTING (audit M-12): this used to default to a hard-coded 1500 EGP, so a session that
+  // started without an explicit float claimed 1500 in the drawer — and the Z-report's "expected
+  // cash" silently inherited it. A session now always starts from what the owner actually entered.
+  const [openingFloat, setOpeningFloat] = useState<number>(0);
   const [drawerPayoutsTotal, setDrawerPayoutsTotal] = useState<number>(0);
 
   // Temporary Break Lock State (صلاة / أكل / حمام) vs Closed Shift
@@ -540,6 +546,16 @@ export default function App() {
       return updated;
     });
   };
+  // Central license gate used by every mutating handler (declared before the state block so all
+  // handlers below can guard uniformly — it only opens the activation modal and returns false).
+  const requireActivatedLicenseForOperation = (): boolean => {
+    if (!licenseState.isActivated) {
+      setIsLicenseModalOpen(true);
+      return false;
+    }
+    return true;
+  };
+
   const [products, setProducts] = useState<Product[]>(() =>
     loadProductsForMode(resolveBootActivityMode(), resolveBootSalonGender())
   );
@@ -944,6 +960,12 @@ export default function App() {
       cashier: {
         allowDiscount: false,
         maxDiscountPercent: 20,
+        // Owner said: "no limit and never expires" is the default, but make each one switchable.
+        enforceMaxDiscount: true,
+        maxStoreCreditPercent: 100,
+        enforceMaxStoreCredit: false,
+        storeCreditValidityDays: 0,
+        enforceStoreCreditValidity: false,
         allowVoid: false,
         allowManualDrawerOpen: false,
         canViewProfits: false,
@@ -1002,8 +1024,10 @@ export default function App() {
       if (urlApp === 'admin') return 'dashboard';
       if (urlApp === 'kds') return 'kds';
       if (urlApp === 'pos') return 'pos';
+      // SECURITY (audit C-03/S-03): the stored role is a hint, never a credential — it may only
+      // reproduce the tab the operator already chose, and it never grants a role on its own.
       const saved = localStorage.getItem('hisba_session_role_v1');
-      if (saved === 'admin') return 'dashboard';
+      if (saved === 'admin' && verifiedBoot.mode === 'admin') return 'dashboard';
     } catch (_e) {}
     return 'pos';
   });
@@ -1044,6 +1068,8 @@ export default function App() {
   const [cloudUser, setCloudUser] = useState<User | null>(null);
   const [lastCloudSyncIso, setLastCloudSyncIso] = useState<string | null>(null);
   const [lastCloudSyncError, setLastCloudSyncError] = useState<string | null>(null);
+  // Surfaced when a local write to the encrypted vault fails (quota / corrupted key).
+  const [storageWriteError, setStorageWriteError] = useState<string | null>(null);
   const [isSyncingCloud, setIsSyncingCloud] = useState<boolean>(false);
   const [liveStoreFeed, setLiveStoreFeed] = useState<StoreRealtimeFeedState | null>(null);
   const [pendingOutboxCount, setPendingOutboxCount] = useState<number>(() =>
@@ -1299,7 +1325,26 @@ export default function App() {
       localStorage.setItem('hesba_salon_gender_mode', resolvedSalonGender);
       (window as unknown as { __HESBA_BOOT_ACTIVITY__?: string }).__HESBA_BOOT_ACTIVITY__ =
         businessType;
-    } catch (_e) {}
+    } catch (setupWriteErr) {
+      // RELIABILITY (audit M-15): the settings screen used to show the new tax/VAT/brand values
+      // while the write silently failed (quota, private mode, eviction) — on relaunch the store
+      // reverted and nobody knew. Now it is surfaced and audited instead of swallowed.
+      console.error('تعذر حفظ إعدادات النظام على هذا الجهاز:', setupWriteErr);
+      // `handleAddAuditLog` is declared further down, so append through the state setter.
+      setAuditLogs((prev) => [
+        {
+          id: `aud-settings-fail-${Date.now()}`,
+          timestamp: new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' }),
+          actionType: 'post_print_edit',
+          title: 'فشل حفظ إعدادات النظام على الجهاز',
+          description: `النشاط: ${businessType} — صيغة الصالون: ${resolvedSalonGender}`,
+          reason: 'تعذر الكتابة في مساحة التخزين المحلية (المساحة ممتلئة أو الوضع الخاص)',
+          cashierName,
+          branch: activeBranch?.name,
+        } as AuditLogEntry,
+        ...prev,
+      ]);
+    }
     setLicenseState(getSavedLicenseState(businessType));
     setReceiptOrder(null);
 
@@ -1441,7 +1486,11 @@ export default function App() {
         if (!skipBridgePush) {
           pushDeviceStateToLocalBridge();
         }
-      } catch (_e) {}
+      } catch (receiptWriteErr) {
+        // RELIABILITY (audit M-15): the printed receipt header/footer reverted on relaunch because
+        // this write failed silently. Report it instead of pretending the setting was saved.
+        console.error('تعذر حفظ إعدادات الفاتورة على هذا الجهاز:', receiptWriteErr);
+      }
       return nextSettings;
     });
   };
@@ -1468,6 +1517,16 @@ export default function App() {
           }
         } else if (res.status === 'revoked' && res.state) {
           setLicenseState(res.state);
+        } else if (res.status === 'not_found') {
+          // OWNER DECISION (annual subscription): the subscription portal permanently REMOVES a
+          // device row when an annual subscription is cancelled mid-term. Previously only
+          // "revoked" cancelled locally, so a removed (never-renewed) annual device kept selling
+          // on its cached signed token until that token's own `exp`. Lifetime (LIFETIME) licences
+          // are recorded as ACTIVE rows forever, so they never reach this branch.
+          // No activity argument: clear every cached record, since the server says this device
+          // no longer holds any licence at all.
+          clearActivatedCustomerLicense();
+          setLicenseState(getSavedLicenseState(systemSetup.businessType));
         } else {
           setLicenseState(getSavedLicenseState(systemSetup.businessType));
         }
@@ -1479,6 +1538,41 @@ export default function App() {
       cancelled = true;
     };
   }, []);
+
+  // Audit S-07: the cloud kill-switch was only consulted once, at start-up, so a revoked or
+  // suspended device kept selling until the operator happened to reload the page. Re-check it on a
+  // slow timer and whenever the window regains focus (the moment an owner usually revokes).
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let disposed = false;
+    const recheckRevocation = async () => {
+      if (disposed) return;
+      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+      try {
+        const serial = licenseState.deviceSerial;
+        if (!serial) return;
+        const res = await syncCloudActivationForDevice(serial, systemSetup.businessType);
+        if (disposed) return;
+        if ((res.status === 'revoked' || res.status === 'not_found') && res.state) {
+          // "not_found" == the subscription row was deleted (cancelled annual plan), see above.
+          setLicenseState(res.state);
+        }
+      } catch {
+        // Offline or server unreachable — the signed local licence keeps working.
+      }
+    };
+    const INTERVAL_MS = 5 * 60 * 1000;
+    const timer = window.setInterval(recheckRevocation, INTERVAL_MS);
+    const onFocus = () => {
+      void recheckRevocation();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      disposed = true;
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [licenseState.deviceSerial, systemSetup.businessType]);
 
   // Auto-detect Hesba Local Windows Print Bridge on startup & window focus so direct ESC/POS cuts work automatically
   useEffect(() => {
@@ -1798,10 +1892,24 @@ export default function App() {
           }));
 
           isApplyingRemoteUpdateRef.current = true;
+          if (partial.deletedOrderIds && partial.deletedOrderIds.length > 0) {
+            // Audit A-04: a cloud order that was deleted (handled by `deleteStoreOrderRealtime`)
+            // used to stay visible on every other terminal forever, because the feed only ever
+            // added rows. Deletions are now witnessed with a tombstone on each terminal.
+            partial.deletedOrderIds.forEach((deletedId) =>
+              deletedRecordIdsRef.current.orders.add(deletedId)
+            );
+            persistSyncTombstones();
+            const gone = new Set(partial.deletedOrderIds);
+            setOrders((prev) => prev.filter((o) => !gone.has(o.id)));
+          }
           if (partial.recentOrders && partial.recentOrders.length > 0) {
             setOrders((prev) => {
+              const knownGone = deletedRecordIdsRef.current.orders;
               const byId = new Map<string, Order>();
-              partial.recentOrders!.forEach((ro) => byId.set(ro.id, ro));
+              partial.recentOrders!.forEach((ro) => {
+                if (!knownGone.has(ro.id)) byId.set(ro.id, ro);
+              });
               prev.forEach((lo) => {
                 if (!byId.has(lo.id)) {
                   byId.set(lo.id, lo);
@@ -1925,6 +2033,8 @@ export default function App() {
               byId.set(item.id, item);
             }
           }
+          // Union by id: the cloud copy wins for the same id, while records that exist only on
+          // this terminal (e.g. created while offline) are never dropped from the ledger.
           return Array.from(byId.values());
         };
 
@@ -2154,19 +2264,31 @@ export default function App() {
       };
 
       isApplyingRemoteUpdateRef.current = true;
+      // The payload is the room's authoritative collection for THIS sector, so it must be
+      // applied verbatim. The previous `valid.length > 0` guard discarded a legitimately
+      // smaller/empty remote collection (e.g. an order or product deleted on another
+      // terminal), so the deleted records silently came back on the next local write.
       if (Array.isArray(d.orders)) {
         const valid = filterTombstoned(
           d.orders.filter((o) => isOrderMatchingMode(o, currentMode, currentGender)),
           'orders'
         );
-        if (valid.length > 0 || d.orders.length === 0) setOrders(valid);
+        // Safety net against a corrupted/partial room file wiping the local ledger: only an
+        // emptied remote list may replace a full local list once it is not a fresh install.
+        const remoteOrders = d.orders;
+        setOrders((prev) =>
+          valid.length === 0 && prev.length > 0 && remoteOrders.length > 0 ? prev : valid
+        );
       }
       if (Array.isArray(d.products)) {
         const valid = filterTombstoned(
           d.products.filter((p) => isProductMatchingMode(p, currentMode, currentGender)),
           'products'
         );
-        if (valid.length > 0 || d.products.length === 0) setProducts(valid);
+        const remoteProducts = d.products;
+        setProducts((prev) =>
+          valid.length === 0 && prev.length > 0 && remoteProducts.length > 0 ? prev : valid
+        );
       }
       if (Array.isArray(d.customCategories)) {
         setCustomCategories(filterTombstoned(d.customCategories, 'customCategories'));
@@ -2785,6 +2907,10 @@ export default function App() {
 
   // Petty Cash Drawer Payout Handler
   const handleAddDrawerPayout = (amount: number, reason: string, paidTo?: string, approvedByLabel?: string) => {
+    // Cash leaves the drawer here — an expired license must block it exactly like every other
+    // money handler (handleEditExpense / handleDeleteExpense already guard at this point).
+    if (!requireActivatedLicenseForOperation()) return;
+    if (!Number.isFinite(amount) || amount <= 0) return;
     setDrawerPayoutsTotal((prev) => addMoney(prev, amount));
     const nowIso = new Date().toISOString();
     const newExpense: Expense = {
@@ -3070,6 +3196,40 @@ export default function App() {
     setIsPosSessionArmed(enforcedRole === 'cashier');
     setIsPosSessionUnlocked(true);
     setIsAuthenticated(true);
+    // SECURITY (audit C-03/S-03): the role that opens the session must come from the PIN the
+    // operator actually typed (LoginScreen verifies it). Nothing that merely rides along in the
+    // URL — `?role=admin`, `?app=admin`, a shared link — may widen it, and a request for a HIGHER
+    // privilege than was authenticated is refused by dropping back to the cashier scope.
+    const roleRank: Record<string, number> = {
+      cashier: 0,
+      kds: 1,
+      accountant: 2,
+      manager: 3,
+      admin: 4,
+    };
+    const urlParams = new URLSearchParams(window.location.search);
+    const claimedUrlRole = urlParams.get('role');
+    const rankOf = (role: string | null | undefined) =>
+      role && role in roleRank ? roleRank[role] : -1;
+    if (
+      claimedUrlRole &&
+      claimedUrlRole !== enforcedRole &&
+      rankOf(claimedUrlRole) > rankOf(enforcedRole) &&
+      enforcedRole !== 'admin' &&
+      enforcedRole !== 'manager'
+    ) {
+      const narrowedRole: UserRole = 'cashier';
+      enforcedRole = narrowedRole;
+      handleAddAuditLog({
+        actionType: 'post_print_edit',
+        title: 'محاولة توسيع صلاحيات عبر رابط التشغيل',
+        description: `الرابط طلب صلاحية (${claimedUrlRole}) أعلى من الصلاحية المُتحقَّق منها (${params.role}) — تم قصر الجلسة على (${narrowedRole}).`,
+        cashierName: params.cashierName || 'غير معروف',
+        approvedBy: 'حماية الصلاحيات (تلقائي)',
+        reason: 'رابط تشغيل لا يمنح صلاحيات',
+        amountImpact: 0,
+      });
+    }
   };
 
   // POS Session Lock verification — mirrors the LoginScreen credential acceptance rules exactly:
@@ -3158,14 +3318,6 @@ export default function App() {
   };
 
   // Commercial Preview Guard: Blocks real transactions (checkout, shift close, stock/financial writes) until a valid License Key is activated
-  const requireActivatedLicenseForOperation = (): boolean => {
-    if (!licenseState.isActivated) {
-      setIsLicenseModalOpen(true);
-      return false;
-    }
-    return true;
-  };
-
   // Order Handlers
   const handleOrderCompleted = (
     newOrder: Order,
@@ -3805,10 +3957,7 @@ export default function App() {
       0,
       subtractMoney(refundableOrderTotal, latestOrder.partialRefundAmount || 0)
     );
-    if (
-      params.refundMode !== 'store_credit' &&
-      params.totalRefundAmount > maxRemainingMoney + 0.01
-    ) {
+    if (params.totalRefundAmount > maxRemainingMoney + 0.01) {
       return {
         ok: false,
         errorMessage: `قيمة الاسترداد المطلوبة (${params.totalRefundAmount.toFixed(
@@ -3874,14 +4023,49 @@ export default function App() {
       : 0;
 
     if (params.refundMode === 'store_credit') {
+      // A store-credit return is still a return: it must consume the refundable balance
+      // (`partialRefundAmount`), otherwise the same items could be returned again for cash —
+      // previously this branch returned early and never recorded the amount at all.
+      const storeCreditRefundAmount = Math.max(0, roundMoney(params.totalRefundAmount));
+      if (storeCreditRefundAmount > maxRemainingMoney + 0.01) {
+        return {
+          ok: false,
+          errorMessage: `قيمة الاسترداد المطلوبة (${storeCreditRefundAmount.toFixed(
+            2
+          )} ج.م) تتجاوز الرصيد المتبقي القابل للاسترداد على الفاتورة (${maxRemainingMoney.toFixed(
+            2
+          )} ج.م).`,
+        };
+      }
       const updatedStoreCreditOrder: Order = {
         ...latestOrder,
         partialReturnedQuantities: nextReturnedMap,
+        partialRefundAmount: addMoney(
+          latestOrder.partialRefundAmount || 0,
+          storeCreditRefundAmount
+        ),
         partialRefundCogsReversed: addMoney(
           latestOrder.partialRefundCogsReversed || 0,
           returnedCogs
         ),
         partialRefundAtIso: nowIso,
+        // OWNER DECISION (store_credit): this is the moment the store's credit liability is
+        // OPENED. Without it the return left no trace of the credit it created.
+        storeCreditOpenedAmount: addMoney(
+          latestOrder.storeCreditOpenedAmount || 0,
+          storeCreditRefundAmount
+        ),
+        // OWNER DECISION (switchable validity): the expiry is a PERMISSION the owner can switch
+        // off. When it is off (default) the stamp is cleared so the credit never expires.
+        storeCreditOpenedExpiresAtIso: (() => {
+          const days = Number(permissions?.cashier?.storeCreditValidityDays || 0);
+          if (permissions?.cashier?.enforceStoreCreditValidity !== true || !(days > 0)) {
+            return undefined;
+          }
+          const expiry = new Date(nowIso);
+          expiry.setDate(expiry.getDate() + days);
+          return expiry.toISOString();
+        })(),
       };
       setOrders((prev) =>
         prev.map((o) => (o.id === latestOrder.id ? updatedStoreCreditOrder : o))
@@ -4292,6 +4476,17 @@ export default function App() {
     }
     setOrders(result.nextInvoices);
     recordSyncDeletion('orders', [invoiceId]);
+    // Audit A-04/C-06: the tombstone only hides the row locally — the cloud order document and
+    // its `daily_summaries` contribution survived, so every other device and every report kept
+    // counting a deleted sale. The cloud copy is now removed in one transaction.
+    if (cloudUser) {
+      deleteStoreOrderRealtime({
+        user: cloudUser,
+        brandName: receiptSettings.cafeName || 'حِسبة POS',
+        businessType: systemSetup.businessType || 'restaurant_cafe',
+        orderId: invoiceId,
+      }).catch(() => {});
+    }
     void removeArchivedRecordById(
       getModeStorageKeySuffix(
         systemSetup.businessType || 'restaurant_cafe',
@@ -4363,6 +4558,33 @@ export default function App() {
     const resolvedApprover = approvedByLabel || 'مدير الفرع / الأونر (PIN)';
 
     if (reason && reason.includes('إعادة فتح الفاتورة في الكاشير')) {
+      // Audit H-11/A-13: deleting an invoice after its shift is closed is refused, but re-opening
+      // it for editing was not — an old invoice could be edited after the shift, cash count and
+      // Z-Report were signed and handed over, silently diverging the ledger from the handover.
+      const reopenClosedMs = getLastClosedShiftTimestampMs(
+        zReports,
+        targetOrder.branch || activeBranch.name,
+        targetOrder.branchId || activeBranch.id
+      );
+      const reopenOrderTs = resolveInvoiceTimestampMs(targetOrder);
+      if (
+        reopenClosedMs > 0 &&
+        (!Number.isFinite(reopenOrderTs) || reopenOrderTs <= reopenClosedMs)
+      ) {
+        handleAddAuditLog({
+          actionType: 'post_print_edit',
+          title: `مُنع تعديل الفاتورة (${targetOrder.orderNumber}) بعد تقفيل الوردية`,
+          description: 'الفاتورة تخص وردية مقفولة وتم تسليمها — التعديل بعد التقفيل غير مسموح.',
+          cashierName,
+          approvedBy: resolvedApprover,
+          reason: reason || 'محاولة تعديل بعد تقفيل الوردية',
+          orderNumber: targetOrder.orderNumber,
+          amountImpact: 0,
+        });
+        setOrderPendingManagerRefund(null);
+        setReceiptOrder(null);
+        return;
+      }
       setReopenedOrderForPos(targetOrder);
       handleAddAuditLog({
         actionType: 'post_print_edit',
@@ -5318,13 +5540,23 @@ export default function App() {
       };
     }
 
-    setWholesaleCustomers((prev) =>
-      prev.map((c) =>
-        c.id === customerId
-          ? { ...c, balanceDue: Math.max(0, subtractMoney(c.balanceDue, amount)) }
-          : c
-      )
+    // Compute + persist the new balance ourselves: the delayed persistence effect may still be
+    // debounced when the tab closes, which silently rolled back a recorded B2B collection.
+    const suffixForWholesale = getModeStorageKeySuffix(
+      systemSetup.businessType || 'restaurant_cafe',
+      systemSetup.salonGenderMode
     );
+    const nextCustomers = wholesaleCustomers.map((c) =>
+      c.id === customerId
+        ? { ...c, balanceDue: Math.max(0, subtractMoney(c.balanceDue, amount)) }
+        : c
+    );
+    setWholesaleCustomers(nextCustomers);
+    try {
+      writeEncryptedJson(`hesba_wholesale_v5_${suffixForWholesale}`, nextCustomers);
+    } catch (_e) {
+      // Storage quota errors are already surfaced by the persistence effect; keep the flow alive.
+    }
     if (amount > 0) {
       const pmLower = (paymentMethodLabel || '').toLowerCase();
       const vaultId: TreasuryVaultId =
@@ -5408,8 +5640,19 @@ export default function App() {
     });
   };
 
+  // Guards handleConfirmCloseShift against double execution (fast double click / two tabs):
+  // running it twice stamped a duplicate Z-report, a duplicate closing expense and a
+  // duplicate treasury sweep voucher for the same shift.
+  const closedShiftReportIdsRef = React.useRef<Set<string>>(new Set());
+
   const handleConfirmCloseShift = (report: ShiftZReport): boolean => {
     if (!requireActivatedLicenseForOperation()) return false;
+    const reportKey = `${report.id}|${report.branchId || report.branch}`;
+    if (closedShiftReportIdsRef.current.has(reportKey)) return true;
+    // A shift report that already exists in the ledger was closed before (double submit, other
+    // tab, or a re-opened modal) — never append it a second time.
+    if (zReports.some((z) => z.id === report.id)) return true;
+    closedShiftReportIdsRef.current.add(reportKey);
     const nowOutTime = new Date().toLocaleTimeString('ar-EG', {
       hour: '2-digit',
       minute: '2-digit',
@@ -5417,10 +5660,34 @@ export default function App() {
     });
 
     // Auto Clock-Out Employee when Shift is Closed (Foodics / Loyverse Attendance Sync)
-    const resolvedShiftHours =
-      report.shiftDurationHours && report.shiftDurationHours > 0
+    // Audit M-07/A-17: a shift used to be paid as a flat 8h whenever its measured duration was
+    // missing or shorter than 15 minutes, which silently inflated payroll for quick closes and
+    // for shifts opened before the duration was recorded. The measured duration is now the only
+    // source of truth and an unmeasurable shift is flagged instead of invented.
+    const measuredShiftHours =
+      typeof report.shiftDurationHours === 'number' && report.shiftDurationHours > 0
         ? report.shiftDurationHours
-        : 8;
+        : typeof report.openedAtIso === 'string' && report.openedAtIso
+        ? Math.max(
+            0,
+            (new Date(report.createdAtIso || Date.now()).getTime() -
+              new Date(report.openedAtIso).getTime()) /
+              3_600_000
+          )
+        : 0;
+    const resolvedShiftHours = Math.round(measuredShiftHours * 100) / 100;
+    if (measuredShiftHours <= 0) {
+      handleAddAuditLog({
+        actionType: 'shift_closed',
+        title: 'تسجيل خروج تلقائي بدون مدة وردية',
+        description: `الوردية ${report.shiftNumber || report.id} اتقفلت بدون مدة قابلة للقياس — لم تُحتسب ساعات إضافية في الحضور.`,
+        details: 'راجع موعد فتح الوردية إن كان الافتتاح تم قبل تحديث النظام.',
+        reason: 'حماية كشوف الرواتب من احتساب ساعات غير حقيقية',
+        cashierName: report.cashierName || 'النظام',
+        approvedBy: 'النظام (تلقائي)',
+        amountImpact: 0,
+      });
+    }
     setEmployees((prev) =>
       prev.map((emp) => {
         if (
@@ -5447,6 +5714,27 @@ export default function App() {
       } catch (_e) {}
       return next;
     });
+    // ACCOUNTING (audit H-08): the shift is closed only once its Z-report is on the ledger. If the
+    // save above failed, the drawer would be reported as closed while nothing recorded it.
+    const zReportStorageKey = `hesba_zreports_v5_${getModeStorageKeySuffix(
+      systemSetup.businessType || 'restaurant_cafe',
+      systemSetup.salonGenderMode
+    )}`;
+    const savedReports = loadStoredState<ShiftZReport[]>(zReportStorageKey, []);
+    if (!Array.isArray(savedReports) || !savedReports.some((z) => z.id === report.id)) {
+      closedShiftReportIdsRef.current.delete(reportKey);
+      handleAddAuditLog({
+        actionType: 'shift_closed',
+        title: `فشل تقفيل الوردية ${report.shiftNumber}: لم يُحفظ تقرير Z`,
+        description: 'محاولة تقفيل وردية لم تُكتمل لأن تقرير التقفيل لم يُكتب في الذاكرة المشفّرة.',
+        details: 'أعد المحاولة، وإذا تكرر الفشل راجع مساحة التخزين المتاحة على الجهاز.',
+        reason: 'منع إقفال الدرج بدون مستند محاسبي',
+        cashierName: report.cashierName || 'النظام',
+        approvedBy: 'النظام (حماية محاسبية)',
+        amountImpact: 0,
+      });
+      return false;
+    }
     pushStoreZReportRealtime({
       user: cloudUser,
       brandName: receiptSettings.cafeName || 'حِسبة POS',
@@ -5481,7 +5769,21 @@ export default function App() {
           const activeMode = systemSetup.businessType || 'restaurant_cafe';
           const suffix = getModeStorageKeySuffix(activeMode, systemSetup.salonGenderMode);
           writeEncryptedJson(`hesba_expenses_v5_${suffix}`, nextExp, licenseState.deviceSerial);
-        } catch (_e) {}
+        } catch (expenseWriteErr) {
+          // ACCOUNTING (audit H-09): a closing expense that never reached the ledger is a shift that
+          // reports a lower drawer outflow than it really had — never drop it silently.
+          console.error('فشل حفظ مصروف تقفيل الوردية:', expenseWriteErr);
+          handleAddAuditLog({
+            actionType: 'drawer_payout',
+            title: `فشل حفظ مصروف تقفيل الوردية (${report.shiftNumber})`,
+            description: `مبلغ ${extraExpenseDiff.toFixed(2)} ج.م لم يُكتب في سجل المصاريف.`,
+            details: String(expenseWriteErr instanceof Error ? expenseWriteErr.message : expenseWriteErr),
+            reason: 'حماية تقرير الوردية من نقص المصاريف',
+            cashierName: report.cashierName || 'النظام',
+            approvedBy: 'النظام (حماية محاسبية)',
+            amountImpact: extraExpenseDiff,
+          });
+        }
         return nextExp;
       });
       pushStoreExpenseRealtime({
@@ -5530,8 +5832,26 @@ export default function App() {
             systemSetup.salonGenderMode
           );
         }
-      } catch (_e) {}
+      } catch (sweepErr) {
+        // ACCOUNTING (audit H-09): the drawer was emptied into the safe, so a lost sweep voucher
+        // leaves the main safe short by that amount with nothing explaining it.
+        console.error('فشل تسجيل سند توريد تقفيل الوردية:', sweepErr);
+        handleAddAuditLog({
+          actionType: 'drawer_payout',
+          title: `فشل تسجيل سند توريد الخزينة (${report.shiftNumber})`,
+          description: `مبلغ ${netCashToSafe.toFixed(2)} ج.م انتقل من الدرج إلى الخزينة دون سند.`,
+          details: String(sweepErr instanceof Error ? sweepErr.message : sweepErr),
+          reason: 'حماية مطابقة الخزينة الرئيسية',
+          cashierName: report.cashierName || 'النظام',
+          approvedBy: 'النظام (حماية محاسبية)',
+          amountImpact: netCashToSafe,
+        });
+      }
     }
+
+    // The shift is only marked closed now that the Z-report, its closing expense and the treasury
+    // sweep voucher are all on disk (audit H-08).
+    completeShiftSessionClose();
 
     const totalDiff =
       report.totalDifferenceAllMethods ?? report.difference;
@@ -5591,6 +5911,7 @@ export default function App() {
     const storageKey = `hesba_products_v5_${suffix}`;
     try {
       writeEncryptedJson(storageKey, filtered, licenseState.deviceSerial);
+      return true;
     } catch (_err) {
       try {
         const slimProducts = filtered.map((p) => ({
@@ -5599,8 +5920,19 @@ export default function App() {
             p.imageUrl && p.imageUrl.length > 60000 ? undefined : p.imageUrl,
         }));
         writeEncryptedJson(storageKey, slimProducts, licenseState.deviceSerial);
-      } catch (_e2) {
-        // ignore
+        return true;
+      } catch (persistErr) {
+        // Both attempts failed: the stock change lived only in memory and would be lost on
+        // refresh. Surface it loudly instead of silently pretending the write succeeded.
+        console.error('CRITICAL: تعذر حفظ ملف الأصناف على الجهاز.', persistErr);
+        try {
+          setStorageWriteError(
+            'تعذر حفظ تعديلات الأصناف على مساحة التخزين (الذاكرة ممتلئة). برجاء أخذ نسخة احتياطية فوراً وإفراغ مساحة على الجهاز.'
+          );
+        } catch (_stateErr) {
+          // ignore
+        }
+        return false;
       }
     }
   };
@@ -7413,11 +7745,15 @@ export default function App() {
           };
           handleSaveReceiptSettings(nextReceipt);
 
-          if (cfg.newAdminPin && cfg.newAdminPin.trim()) {
-            const encryptedPin = encryptPinForStorage(cfg.newAdminPin.trim());
-            setAdminPin(encryptedPin);
-            setRolePinHash('admin', encryptedPin);
+          // SECURITY (audit C-04): never fall back to a well-known PIN on a fresh store.
+          const cleanNewPin = String(cfg.newAdminPin || '').trim();
+          if (!/^\d{4,8}$/.test(cleanNewPin)) {
+            console.error('تصفير الديمو مرفوض: كود PIN للمدير العام غير صالح.');
+            return;
           }
+          const encryptedPin = encryptPinForStorage(cleanNewPin);
+          setAdminPin(encryptedPin);
+          setRolePinHash('admin', encryptedPin);
 
           void executeDemoDataReset({
             businessType: cfg.businessType,
@@ -7539,6 +7875,26 @@ export default function App() {
         }}
       />
 
+      {storageWriteError && (
+        <div
+          dir="rtl"
+          role="alert"
+          className="fixed top-4 left-4 z-[86] max-w-md rounded-2xl border border-amber-300 dark:border-amber-800/70 bg-amber-50 dark:bg-amber-950/95 text-amber-900 dark:text-amber-100 px-4 py-3 shadow-xl flex items-start gap-3"
+        >
+          <div className="min-w-0 flex-1 text-xs font-bold" title={storageWriteError}>
+            {storageWriteError}
+          </div>
+          <button
+            type="button"
+            onClick={() => setStorageWriteError(null)}
+            aria-label="إغلاق تنبيه التخزين"
+            className="px-2 py-1 rounded-full text-amber-700 dark:text-amber-200 hover:bg-amber-200/50 text-[11px] font-bold shrink-0 cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
       {lastCloudSyncError && !lastPrintToast && (
         <div
           dir="rtl"
@@ -7628,7 +7984,9 @@ export default function App() {
         licenseState.isActivated &&
         !pinHardenedDismissed &&
         userRole === 'admin' &&
-        isUsingFactoryDefaultPin(adminPin, 'admin') && (
+        (isUsingFactoryDefaultPin(adminPin, 'admin') ||
+          isUsingFactoryDefaultPin(managerPin, 'manager') ||
+          isUsingFactoryDefaultPin(cashierPin, 'cashier')) && (
           <div
             dir="rtl"
             className="fixed inset-0 z-[120] bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
@@ -7637,10 +7995,14 @@ export default function App() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
-                    تأمين رمز دخول المالك لأول تشغيل
+                    تأمين رموز الدخول الافتراضية (مالك / مدير / كاشير)
                   </h3>
                   <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] mt-1">
-                    النسخة المفعّلة تستخدم رمز الأونر الافتراضي. يرجى تعيين رمز PIN خاص من 4 إلى 8 أرقام لحماية التقارير المالية والمرتجعات.
+                    النسخة المفعّلة لا تزال تستخدم رمزاً افتراضياً من المصنع (
+                    {isUsingFactoryDefaultPin(adminPin, 'admin') ? 'الأونر ' : ''}
+                    {isUsingFactoryDefaultPin(managerPin, 'manager') ? 'المدير ' : ''}
+                    {isUsingFactoryDefaultPin(cashierPin, 'cashier') ? 'الكاشير' : ''}
+                    ). يرجى تعيين رمز PIN خاص من 4 إلى 8 أرقام لحماية التقارير المالية والمرتجعات.
                   </p>
                 </div>
               </div>
@@ -7666,9 +8028,23 @@ export default function App() {
                     setForcePinSetupError('الرمزان غير متطابقين.');
                     return;
                   }
+                  // OWNER DECISION (factory PINs): the operator may only dismiss this gate once NO
+                  // role is still running a shipped code. Every role must be personalised here, so
+                  // the banner cannot `markInitialPinHardened()` while the cashier is still 0000.
+                  const stillFactoryRoles: string[] = [];
+                  if (isUsingFactoryDefaultPin(managerPin, 'manager')) stillFactoryRoles.push('المدير');
+                  if (isUsingFactoryDefaultPin(cashierPin, 'cashier')) stillFactoryRoles.push('الكاشير');
                   const encryptedPin = encryptPinForStorage(p1);
                   setAdminPin(encryptedPin);
                   setRolePinHash('admin', encryptedPin);
+                  if (stillFactoryRoles.length > 0) {
+                    setForcePinSetupError(
+                      `تم تأمين رمز الأونر. باقي تأمين: ${stillFactoryRoles.join(' و ')} — من إعدادات الصلاحيات.`
+                    );
+                    setForcePinSetupInput('');
+                    setForcePinSetupConfirm('');
+                    return;
+                  }
                   markInitialPinHardened();
                   setPinHardenedDismissed(true);
                   setForcePinSetupInput('');

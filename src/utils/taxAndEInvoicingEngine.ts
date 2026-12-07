@@ -151,7 +151,11 @@ export function generateZatcaTlvBase64(params: {
   ecdsaSignature?: string;
 }): string {
   const seller = (params.sellerName || 'متجر معتمد').trim();
-  const vat = (params.vatNumber || '').replace(/\D/g, '') || '000000000000000';
+  // Audit C-09: a synthetic all-zero VAT number used to be stamped into every QR code, which
+  // produced a legally invalid e-invoice that looks valid. Emit an empty field instead so an
+  // unconfigured store is visibly unregistered rather than silently "compliant".
+  const vatDigits = (params.vatNumber || '').replace(/\D/g, '');
+  const vat = vatDigits && vatDigits !== '0'.repeat(vatDigits.length) ? vatDigits : '';
   const time = params.timestampIso || new Date().toISOString();
   const total = Number(params.totalWithVat || 0).toFixed(2);
   const vatTotal = Number(params.vatAmount || 0).toFixed(2);
@@ -702,7 +706,12 @@ export function calculateOrderTaxes(params: {
 }
 
 /**
- * حساب بيانات تقرير X اللحظي (X-Report) أو تقرير Z للإغلاق (Z-Report)
+ * حساب بيانات تقرير X اللحظي (X-Report) من مصدر واحد (shiftSummaryEngine).
+ *
+ * Audit M-04/L-06: كان الملف ده بيعيد حساب الوردية بنسخة ثالثة من منطق التقفيل، فأي تقرير
+ * X يتطبع من هنا كان ممكن يختلف عن تقرير Z المطابق لنفس الوردية. دلوقتي الحساب بيتم من
+ * `calculateShiftExpectedSummary` فقط، وتقرير X لا يُسجَّل أبداً كتقرير تقفيل (isXReport
+ * مقصور على المعاينة) عشان ما يتضاف لقيد الورديات المقفولة بالغلط.
  */
 export function buildShiftReportSnapshot(params: {
   orders: Order[];
@@ -741,7 +750,7 @@ export function buildShiftReportSnapshot(params: {
   const hijriStr = formatHijriDate(new Date(), 'ar');
 
   return {
-    id: isXReport ? `x-report-${Date.now()}` : `z-report-${Date.now()}`,
+    id: isXReport ? `x-report-preview-${Date.now()}` : `z-report-${Date.now()}`,
     shiftNumber,
     date: `${new Date().toLocaleDateString('ar-EG')} · ${new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })}`,
     createdAtIso: new Date().toISOString(),
@@ -780,6 +789,9 @@ export function buildShiftReportSnapshot(params: {
     refundsTotal: expected.refundsTotal,
     refundsCount: expected.refundsCount,
     creditNotesCount: expected.creditNotesCount,
+    // OWNER DECISION (store_credit): credit opened / redeemed inside this shift.
+    storeCreditOpenedTotal: expected.storeCreditOpenedTotal,
+    storeCreditRedeemedTotal: expected.storeCreditRedeemedTotal,
     aggregatorSalesTotal: expected.aggregatorSales,
     aggregatorCommissionTotal: expected.aggregatorCommissionTotal,
     aggregatorNetTotal: expected.aggregatorNetTotal,

@@ -43,6 +43,7 @@ import {
 import {
   buildCompletedInvoice,
   getNextSequentialShiftNumber,
+  releaseReservedInvoiceNumber,
 } from './invoiceService';
 
 export { calculateShiftExpectedSummary, type ShiftExpectedSummary };
@@ -92,6 +93,15 @@ export interface AtomicSaleParams {
   virtualBrandId?: string;
   userRole?: UserRole;
   maxDiscountPercent?: number;
+  // OWNER DECISION (switchable caps): undefined = limit applies (historical behaviour).
+  enforceMaxDiscount?: boolean;
+  maxStoreCreditPercent?: number;
+  enforceMaxStoreCredit?: boolean;
+  /**
+   * LOGIC (audit M-03): the cashier's "may give discounts" switch was only ever read by the UI.
+   * `false` now blocks any discretionary discount coming from a cashier, whatever the ceiling.
+   */
+  allowDiscount?: boolean;
   allowSellBelowCost?: boolean;
   exchangeCreditOffset?: number;
   recipes?: readonly BOMRecipe[];
@@ -122,6 +132,10 @@ export interface AtomicSplitSaleParams {
   recipes?: readonly BOMRecipe[];
   businessType?: BusinessActivityMode;
   salonGenderMode?: string;
+  userRole?: UserRole;
+  maxDiscountPercent?: number;
+  enforceMaxDiscount?: boolean;
+  allowDiscount?: boolean;
 }
 
 export interface AtomicSaleResult {
@@ -129,9 +143,75 @@ export interface AtomicSaleResult {
   invoice?: Invoice;
   nextProducts?: Product[];
   errorMessage?: string;
+  /** `true` when the refusal is only "another commit is already running in this tab". */
+  busy?: boolean;
 }
 
-let saleCommitLockUntilMs = 0;
+// Re-entrancy guard for the whole commit pipeline (invoice build -> stock deduction).
+// It used to be a fixed 400ms wall-clock window; that blocked a legitimate second sale on a
+// slow terminal while still letting a double-click through once 400ms elapsed, and it never
+// guarded the split-bill path at all.
+//
+// It is only an in-tab guard. Two more layers cover the cases it cannot see: a second browser
+// tab, and a retry after a reload. `claimFinalizedInvoiceId` below is the durable one — an
+// invoice id is written to disk the moment it is presented for payment, and a second
+// presentation of the same id is refused (audit M-13).
+let isSaleCommitInProgress = false;
+
+const FINALIZED_INVOICE_CLAIM_KEY = 'hisba_finalized_invoice_claims_v1';
+const FINALIZED_INVOICE_CLAIM_RETENTION = 400;
+
+// Exported so the caller can release a claim when the parent refused the order (stock rejection),
+// otherwise a legitimately retried invoice would be blocked forever.
+export function releaseFinalizedInvoiceIdClaim(invoiceId: string): void {
+  const id = String(invoiceId || '').trim();
+  if (!id) return;
+  try {
+    const raw = localStorage.getItem(FINALIZED_INVOICE_CLAIM_KEY);
+    const list: string[] = Array.isArray(JSON.parse(raw || '[]')) ? JSON.parse(raw || '[]') : [];
+    localStorage.setItem(
+      FINALIZED_INVOICE_CLAIM_KEY,
+      JSON.stringify(list.filter((entry) => entry !== id))
+    );
+  } catch (releaseErr) {
+    console.error('تعذر إلغاء حجز رقم الفاتورة بعد رفض الاعتماد:', releaseErr);
+  }
+}
+
+/**
+ * Claims an invoice id as "already paid" on this device.
+ *
+ * @returns `true` the first time this id is seen (the caller may commit), `false` if it was
+ *          already committed here — meaning this is a duplicate/submit-twice attempt.
+ */
+export function claimFinalizedInvoiceId(invoiceId: string): boolean {
+  const id = String(invoiceId || '').trim();
+  if (!id) return true;
+  try {
+    const raw = localStorage.getItem(FINALIZED_INVOICE_CLAIM_KEY);
+    const list: string[] = Array.isArray(JSON.parse(raw || '[]')) ? JSON.parse(raw || '[]') : [];
+    if (list.includes(id)) return false;
+    const next = [id, ...list].slice(0, FINALIZED_INVOICE_CLAIM_RETENTION);
+    localStorage.setItem(FINALIZED_INVOICE_CLAIM_KEY, JSON.stringify(next));
+    return true;
+  } catch {
+    // Storage unavailable: fall back to the in-memory guard only rather than blocking sales.
+    return true;
+  }
+}
+
+/** Runs a sale commit exactly once at a time. Always releases the guard (finally). */
+function runWithSaleCommitLock<T>(
+  worker: () => T
+): { ok: true; value: T } | { ok: false; reason: 'busy' } {
+  if (isSaleCommitInProgress) return { ok: false, reason: 'busy' };
+  isSaleCommitInProgress = true;
+  try {
+    return { ok: true, value: worker() };
+  } finally {
+    isSaleCommitInProgress = false;
+  }
+}
 
 export function addItemToCart(
   currentCart: readonly CartItem[],
@@ -327,10 +407,19 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     return { ok: false, errorMessage: 'لا يمكن إتمام فاتورة فارغة.' };
   }
 
-  const nowMs = Date.now();
-  if (nowMs < saleCommitLockUntilMs) {
-    return { ok: false, errorMessage: 'جاري حفظ الفاتورة الحالية، برجاء الانتظار لحظة.' };
+  const locked = runWithSaleCommitLock(() => commitAtomicSaleLocked(params));
+  if (!locked.ok) {
+    return {
+      ok: false,
+      busy: true,
+      errorMessage: 'جاري حفظ الفاتورة الحالية، برجاء الانتظار لحظة.',
+    };
   }
+  return locked.value;
+}
+
+function commitAtomicSaleLocked(params: AtomicSaleParams): AtomicSaleResult {
+  const nowMs = Date.now();
 
   const financials = calculateCartFinancials({
     cart: params.cart,
@@ -348,9 +437,17 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
 
   const hasExchangeCreditSettlement =
     typeof params.exchangeCreditOffset === 'number' && params.exchangeCreditOffset > 0;
-  const settledExchangePortion = hasExchangeCreditSettlement
+  // OWNER DECISION (switchable caps): when the owner turns "store credit limit" off, a redeemed
+  // credit is NOT clamped — it is a real payment, not a discount.
+  const settledExchangePortionRaw = hasExchangeCreditSettlement
     ? Math.min(financials.discountAmount, params.exchangeCreditOffset || 0)
     : 0;
+  const settledExchangePortion =
+    hasExchangeCreditSettlement &&
+    params.enforceMaxStoreCredit === false &&
+    typeof params.exchangeCreditOffset === 'number'
+      ? params.exchangeCreditOffset
+      : settledExchangePortionRaw;
   const discretionaryDiscountAmount = Math.max(
     0,
     subtractMoney(financials.discountAmount, settledExchangePortion)
@@ -362,6 +459,20 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
 
   if (
     params.userRole === 'cashier' &&
+    params.allowDiscount === false &&
+    discretionaryDiscountAmount > 0.01
+  ) {
+    return {
+      ok: false,
+      errorMessage: `صلاحية الخصم غير مفعّلة لهذا الكاشير (${effectiveDiscretionaryPct.toFixed(
+        1
+      )}%). يرجى اعتماد المدير أو تفعيل الصلاحية من شاشة الصلاحيات.`,
+    };
+  }
+
+  if (
+    params.userRole === 'cashier' &&
+    params.enforceMaxDiscount !== false &&
     typeof params.maxDiscountPercent === 'number' &&
     Math.max(params.discountPercent, effectiveDiscretionaryPct) > params.maxDiscountPercent + 0.01
   ) {
@@ -445,7 +556,9 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     ? params.existingInvoices.find((inv) => inv.orderNumber === params.editingOrderNumber) || null
     : null;
 
-  // Validate stock BEFORE setting lock or incrementing sequential invoice counter
+  // Every rejection path below stays inside runWithSaleCommitLock, so the guard is always
+  // released by its `finally` — no manual unlock bookkeeping that could leak a stuck lock.
+  // Validate stock BEFORE incrementing the sequential invoice counter
   const stockPrecheck = validateOrderStockAvailability({
     products: params.products,
     items: params.cart,
@@ -466,8 +579,6 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
       : params.paymentMethod === 'credit'
       ? creditBreakdown.paidNow
       : financials.total;
-
-  saleCommitLockUntilMs = nowMs + 400;
 
   const builtInvoice = buildCompletedInvoice({
     existingInvoices: params.existingInvoices,
@@ -492,6 +603,9 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
     changeAmount: params.paymentMethod === 'cash' ? cashBreakdown.change : 0,
     splitCashAmount: params.paymentMethod === 'split' ? splitBreakdown.cashAmount : undefined,
     splitCardAmount: params.paymentMethod === 'split' ? splitBreakdown.cardAmount : undefined,
+    // OWNER DECISION (store_credit): the credit actually consumed by this invoice, so the shift
+    // report and the cloud order can total the outstanding store-credit liability.
+    storeCreditRedeemedAmount: settledExchangePortion,
     creditDueAmount: params.paymentMethod === 'credit' ? creditBreakdown.creditDue : undefined,
     aggregatorPlatform: params.aggregatorPlatform,
     aggregatorOrderReference: params.aggregatorOrderReference,
@@ -512,7 +626,9 @@ export function executeAtomicSale(params: AtomicSaleParams): AtomicSaleResult {
   });
 
   if (!stockCommit.ok) {
-    saleCommitLockUntilMs = 0;
+    // The invoice never reached the ledger: hand the reserved sequential number back instead of
+    // leaving a permanent gap in the legal invoice sequence.
+    releaseReservedInvoiceNumber(builtInvoice.orderNumber);
     return {
       ok: false,
       nextProducts: rollbackStockSnapshot(stockCommit.previousSnapshot),
@@ -535,6 +651,20 @@ export function executeSplitItemsSale(params: AtomicSplitSaleParams): AtomicSale
     return { ok: false, errorMessage: 'يرجى اختيار صنف واحد على الأقل لتقسيم الفاتورة.' };
   }
 
+  // The split-bill path used to bypass the sale lock entirely, so a double click produced two
+  // partial invoices (double stock deduction) for the same items.
+  const locked = runWithSaleCommitLock(() => commitSplitItemsSaleLocked(params));
+  if (!locked.ok) {
+    return {
+      ok: false,
+      busy: true,
+      errorMessage: 'جاري حفظ الفاتورة الحالية، برجاء الانتظار لحظة.',
+    };
+  }
+  return locked.value;
+}
+
+function commitSplitItemsSaleLocked(params: AtomicSplitSaleParams): AtomicSaleResult {
   const partialTotals = calculateSplitItemsInvoiceTotals({
     paidItems: params.paidItems,
     discountPercent: params.discountPercent,
@@ -546,6 +676,31 @@ export function executeSplitItemsSale(params: AtomicSplitSaleParams): AtomicSale
 
   if (partialTotals.total <= 0) {
     return { ok: false, errorMessage: 'إجمالي الجزء المدفوع يجب أن يكون أكبر من صفر.' };
+  }
+
+  // Audit H-05: the split path enforced no cashier discount ceiling at all, so a cashier could
+  // split the bill and apply any percentage. The ceiling is measured on the same basis as a
+  // normal sale (discount as a share of the items subtotal) and enforced here, not in the UI.
+  if (params.userRole === 'cashier' && params.allowDiscount === false && partialTotals.discountAmount > 0.01) {
+    return {
+      ok: false,
+      errorMessage: 'صلاحية الخصم غير مفعّلة لهذا الكاشير. يرجى اعتماد المدير.',
+    };
+  }
+
+  if (params.userRole === 'cashier' && params.enforceMaxDiscount !== false && typeof params.maxDiscountPercent === 'number') {
+    const splitDiscountPct =
+      partialTotals.subtotal > 0
+        ? roundMoney((partialTotals.discountAmount / partialTotals.subtotal) * 100)
+        : 0;
+    if (splitDiscountPct > params.maxDiscountPercent + 0.01) {
+      return {
+        ok: false,
+        errorMessage: `إجمالي الخصم المطلوب (${splitDiscountPct.toFixed(
+          1
+        )}%) يتجاوز سقف صلاحية الكاشير (${params.maxDiscountPercent}%). يرجى اعتماد المدير.`,
+      };
+    }
   }
 
   if (params.paymentMethod === 'cash') {
@@ -595,10 +750,14 @@ export function executeSplitItemsSale(params: AtomicSplitSaleParams): AtomicSale
     products: params.products,
     order: partialOrder,
     recipes: params.recipes,
+    // ACCOUNTING (audit H-03): the split invoice carries a branch, so its deduction must land on
+    // that branch's stock only — omitting it wrote the figures to every branch at once.
+    branchId: params.branchId,
     transactionKey: `sale:${partialOrder.orderNumber}`,
   });
 
   if (!stockCommit.ok) {
+    releaseReservedInvoiceNumber(partialOrder.orderNumber);
     return {
       ok: false,
       nextProducts: rollbackStockSnapshot(stockCommit.previousSnapshot),
@@ -676,6 +835,15 @@ export function clearActiveShiftSession(): void {
   }
 }
 
+/**
+ * Closes the active shift ONLY once its Z-report is safely persisted. Audit H-08: the session used
+ * to be wiped while the report was being built, so a failed save lost the drawer state and the
+ * next shift re-used a stale opening float.
+ */
+export function completeShiftSessionClose(): void {
+  clearActiveShiftSession();
+}
+
 export function closeShiftSessionAndBuildZReport(params: {
   orders: readonly Invoice[];
   zReports: readonly ShiftZReport[];
@@ -725,8 +893,6 @@ export function closeShiftSessionAndBuildZReport(params: {
       : undefined;
   const isShortShift =
     shiftDurationHours !== undefined ? shiftDurationHours < 0.25 : undefined;
-
-  clearActiveShiftSession();
 
   return {
     id: `z-${closedNowMs}`,

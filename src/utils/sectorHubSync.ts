@@ -177,8 +177,12 @@ export function writeSectorScopedHubState(
   if (typeof localStorage !== 'undefined') {
     try {
       const serialized = JSON.stringify(value);
-      if (localStorage.getItem(scopedKey) !== serialized) {
-        localStorage.setItem(scopedKey, serialized);
+      // These ledgers (treasury vouchers, staff paid, wholesale ledger, supplier GRN, ...) were
+      // written in PLAINTEXT while everything else is an authenticated AES envelope. Encrypting
+      // them closes the integrity hole and keeps the at-rest guarantee uniform.
+      const payload = encryptStorageString(serialized, scopedKey);
+      if (localStorage.getItem(scopedKey) !== payload) {
+        localStorage.setItem(scopedKey, payload);
         notifySectorHubChanged(scopedKey);
       }
     } catch {}
@@ -250,6 +254,24 @@ function sanitizeHubValue<T>(val: T): T {
     return out as T;
   }
   return val;
+}
+
+/**
+ * True when the raw localStorage value is a `HSB_AES_` envelope we could NOT authenticate.
+ * Such a value is unreadable (wrong device serial, legacy V1, or tampering) and MUST never be
+ * overwritten with the value we would otherwise derive from `undefined` — that turned the
+ * record into `HSB_AES_V2$(null)` and destroyed the user's ledger data permanently.
+ */
+function isUnreadableHubEnvelope(key: string): boolean {
+  if (typeof localStorage === 'undefined') return false;
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null || raw === '') return false;
+    if (!raw.startsWith('HSB_AES_')) return false;
+    return decryptStorageString(raw, key) === null;
+  } catch {
+    return false;
+  }
 }
 
 function readRawOrEncryptedHubValue(key: string): unknown | undefined {
@@ -407,13 +429,16 @@ export function mergeHubRecord(
  */
 export function applySectorHubsSnapshot(
   hubs: Record<string, unknown> | undefined | null,
-  options?: { merge?: boolean; notify?: boolean }
+  options?: { merge?: boolean; notify?: boolean; skipExisting?: boolean }
 ): { updatedKeys: string[] } {
   if (!hubs || typeof hubs !== 'object' || typeof localStorage === 'undefined') {
     return { updatedKeys: [] };
   }
   const merge = options?.merge !== false;
   const notify = options?.notify !== false;
+  // Used by the backup restore path, where the exact on-disk envelope was already put back:
+  // a key that already holds data must not be rewritten from the decoded snapshot copy.
+  const skipExisting = options?.skipExisting === true;
   const updatedKeys: string[] = [];
 
   for (const [key, remoteVal] of Object.entries(hubs)) {
@@ -421,13 +446,23 @@ export function applySectorHubsSnapshot(
       continue;
     }
     try {
+      // Never write over an envelope we failed to authenticate: we would be replacing real
+      // (if currently unreadable) business data with a value built from `undefined`.
+      if (isUnreadableHubEnvelope(key)) {
+        continue;
+      }
       const existingRaw = localStorage.getItem(key);
+      if (skipExisting && existingRaw !== null && existingRaw !== '') {
+        continue;
+      }
       const localVal = readRawOrEncryptedHubValue(key);
       const nextVal = merge && localVal !== undefined ? mergeHubRecord(localVal, remoteVal) : remoteVal;
       const serialized =
         typeof nextVal === 'string' && !existingRaw?.startsWith('{') && !existingRaw?.startsWith('[')
           ? nextVal
           : JSON.stringify(nextVal);
+      // A legacy `HSB_AES_V1$` record that decrypted fine is upgraded to the current
+      // Encrypt-then-MAC V2 envelope instead of keeping an outdated, weaker format on disk.
       const finalValue = existingRaw?.startsWith('HSB_AES_')
         ? encryptStorageString(serialized, key)
         : serialized;

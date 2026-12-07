@@ -36,6 +36,16 @@ function getInternalSecret(): string {
   return _K_BYTES.map((c, i) => String.fromCharCode(c ^ ((i * 13) & 0x1f))).join('');
 }
 
+/**
+ * SECURITY (audit C-02): callers outside this module must never see the raw secret, only a value
+ * derived from it for one narrow purpose. The derivation is one-way, so leaking (say) the clock
+ * seal key still tells an attacker nothing about the storage encryption key.
+ */
+export function deriveDeviceSealHex(purpose: string): string {
+  const te = new TextEncoder();
+  return bytesToHex(hmacSha256(te.encode(`HSB_SEAL_V1::${purpose}`), te.encode(getInternalSecret())));
+}
+
 // ============================================================================
 // SYNCHRONOUS FIPS 180-4 SHA-256 & RFC 2104 HMAC-SHA256 PRIMITIVES
 // ============================================================================
@@ -379,6 +389,9 @@ export function isFactoryRoleCredential(
 ): boolean {
   const stored = decryptPinIfNeeded(String(storedCredential ?? '').trim());
   if (!stored) return true;
+  // A per-credential salted digest (S2) can never equal the shipped factory code, so it is custom by
+  // definition — reporting it as "factory" would keep asking the owner to harden a hardened PIN.
+  if (stored.startsWith(PIN_HASH_SALTED_V2_PREFIX)) return false;
   return verifyRoleCredential(getFactoryRoleCode(role), stored, role);
 }
 
@@ -422,6 +435,9 @@ export function getOwnerDisplayPin(
   const dec = decryptPinIfNeeded(storedPin);
   if (isHashedCredential(dec)) {
     return '•••• (مشفر SHA)';
+  }
+  if (/^\d{4,8}$/.test(dec)) {
+    return dec;
   }
   if (dec && /^\d{4}$/.test(dec)) {
     return dec;
@@ -549,6 +565,107 @@ function uint8ToBase64(bytes: Uint8Array): string {
     );
   }
   return btoa(chunks.join(''));
+}
+
+/**
+ * OWNER DECISION (recovery key): a full backup used to be recoverable only by the SAME device
+ * serial — the serial is the encryption salt, so losing the browser/PC lost every encrypted
+ * record permanently. A backup can now be sealed with a separate recovery key (12 random
+ * characters the owner keeps on paper/USB): PBKDF2-SHA256 stretches it into 32 bytes and the
+ * payload is wrapped AROUND the original backup JSON. The device serial never enters this
+ * derivation, which is exactly what makes it recoverable on another machine.
+ */
+export const RECOVERY_ENVELOPE_PREFIX = 'HSB_REC_V1$';
+export const RECOVERY_KEY_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const RECOVERY_KEY_LENGTH = 12;
+const RECOVERY_KDF_ITERATIONS = 210000;
+
+/**
+ * Generates a recovery key in `XXXX-XXXX-XXXX` form. `crypto.getRandomValues` only, and the
+ * alphabet excludes 0/O and 1/I so the key survives being written down and typed back.
+ */
+export function generateRecoveryKey(): string {
+  const bytes = getRandomBytes(RECOVERY_KEY_LENGTH);
+  const chars = Array.from(bytes, (b) => RECOVERY_KEY_ALPHABET.charAt(b % RECOVERY_KEY_ALPHABET.length));
+  return `${chars.slice(0, 4).join('')}-${chars.slice(4, 8).join('')}-${chars.slice(8, 12).join('')}`;
+}
+
+/** Normalises user input: strips spaces/dashes, upper-cases, maps look-alikes, validates length. */
+export function normalizeRecoveryKey(rawInput: string): string | null {
+  // The alphabet never contains 0, O, 1 or I, so the operator may type either look-alike:
+  // every 0/O becomes O, every 1/I becomes I. Nothing else is rewritten.
+  const clean = String(rawInput || '')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .replace(/0/g, 'O')
+    .replace(/1/g, 'I');
+  if (clean.length !== RECOVERY_KEY_LENGTH) return null;
+  for (const ch of clean) {
+    if (!RECOVERY_KEY_ALPHABET.includes(ch)) return null;
+  }
+  return clean;
+}
+
+function deriveRecoveryKeys(recoveryKey: string, saltBytes: Uint8Array): { encKey: Uint8Array; macKey: Uint8Array } {
+  const passwordBytes = new TextEncoder().encode(`hesba:recovery:v1:${recoveryKey}`);
+  const stretched = pbkdf2HmacSha256(passwordBytes, saltBytes, RECOVERY_KDF_ITERATIONS, 32);
+  const encKey = hmacSha256(stretched, new TextEncoder().encode('hesba-recovery-enc'));
+  const macKey = hmacSha256(stretched, new TextEncoder().encode('hesba-recovery-mac'));
+  return { encKey, macKey };
+}
+
+function computeRecoveryMacHex(macKey: Uint8Array, iv: Uint8Array, cipherBytes: Uint8Array): string {
+  const header = new TextEncoder().encode('hesba-recovery-envelope-v1');
+  const combined = new Uint8Array(header.length + iv.length + cipherBytes.length);
+  combined.set(header, 0);
+  combined.set(iv, header.length);
+  combined.set(cipherBytes, header.length + iv.length);
+  return Array.from(hmacSha256(macKey, combined), (byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+}
+
+/**
+ * Seals any UTF-8 payload (the full backup JSON) into a `HSB_REC_V1$` envelope that only the
+ * recovery key can open. Encrypt-then-MAC, same discipline as the storage envelopes.
+ */
+export function sealBackupWithRecoveryKey(plainText: string, recoveryKeyRaw: string): string {
+  const recoveryKey = normalizeRecoveryKey(recoveryKeyRaw);
+  if (!recoveryKey) throw new Error('مفتاح الاسترجاع غير صالح (12 حرفاً).');
+  const saltBytes = getRandomBytes(16);
+  const ivBytes = getRandomBytes(16);
+  const { encKey, macKey } = deriveRecoveryKeys(recoveryKey, saltBytes);
+  const cipherBytes = applyCtrSha256Keystream(new TextEncoder().encode(plainText), encKey, ivBytes);
+  const macHex = computeRecoveryMacHex(macKey, ivBytes, cipherBytes);
+  return `${RECOVERY_ENVELOPE_PREFIX}${uint8ToBase64(saltBytes)}$${uint8ToBase64(ivBytes)}$${uint8ToBase64(cipherBytes)}$${macHex}`;
+}
+
+/**
+ * Opens a `HSB_REC_V1$` envelope. Returns `null` for a wrong key, tampering or malformed input —
+ * never partially decrypted data.
+ */
+export function openBackupWithRecoveryKey(sealedText: string, recoveryKeyRaw: string): string | null {
+  if (!sealedText || !sealedText.startsWith(RECOVERY_ENVELOPE_PREFIX)) return null;
+  const recoveryKey = normalizeRecoveryKey(recoveryKeyRaw);
+  if (!recoveryKey) return null;
+  try {
+    const parts = sealedText.slice(RECOVERY_ENVELOPE_PREFIX.length).split('$');
+    if (parts.length !== 4) return null;
+    const [saltB64, ivB64, cipherB64, macHex] = parts;
+    if (!saltB64 || !ivB64 || !cipherB64) return null;
+    if (!macHex || !/^[0-9A-Fa-f]{64}$/.test(macHex)) return null;
+    const saltBytes = base64ToUint8(saltB64);
+    const ivBytes = base64ToUint8(ivB64);
+    if (saltBytes.length !== 16 || ivBytes.length !== 16) return null;
+    const cipherBytes = base64ToUint8(cipherB64);
+    const { encKey, macKey } = deriveRecoveryKeys(recoveryKey, saltBytes);
+    const expectedMacHex = computeRecoveryMacHex(macKey, ivBytes, cipherBytes);
+    if (!constantTimeEqualStrings(macHex.toUpperCase(), expectedMacHex)) return null;
+    const plainBytes = applyCtrSha256Keystream(cipherBytes, encKey, ivBytes);
+    return new TextDecoder('utf-8', { fatal: true }).decode(plainBytes);
+  } catch {
+    return null;
+  }
 }
 
 function base64ToUint8(b64: string): Uint8Array {
@@ -775,20 +892,22 @@ export function resolveVerifiedBootMode(): {
     const actCode = win.__HESBA_BOOT_ACT_CODE__ ?? '';
     const bootSig = win.__HESBA_BOOT_SIG__;
 
-    if (win.__HESBA_CLIENT_BUNDLE__ && bootSig && actCode) {
+    // SECURITY (audit C-05): a launcher-signed boot mode is honoured only when its signature
+    // matches. If a signed bundle declares a mode but the signature is missing or wrong, the
+    // page is NOT downgraded to `pos` (that silently turned a tampered kiosk into a cashier
+    // screen). Signed intent is ignored entirely and the session falls back to a normal login.
+    if (win.__HESBA_CLIENT_BUNDLE__ && (bootSig || rawMode)) {
       const expectedSig = computeBootModeSignature(rawMode || '', rawRole, actCode);
-      if (bootSig !== expectedSig) {
-        return { dedicatedMode: 'pos', tampered: true };
+      if (!bootSig || !actCode || bootSig !== expectedSig) {
+        return { dedicatedMode: null, tampered: true };
+      }
+      if (rawMode === 'pos' || rawMode === 'admin' || rawMode === 'kds') {
+        return { dedicatedMode: rawMode, tampered: false };
       }
     }
 
-    if (rawMode === 'pos' || rawMode === 'admin' || rawMode === 'kds') {
-      return { dedicatedMode: rawMode, tampered: false };
-    }
-    if (typeof rawMode === 'string') {
-      return { dedicatedMode: null, tampered: false };
-    }
-
+    // `?app=admin` only *opens* the admin screen request; entering it still requires the
+    // owner/manager PIN, so the URL alone grants nothing.
     const params = new URLSearchParams(window.location.search);
     const urlApp = params.get('app');
     if (urlApp === 'pos' || urlApp === 'admin' || urlApp === 'kds') {
@@ -859,7 +978,11 @@ export function setRolePinHash(
   try {
     const clean = String(newPinOrDigest ?? '').trim();
     if (!clean) return;
-    const encrypted = encryptPinForStorage(clean);
+    // Audit S-04/M-01: a plain PIN is stored as a per-credential salted PBKDF2 digest (S2), so a
+    // dump of localStorage can no longer confirm guesses against every device that shares the
+    // internal secret. Callers that already pass a digest/encrypted blob are stored verbatim.
+    const isPlainPin = /^\d{4,8}$/.test(clean);
+    const encrypted = isPlainPin ? hashCredentialSalted(clean) : encryptPinForStorage(clean);
     localStorage.setItem(ROLE_PIN_STORAGE_KEYS[role], encrypted);
   } catch {
     // ignore
@@ -867,6 +990,22 @@ export function setRolePinHash(
 }
 
 const PIN_HARDENED_STORAGE_KEY = 'hisba_pin_hardened_v1';
+
+/**
+ * OWNER DECISION (factory PINs): the commissioning wizard must never store a shipped factory code.
+ * Returns the trimmed PIN when it is acceptable (4-8 digits, not a factory code), else null.
+ */
+export function resolveCommissioningPin(rawPin: string): string | null {
+  const candidate = String(rawPin || '').trim();
+  if (!/^\d{4,8}$/.test(candidate)) return null;
+  // Same shipped table the login path uses, so the wizard can never store a code that opens the app.
+  const factoryCodes: string[] = ['admin', 'manager', 'cashier', 'kitchen'].map((role) =>
+    getFactoryRoleCode(role as 'admin' | 'manager' | 'cashier' | 'kitchen')
+  );
+  if (/^0+$/.test(candidate)) return null;
+  if (factoryCodes.includes(candidate)) return null;
+  return candidate;
+}
 
 export function isUsingFactoryDefaultPin(
   storedDigestOrPlain: string,
@@ -923,12 +1062,12 @@ export function verifyBootSignature(deviceSerial?: string): {
     const sig = win.__HESBA_BOOT_SIG__;
 
     if (win.__HESBA_CLIENT_BUNDLE__ && sig) {
-      const expected = signBootRoleAndMode(
-        rawMode,
-        rawRole,
-        deviceSerial || getOrCreateDeviceSerial()
-      );
-      if (sig !== expected && sig !== signBootRoleAndMode(rawMode, rawRole, 'HSB-2026-PRO1')) {
+      // SECURITY (audit S-04 boot integrity): the signer (`signBootRoleAndMode` inside
+      // standaloneKeygenBuilder) signs with the embedded serial, or 'HSB-2026-PRO1' when the
+      // bundle ships without one. Using the freshly generated local serial here made every
+      // legitimately generated bundle verify as tampered, so the two sides now agree.
+      const expected = signBootRoleAndMode(rawMode, rawRole, deviceSerial || 'HSB-2026-PRO1');
+      if (sig !== expected) {
         return { mode: 'pos', role: 'cashier', tampered: true };
       }
     }

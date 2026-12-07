@@ -77,6 +77,13 @@ export interface AppPermissions {
   cashier: {
     allowDiscount: boolean;
     maxDiscountPercent: number;
+    // OWNER DECISION: each limit can be switched into a PERMISSION (owner chooses which ones
+    // bind) instead of always-on. Absent = historical behaviour (limit always applies).
+    enforceMaxDiscount?: boolean;
+    maxStoreCreditPercent: number;
+    enforceMaxStoreCredit?: boolean;
+    storeCreditValidityDays: number;
+    enforceStoreCreditValidity?: boolean;
     allowVoid: boolean;
     allowManualDrawerOpen: boolean;
     canViewProfits: boolean;

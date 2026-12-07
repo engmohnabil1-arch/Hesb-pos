@@ -321,7 +321,7 @@ export function submitQrSelfOrder(params: {
 export async function pushQrSelfOrderRemote(
   record: QrSelfOrderRequest,
   sectorKey: string
-): Promise<{ ok: boolean; order?: QrSelfOrderRequest; error?: string }> {
+): Promise<{ ok: boolean; order?: QrSelfOrderRequest; error?: string; isTransient?: boolean }> {
   if (!record.storeCode) return { ok: false, error: 'NO_STORE_CODE' };
   try {
     const resp = await fetch('/api/store-sync/qr-order', {
@@ -335,14 +335,26 @@ export async function pushQrSelfOrderRemote(
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      return { ok: false, error: data?.error || `HTTP ${resp.status}` };
+      // 5xx / network-level failures mean the store server could not process the order (it is
+      // unreachable or crashed) — never the customer's fault, so it must stay retryable offline.
+      const isServerFault = resp.status >= 500 || resp.status === 0;
+      return {
+        ok: false,
+        isTransient: isServerFault,
+        error: data?.error || `HTTP ${resp.status}`,
+      };
     }
     return {
       ok: true,
       order: data?.order && typeof data.order === 'object' ? (data.order as QrSelfOrderRequest) : record,
     };
   } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Network error' };
+    // Offline / DNS / timeout: the order was never delivered, so it must not be cancelled.
+    return {
+      ok: false,
+      isTransient: true,
+      error: err instanceof Error ? err.message : 'Network error',
+    };
   }
 }
 

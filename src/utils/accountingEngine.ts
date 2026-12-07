@@ -225,8 +225,17 @@ export function doesRecordMatchBranch(
   branchId?: string,
   includeUnbranched: boolean = false
 ): boolean {
+  // ACCOUNTING (audit H-07): a record booked against ANOTHER branch must never fall through to a
+  // name comparison (renamed branch, duplicated name) and be counted in this branch's totals.
   if (branchId && record.branchId) {
-    return record.branchId === branchId;
+    if (record.branchId !== branchId) return false;
+    // Same ID: trust it unless the caller also knows the name and the record disagrees, which
+    // means the record predates a rename — the ID is the authoritative key.
+    return true;
+  }
+  if (branchId && !record.branchId && record.branch) {
+    // Legacy record with a name but no ID: it can only belong here if the name matches.
+    return Boolean(branchName) && record.branch === branchName;
   }
   if (branchName && record.branch) {
     return record.branch === branchName;
@@ -320,7 +329,34 @@ export function getOpenShiftDrawerExpenses(
   });
 }
 
-export function resolveCanonicalOrderDate(order: Invoice): Date | null {
+
+/**
+ * Audit M-08/A-15: legacy rows stored a human Arabic timestamp ("اليوم 10:30 م" / "أمس 01:12 ص")
+ * instead of an ISO instant. Parsing "اليوم" and "أمس" relative to the moment the report is
+ * opened silently re-dated yesterday's sales to today once the clock rolled over, and "اليوم"
+ * rows from last week landed in today's report. When the record is found in a dated ledger we
+ * now recover the real day from the ledger key and keep only the time-of-day from the label;
+ * if nothing can be recovered the record is returned unbranched (null) instead of being guessed.
+ */
+function resolveArabicLabelDay(raw: string, anchor?: string | null): Date | null {
+  const timeMatch = /(\d{1,2}):(\d{2})/.exec(raw);
+  const anchorDate = anchor ? new Date(anchor) : null;
+  const base =
+    anchorDate && !Number.isNaN(anchorDate.getTime()) ? new Date(anchorDate) : null;
+  if (!base) return null;
+  if (timeMatch) {
+    base.setHours(Number(timeMatch[1]), Number(timeMatch[2]), 0, 0);
+  }
+  if (raw.includes('أمس') || raw.includes('امس')) {
+    base.setDate(base.getDate() - 1);
+  }
+  return Number.isNaN(base.getTime()) ? null : base;
+}
+
+export function resolveCanonicalOrderDate(
+  order: Invoice,
+  dayAnchorIso?: string | null
+): Date | null {
   if (order.createdAtIso) {
     const d = new Date(order.createdAtIso);
     if (!Number.isNaN(d.getTime())) return d;
@@ -332,11 +368,8 @@ export function resolveCanonicalOrderDate(order: Invoice): Date | null {
   }
   const raw = (order.timestamp || '').trim();
   if (!raw) return null;
-  if (raw.includes('اليوم')) return new Date();
-  if (raw.includes('أمس') || raw.includes('امس')) {
-    const y = new Date();
-    y.setDate(y.getDate() - 1);
-    return y;
+  if (raw.includes('اليوم') || raw.includes('أمس') || raw.includes('امس')) {
+    return resolveArabicLabelDay(raw, dayAnchorIso);
   }
   if (/^\d{4}-\d{2}-\d{2}/.test(raw)) {
     const d = new Date(raw);
@@ -345,18 +378,18 @@ export function resolveCanonicalOrderDate(order: Invoice): Date | null {
   return null;
 }
 
-export function resolveCanonicalExpenseDate(expense: Expense): Date | null {
+export function resolveCanonicalExpenseDate(
+  expense: Expense,
+  dayAnchorIso?: string | null
+): Date | null {
   if (expense.createdAtIso) {
     const d = new Date(expense.createdAtIso);
     if (!Number.isNaN(d.getTime())) return d;
   }
   const raw = (expense.date || '').trim();
   if (!raw) return null;
-  if (raw.includes('اليوم')) return new Date();
-  if (raw.includes('أمس') || raw.includes('امس')) {
-    const y = new Date();
-    y.setDate(y.getDate() - 1);
-    return y;
+  if (raw.includes('اليوم') || raw.includes('أمس') || raw.includes('امس')) {
+    return resolveArabicLabelDay(raw, dayAnchorIso);
   }
   const parsed = new Date(raw);
   return !Number.isNaN(parsed.getTime()) ? parsed : null;

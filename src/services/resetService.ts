@@ -264,9 +264,10 @@ function purgeAllOperationalAndHubKeys(): void {
     } catch (_e) {}
   }
 
+  // SECURITY (audit C-03): the lockout counter now lives in `localStorage` and is sealed, so the
+  // demo reset must clear it explicitly — otherwise a fresh demo would inherit an old lockout.
   try {
-    sessionStorage.removeItem('hisba_auth_fails');
-    sessionStorage.removeItem('hisba_auth_lockout_until');
+    localStorage.removeItem('hisba_auth_throttle_v2');
   } catch (_e) {}
 }
 

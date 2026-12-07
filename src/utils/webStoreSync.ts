@@ -18,6 +18,7 @@ import {
   WholesaleCustomer,
 } from '../types';
 import { getPublicShareableOrigin, isClientBundleLocked } from './licenseManager';
+import { auth as firebaseAuth } from './firebaseSync';
 
 export interface WebSyncDevicePresence {
   deviceId: string;
@@ -225,9 +226,22 @@ export async function pairWebStoreSyncRoom(params: {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
+    // SECURITY (audit C-04): pairing a NEW device now needs the owner's session on that device,
+    // or the store token the device already holds. Both are attached here.
+    const previousSession = getSavedWebStoreSyncSession();
+    const previousSessionToken =
+      previousSession &&
+      previousSession.storeCode === cleanCode &&
+      previousSession.sectorKey === params.sectorKey
+        ? previousSession.sessionToken
+        : '';
+    const ownerToken = await firebaseAuth.currentUser?.getIdToken().catch(() => '') || '';
     const resp = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(ownerToken ? { Authorization: `Bearer ${ownerToken}` } : {}),
+      },
       signal: controller.signal,
       body: JSON.stringify({
         storeCode: cleanCode,
@@ -240,6 +254,7 @@ export async function pairWebStoreSyncRoom(params: {
         deviceName: params.deviceName,
         deviceRole: params.deviceRole,
         branchName: params.branchName,
+        sessionToken: previousSessionToken,
       }),
     });
     const data = (await resp.json().catch(() => ({}))) as {

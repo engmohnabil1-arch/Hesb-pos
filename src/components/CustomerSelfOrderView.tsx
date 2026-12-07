@@ -216,7 +216,9 @@ export const CustomerSelfOrderView: React.FC = () => {
 
   const visibleProducts = useMemo(() => {
     return products.filter((p) => {
-      if (p.isOutOfStock86 || p.stock <= 0) return false;
+      // SECURITY (audit C-03): the public menu no longer ships stock counts, so an item is
+      // hidden only when the store itself marks it as sold out / out of stock.
+      if (p.isOutOfStock86) return false;
       if (selectedCategory !== 'all' && p.category !== selectedCategory) return false;
       if (!searchQuery.trim()) return true;
       const q = searchQuery.trim().toLowerCase();
@@ -320,6 +322,18 @@ export const CustomerSelfOrderView: React.FC = () => {
         const suffix = getModeStorageKeySuffix(businessType, initialGender);
         const remoteRes = await pushQrSelfOrderRemote(record, suffix);
         if (!remoteRes.ok) {
+          if (remoteRes.isTransient) {
+            // The store server was unreachable / crashed. Cancelling here destroyed a valid order
+            // the customer had already placed; keep it 'pending' locally so the cashier console
+            // can still pick it up on the next sync, and let the customer retry.
+            setSubmitError(
+              'تعذر الوصول لخادم المتجر حالياً. طلبك محفوظ على جهازك وسيظهر للكاشير عند عودة الاتصال، ويمكنك إعادة المحاولة.'
+            );
+            setActiveTrackedOrder(record);
+            setCart([]);
+            setIsCartOpen(false);
+            return;
+          }
           updateQrSelfOrderStatus(record.id, 'cancelled', {
             businessType,
             salonGenderMode: initialGender,

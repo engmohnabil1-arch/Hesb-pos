@@ -63,6 +63,8 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
   const [equalPersons, setEqualPersons] = useState<number>(2);
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card' | 'instapay'>('cash');
   const [cashTendered, setCashTendered] = useState<string>('');
+  // Guards against a double click / double tap creating the same partial invoice twice.
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
 
   useEffect(() => {
     if (isOpen && cart.length > 0) {
@@ -74,6 +76,7 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
       setSelectedQtyMap(initialMap);
       setCashTendered('');
       setPaymentMethod('cash');
+      setIsSubmitting(false);
     }
   }, [isOpen, cart]);
 
@@ -175,7 +178,8 @@ export const SplitBillModal: React.FC<SplitBillModalProps> = ({
     (paymentMethod !== 'cash' || !isCashUnderpaid);
 
   const handleConfirm = () => {
-    if (!canConfirm) return;
+    if (!canConfirm || isSubmitting) return;
+    setIsSubmitting(true);
     onConfirmSplitPayment({
       paidItems: selectedSplitItems,
       paymentMethod,

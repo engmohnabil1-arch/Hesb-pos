@@ -75,6 +75,7 @@ import {
   getOrderNetRevenueExTaxAndDelivery,
   getOrderWalletCollection,
   isOperatingExpense,
+  parseZReportTimestampMs,
   resolveCanonicalExpenseDate,
   resolveCanonicalOrderDate,
 } from '../utils/accountingEngine';
@@ -208,7 +209,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   const matchesSelectedBranch = React.useCallback(
     (rec: { branch?: string; branchId?: string }) => {
       if (branchScope === 'all_branches' || (!activeBranchName && !activeBranchId)) return true;
+      // ACCOUNTING (audit H-07): a record booked against another branch never falls through to
+      // the name comparison below, so a renamed or duplicated branch name cannot move its money.
       if (activeBranchId && rec.branchId) return rec.branchId === activeBranchId;
+      if (activeBranchId && rec.branch) return rec.branch === activeBranchName;
       if (rec.branch) return rec.branch === activeBranchName;
       return isSingleBranch;
     },
@@ -298,9 +302,40 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     localStorage.setItem('bunni_owner_alert_email', val);
   };
 
+  // Audit M-08/A-15: rows written before `createdAtIso` existed carry only an Arabic label
+  // ("اليوم 10:30 م"). Resolving that against the wall clock re-dated old sales. The closed-shift
+  // ledger and the synced row timestamps give the real day back, so build one index first and
+  // let every period/date calculation read from it.
+  const ledgerDayAnchors = React.useMemo(() => {
+    const byBranch = new Map<string, number>();
+    for (const z of scopedZReports) {
+      const ms =
+        z.createdAtIso && Number.isFinite(Date.parse(z.createdAtIso))
+          ? Date.parse(z.createdAtIso)
+          : parseZReportTimestampMs(z);
+      if (!Number.isFinite(ms) || ms <= 0) continue;
+      const key = String(z.branch || '');
+      byBranch.set(key, Math.max(byBranch.get(key) || 0, ms));
+    }
+    return byBranch;
+  }, [scopedZReports]);
+  const resolveOrderDate = React.useCallback(
+    (invoice: Order) => {
+      if (invoice.createdAtIso) return resolveCanonicalOrderDate(invoice);
+      const anchorMs = ledgerDayAnchors.get(String(invoice.branch || ''));
+      return resolveCanonicalOrderDate(
+        invoice,
+        Number.isFinite(anchorMs) && (anchorMs as number) > 0
+          ? new Date(anchorMs as number).toISOString()
+          : null
+      );
+    },
+    [ledgerDayAnchors]
+  );
+
   const roleVisibleOrders = getVisibleInvoicesForRole(scopedOrders, userRole, cashierName);
   const periodOrders = roleVisibleOrders.filter((invoice) =>
-    isDateInPeriod(resolveCanonicalOrderDate(invoice), periodFilter)
+    isDateInPeriod(resolveOrderDate(invoice), periodFilter)
   );
   const filteredOrders = periodOrders.filter((invoice) => {
     if (channelFilter !== 'all') {
@@ -345,7 +380,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     roleVisibleOrders
       .filter((invoice) => {
         if (invoice.status !== 'completed') return false;
-        const d = resolveCanonicalOrderDate(invoice);
+        const d = resolveOrderDate(invoice);
         return d ? d.toDateString() === nowRef.toDateString() : false;
       })
       .map((invoice) => getEffectiveOrderTotal(invoice))
@@ -354,7 +389,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     roleVisibleOrders
       .filter((invoice) => {
         if (invoice.status !== 'completed') return false;
-        const d = resolveCanonicalOrderDate(invoice);
+        const d = resolveOrderDate(invoice);
         return d ? d.toDateString() === yRef.toDateString() : false;
       })
       .map((invoice) => getEffectiveOrderTotal(invoice))
@@ -666,7 +701,20 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   // 10. COGS & P&L
   const estimatedCogs = sumMoney(completedOrders.map((o) => getOrderCOGS(o)));
   const periodExpenses = scopedExpenses.filter((e) =>
-    isDateInPeriod(resolveCanonicalExpenseDate(e), periodFilter)
+    isDateInPeriod(
+      e.createdAtIso
+        ? resolveCanonicalExpenseDate(e)
+        : resolveCanonicalExpenseDate(
+            e,
+            (() => {
+              const anchorMs = ledgerDayAnchors.get(String(e.branch || ''));
+              return Number.isFinite(anchorMs) && (anchorMs as number) > 0
+                ? new Date(anchorMs as number).toISOString()
+                : null;
+            })()
+          ),
+      periodFilter
+    )
   );
   // Supplier purchase & inventory GRN cash payouts (raw_materials / green_beans) are balance-sheet / treasury settlements,
   // not operating expenses, because sold inventory is already expensed via COGS.

@@ -117,6 +117,13 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
       (xReport.creditSalesTotal || 0) > 0
         ? `  <div class="row"><span>آجل / ذمم:</span><span dir="ltr">${(xReport.creditSalesTotal || 0).toFixed(2)}</span></div>`
         : '',
+      // OWNER DECISION (store_credit): credit opened/redeemed this shift — liabilities, not cash.
+      (xReport.storeCreditOpenedTotal || 0) > 0
+        ? `  <div class="row"><span>رصيد استبدال مُصدر (مرتجعات):</span><span dir="ltr">${(xReport.storeCreditOpenedTotal || 0).toFixed(2)}</span></div>`
+        : '',
+      (xReport.storeCreditRedeemedTotal || 0) > 0
+        ? `  <div class="row"><span>رصيد استبدال مُستخدم:</span><span dir="ltr">${(xReport.storeCreditRedeemedTotal || 0).toFixed(2)}</span></div>`
+        : '',
       (xReport.aggregatorOrdersCount || 0) > 0
         ? [
             `  <div class="hr"></div>`,
@@ -257,6 +264,20 @@ export const ShiftXReportModal: React.FC<ShiftXReportModalProps> = ({
               { label: 'فوري وأمان', val: addMoney(xReport.fawryTotal || 0, xReport.amanTotal || 0), tone: 'text-amber-700 dark:text-amber-400' },
               { label: 'تابي وتمارا (تقسيط)', val: addMoney(xReport.tabbyTotal || 0, xReport.tamaraTotal || 0), tone: 'text-teal-700 dark:text-teal-400' },
               { label: 'مبيعات آجلة (ذمم)', val: xReport.creditSalesTotal || 0, tone: 'text-orange-700 dark:text-orange-400' },
+              ...(xReport.storeCreditOpenedTotal || xReport.storeCreditRedeemedTotal
+                ? [
+                    {
+                      label: 'رصيد استبدال مُصدر',
+                      val: xReport.storeCreditOpenedTotal || 0,
+                      tone: 'text-sky-700 dark:text-sky-400',
+                    },
+                    {
+                      label: 'رصيد استبدال مُستخدم',
+                      val: xReport.storeCreditRedeemedTotal || 0,
+                      tone: 'text-sky-700 dark:text-sky-400',
+                    },
+                  ]
+                : []),
             ].map((pm) => (
               <div key={pm.label} className="p-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)]">
                 <span className="text-[var(--md-sys-color-on-surface-variant)] block text-[10px] mb-0.5">{pm.label}</span>

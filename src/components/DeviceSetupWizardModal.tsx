@@ -36,7 +36,7 @@ import {
   syncCloudActivationForDevice,
 } from '../utils/licenseManager';
 import { getLuxurySectorTheme } from '../utils/sectorLuxuryTheme';
-import { setRolePinHash } from '../utils/securityEngine';
+import { resolveCommissioningPin, setRolePinHash } from '../utils/securityEngine';
 
 interface DeviceSetupWizardModalProps {
   isOpen: boolean;
@@ -164,12 +164,12 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
       cleanStart,
     });
 
-    if (newAdminPinInput.trim().length >= 4) {
-      setRolePinHash('admin', newAdminPinInput.trim());
-    }
-    if (newCashierPinInput.trim().length >= 4) {
-      setRolePinHash('cashier', newCashierPinInput.trim());
-    }
+    // Audit S-04/M-01: the wizard used to accept the shipped factory codes (1234/2222/0000), so a
+    // device could be commissioned with a PIN every manual already knows. Custom digits only.
+    const adminPinCandidate = resolveCommissioningPin(newAdminPinInput);
+    if (adminPinCandidate) setRolePinHash('admin', adminPinCandidate);
+    const cashierPinCandidate = resolveCommissioningPin(newCashierPinInput);
+    if (cashierPinCandidate) setRolePinHash('cashier', cashierPinCandidate);
 
     const nextLicense = getSavedLicenseState(verifiedActivity);
     const nextDedicated: AppDedicatedMode | null =
@@ -698,6 +698,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   maxLength={8}
                   value={newAdminPinInput}
                   onChange={(e) => setNewAdminPinInput(e.target.value.replace(/\D/g, ''))}
+                  aria-invalid={newAdminPinInput.trim().length > 0 && resolveCommissioningPin(newAdminPinInput) === null}
                   placeholder="اتركه فارغاً للإبقاء على كلمة السر الحالية"
                   className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                 />
@@ -716,6 +717,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   maxLength={8}
                   value={newCashierPinInput}
                   onChange={(e) => setNewCashierPinInput(e.target.value.replace(/\D/g, ''))}
+                  aria-invalid={newCashierPinInput.trim().length > 0 && resolveCommissioningPin(newCashierPinInput) === null}
                   placeholder="اتركه فارغاً للإبقاء على كلمة السر الحالية"
                   className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
                 />

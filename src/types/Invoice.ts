@@ -275,6 +275,14 @@ export interface Invoice {
   partialRefundCogsReversed?: number;
   partialRefundCashOutflow?: number;
   partialRefundAtIso?: string;
+  // OWNER DECISION (store_credit): a return taken as store credit is a liability, not cash. These
+  // two fields are the store's own ledger for it — the credit was OPENED on a return and is
+  // redeemed (partly or fully) on a later invoice. Summing them is the exact outstanding balance.
+  storeCreditOpenedAmount?: number;
+  // OWNER DECISION (switchable validity): when the owner switches store-credit expiry ON, every
+  // opened credit carries the last day it can be spent (ISO); absent = never expires.
+  storeCreditOpenedExpiresAtIso?: string;
+  storeCreditRedeemedAmount?: number;
   partialReturnedQuantities?: Record<string, number>;
   exchangeAdditionalCash?: number;
   exchangeAdditionalTax?: number;
@@ -383,6 +391,9 @@ export interface ShiftZReport {
   refundsTotal?: number;
   refundsCount?: number;
   creditNotesCount?: number;
+  // OWNER DECISION (store_credit): credit opened and redeemed during this shift.
+  storeCreditOpenedTotal?: number;
+  storeCreditRedeemedTotal?: number;
   aggregatorSalesTotal?: number;
   aggregatorCommissionTotal?: number;
   aggregatorNetTotal?: number;
@@ -489,6 +500,8 @@ export interface StoreRealtimeFeedState {
   recentExpenses: Expense[];
   recentAuditLogs: AuditLogEntry[];
   connectedDevices: StoreDeviceHeartbeat[];
+  /** Orders whose cloud document was deleted — other terminals must drop them locally too. */
+  deletedOrderIds?: string[];
   lastEventAtIso: string | null;
   /** Set when a feed came back at its maximum size, so older events are not on this device. */
   feedTruncation?: Partial<Record<StoreFeedTruncationKey, boolean>>;

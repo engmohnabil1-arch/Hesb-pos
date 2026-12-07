@@ -80,6 +80,7 @@ import {
   downloadFullSystemBackup,
   restoreFullSystemBackupFromJson,
 } from '../utils/dataImportExport';
+import { generateRecoveryKey, normalizeRecoveryKey } from '../utils/securityEngine';
 import {
   getDirectPrinterStatus,
   getSavedPrinterConfig,
@@ -207,6 +208,11 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
   const [webSyncPinInput, setWebSyncPinInput] = useState<string>('');
   const [showWebSyncPin, setShowWebSyncPin] = useState<boolean>(false);
   const [webPairingBusy, setWebPairingBusy] = useState<boolean>(false);
+  // OWNER DECISION (recovery key): the key that seals/opens a full backup. Never stored.
+  const [backupRecoveryKeyInput, setBackupRecoveryKeyInput] = useState<string>('');
+  const [restoreRecoveryKeyInput, setRestoreRecoveryKeyInput] = useState<string>('');
+  const [restoreNeedsKey, setRestoreNeedsKey] = useState<boolean>(false);
+  const [pendingRestoreContent, setPendingRestoreContent] = useState<string>('');
 
   // New Store Onboarding & Factory Reset State
   const [newStoreName, setNewStoreName] = useState<string>(currentStoreName);
@@ -542,21 +548,33 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
     e.target.value = '';
   };
 
+  // Applies a backup file (plain JSON or a recovery-key sealed one) and reports the result.
+  const runBackupRestore = (content: string, recoveryKey: string) => {
+    const result = restoreFullSystemBackupFromJson(content, recoveryKey);
+    if (result.ok) {
+      setRestoreNeedsKey(false);
+      setPendingRestoreContent('');
+      setRestoreRecoveryKeyInput('');
+      setStatusMessage({ type: 'success', text: result.message });
+      setTimeout(() => {
+        window.location.reload();
+      }, 1200);
+      return;
+    }
+    if (result.needsRecoveryKey) {
+      // Ask for the key instead of failing: the file is intact, it is only sealed.
+      setRestoreNeedsKey(true);
+      setPendingRestoreContent(content);
+    }
+    setStatusMessage({ type: 'error', text: result.message });
+  };
+
   const handleJsonRestoreChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = (event) => {
-      const content = String(event.target?.result || '');
-      const result = restoreFullSystemBackupFromJson(content);
-      if (result.ok) {
-        setStatusMessage({ type: 'success', text: result.message });
-        setTimeout(() => {
-          window.location.reload();
-        }, 1200);
-      } else {
-        setStatusMessage({ type: 'error', text: result.message });
-      }
+      runBackupRestore(String(event.target?.result || ''), '');
     };
     reader.readAsText(file, 'utf-8');
     e.target.value = '';
@@ -1414,14 +1432,20 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      downloadFullSystemBackup({
-                        exportedBy: cloudUser?.email || 'local_admin',
-                        businessType: currentBusinessType,
-                        storeName: currentStoreName,
-                      });
+                      downloadFullSystemBackup(
+                        {
+                          exportedBy: cloudUser?.email || 'local_admin',
+                          businessType: currentBusinessType,
+                          storeName: currentStoreName,
+                        },
+                        backupRecoveryKeyInput
+                      );
+                      const hasRecoveryKey = String(backupRecoveryKeyInput || '').trim().length > 0;
                       setStatusMessage({
                         type: 'success',
-                        text: 'تم تحميل ملف النسخة الاحتياطية الكاملة للنشاط على جهازك بنجاح!',
+                        text: hasRecoveryKey
+                          ? 'تم تحميل نسخة مشفرة بمفتاح الاسترجاع. احتفظ بالمفتاح في مكان آمن لان الملف لن يفتح بدونه.'
+                          : 'تم تحميل ملف النسخة الاحتياطية الكاملة للنشاط على جهازك بنجاح!',
                       });
                     }}
                     className="p-4 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[#0F172A] hover:text-white hover:border-[#0F172A] text-[var(--md-sys-color-on-surface)] transition-colors flex items-center justify-between group cursor-pointer"
@@ -1456,6 +1480,81 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     className="hidden"
                   />
                 </div>
+
+                {/* OWNER DECISION (recovery key): a backup sealed with a key restores on ANY PC. */}
+                <div className="rounded-2xl border border-sky-200 dark:border-sky-800/60 bg-sky-50/40 dark:bg-sky-950/20 p-4 space-y-3">
+                  <div>
+                    <h4 className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+                      مفتاح استرجاع للنسخة الاحتياطية (ينصح به)
+                    </h4>
+                    <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium mt-0.5">
+                      بدون مفتاح، النسخة بتتفتح على نفس الجهاز بس (السيريال هو ملح التشفير). حدد مفتاحاً
+                      قبل التحميل ولن يفتح الملف إلا به — على أي جهاز تاني.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      value={backupRecoveryKeyInput}
+                      onChange={(e) => setBackupRecoveryKeyInput(e.target.value.toUpperCase())}
+                      placeholder="XXXX-XXXX-XXXX"
+                      dir="ltr"
+                      className="flex-1 min-w-[180px] h-10 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 font-mono text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setBackupRecoveryKeyInput(generateRecoveryKey())}
+                      className="h-10 px-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-bold text-[var(--md-sys-color-on-surface)] hover:bg-sky-600 hover:text-white transition-colors cursor-pointer"
+                    >
+                      توليد مفتاح
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setBackupRecoveryKeyInput('')}
+                      className="h-10 px-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
+                    >
+                      من غير مفتاح
+                    </button>
+                  </div>
+                  {backupRecoveryKeyInput ? (
+                    <p className="text-[11px] font-mono text-sky-800 dark:text-sky-300 text-center tracking-wider" dir="ltr">
+                      {normalizeRecoveryKey(backupRecoveryKeyInput)
+                        ? 'المفتاح صالح'
+                        : `${backupRecoveryKeyInput.replace(/[^A-Z0-9]/gi, '').length}/12 حرفاً`}
+                    </p>
+                  ) : null}
+                </div>
+
+                {restoreNeedsKey && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      runBackupRestore(pendingRestoreContent, restoreRecoveryKeyInput);
+                    }}
+                    className="rounded-2xl border border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/30 p-4 space-y-2"
+                  >
+                    <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)]">
+                      الملف مُشفَّر — اكتب مفتاح الاسترجاع:
+                    </label>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input
+                        type="text"
+                        value={restoreRecoveryKeyInput}
+                        onChange={(e) => setRestoreRecoveryKeyInput(e.target.value.toUpperCase())}
+                        placeholder="XXXX-XXXX-XXXX"
+                        dir="ltr"
+                        className="flex-1 min-w-[180px] h-10 rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 font-mono text-xs text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                        required
+                      />
+                      <button
+                        type="submit"
+                        className="h-10 px-4 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                      >
+                        فتح واستعادة
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
 
               {/* Offline Storage Resilience & Local Vault */}
@@ -2449,7 +2548,9 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                       maxLength={8}
                       value={newAdminPin}
                       onChange={(e) => setNewAdminPin(e.target.value.replace(/\D/g, ''))}
-                      placeholder="1234"
+                      required
+                      minLength={4}
+                      placeholder="4 أرقام على الأقل — مطلوب"
                       className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2 text-xs font-mono font-bold tabular-nums text-[var(--md-sys-color-on-surface)] text-center focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                     />
                   </div>
@@ -2529,6 +2630,16 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                         <button
                           type="button"
                           onClick={() => {
+                            // SECURITY (audit C-04): a factory reset used to silently fall back to
+                            // the classic `1234` admin PIN, leaving a brand-new store with a PIN
+                            // every employee already knows. The owner must choose one now.
+                            if (!/^\d{4,8}$/.test(newAdminPin.trim())) {
+                              setStatusMessage({
+                                type: 'error',
+                                text: 'اختر كود PIN للمدير العام من 4 إلى 8 أرقام قبل تنفيذ التصفير — لا يُقبل ترك الحقل فارغاً.',
+                              });
+                              return;
+                            }
                             if (autoBackupBeforeReset) {
                               downloadFullSystemBackup({
                                 exportedBy: cloudUser?.email || 'pre_reset_backup',
@@ -2540,7 +2651,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                                 taxNumber: newTaxNumber.trim() || '300-000-000',
                                 commercialRecord: newCommRecord.trim() || 'القاهرة',
                                 businessType: newBusinessType,
-                                newAdminPin: newAdminPin.trim() || '1234',
+                                newAdminPin: newAdminPin.trim(),
                                 resetScope,
                               });
                             }

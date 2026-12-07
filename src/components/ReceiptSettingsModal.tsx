@@ -381,10 +381,25 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                       <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">الرقم الضريبي:</label>
                       <input
                         type="text"
+                        dir="ltr"
+                        inputMode="numeric"
                         value={localSettings.taxNumber}
-                        onChange={(e) => setLocalSettings((prev) => ({ ...prev, taxNumber: e.target.value }))}
+                        onChange={(e) =>
+                          setLocalSettings((prev) => ({
+                            ...prev,
+                            taxNumber: e.target.value.replace(/[^0-9]/g, '').slice(0, 20),
+                          }))
+                        }
                         className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 py-2 text-[var(--md-sys-color-on-surface)] text-xs font-mono focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                       />
+                      {/* Audit C-09: an e-invoice QR must never carry an invented VAT number, so the
+                          missing registration is surfaced where it is entered instead of at print time. */}
+                      {!String(localSettings.taxNumber || '').trim() && (
+                        <p className="mt-1 text-[10px] font-bold text-amber-600 leading-4">
+                          بدون رقم ضريبي: رمز الفاتورة الإلكترونية سيكون بدون حقل الرقم الضريبي (غير
+                          مسجّل بالضريبة).
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label className="block text-[var(--md-sys-color-on-surface-variant)] text-[11px] font-semibold mb-1">السجل التجاري:</label>

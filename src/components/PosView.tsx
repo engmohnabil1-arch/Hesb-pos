@@ -36,6 +36,8 @@ import {
   validateAndRepriceQrOrderItems,
 } from '../utils/qrOrderBridge';
 import { validateOrderStockAvailability } from '../services/inventoryService';
+import { getOrCreateDeviceSerial } from '../utils/licenseManager';
+import { readEncryptedJson, writeEncryptedJson } from '../utils/securityEngine';
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { getSectorCategoryLabels } from '../data/sectorsCatalog';
@@ -96,6 +98,7 @@ import {
   calculateInstantExchangeDiff,
   calculatePartialRefundTotals,
   calculateProportionalRefundAmount,
+  calculateRemainingRefundAmount,
   calculateSplitPayment,
   multiplyMoney,
   percentOfMoney,
@@ -109,7 +112,9 @@ import {
   addItemToCart,
   calculateCartFinancials,
   executeAtomicSale,
+  claimFinalizedInvoiceId,
   executeSplitItemsSale,
+  releaseFinalizedInvoiceIdClaim,
   removeCartLine,
   setCartLineExactQuantity,
   updateCartLineQuantity,
@@ -247,6 +252,26 @@ interface PosViewProps {
     replacementQty: number;
     netPriceDiff: number;
   }) => { ok: boolean; errorMessage?: string } | void;
+}
+
+/**
+ * How long a manager's PIN approval stays valid on this POS. Long enough to finish the invoice the
+ * manager was called for, short enough that the next customer is back under the cashier ceiling.
+ */
+const DISCOUNT_UNLOCK_TTL_MS = 3 * 60 * 1000;
+
+/** One opened store-credit line: which refunded invoice released it, and how much. */
+export interface ExchangeCreditLedgerEntry {
+  orderId: string;
+  orderNumber: string;
+  amount: number;
+  openedAtIso: string;
+}
+
+/** The invoice a store-credit refund was issued for, as seen by the POS. */
+export interface ExchangeCreditSourceOrder {
+  id: string;
+  orderNumber: string;
 }
 
 export const PosView: React.FC<PosViewProps> = ({
@@ -426,8 +451,16 @@ export const PosView: React.FC<PosViewProps> = ({
     onApproved: () => {},
   });
 
-  // Track if Manager unlocked discount for this order
-  const [isDiscountUnlockedByManager, setIsDiscountUnlockedByManager] = useState(false);
+  // Track if Manager unlocked discount for this order.
+  // LOGIC (audit H-02): the unlock used to stay ON for the rest of the process once a manager
+  // typed the PIN a single time, so every following sale ignored the cashier's discount ceiling
+  // and the below-cost floor. It is now a one-shot ticket that expires on its own and is
+  // consumed by the sale it was granted for.
+  const [discountUnlockExpiresAt, setDiscountUnlockExpiresAt] = useState<number>(0);
+  const grantManagerDiscountUnlock = React.useCallback(() => {
+    setDiscountUnlockExpiresAt(Date.now() + DISCOUNT_UNLOCK_TTL_MS);
+  }, []);
+  const isDiscountUnlockedByManager = discountUnlockExpiresAt > Date.now();
 
   const posSectorStorageKey = `${businessType || 'both'}_${propSalonGenderMode || 'men_barber'}`;
   const heldOrdersStorageKey = `hisba_held_orders_v1_${posSectorStorageKey}`;
@@ -523,51 +556,161 @@ export const PosView: React.FC<PosViewProps> = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const exchangeCreditStorageKey = `hisba_exchange_credit_v1_${posSectorStorageKey}`;
+  // SECURITY (audit M-01): the store-credit record used to be a plain JSON object holding only
+  // `amount` + a free-text order number. Anyone with DevTools could edit the amount and pay for
+  // merchandise with money that never existed. It is now an authenticated envelope (AES-CTR +
+  // HMAC bound to this device serial) holding an append-only ledger: every open credit names the
+  // refunded invoice and the amount that invoice actually released.
+  const licenseDeviceSerial = getOrCreateDeviceSerial();
+  const readStoredExchangeCredit = (): {
+    amount: number;
+    sourceOrderNumber: string;
+    expiresAtIso?: string;
+    ledger: ExchangeCreditLedgerEntry[];
+  } | null => {
+    const parsed = readEncryptedJson<{
+      amount?: unknown;
+      sourceOrderNumber?: unknown;
+      expiresAtIso?: unknown;
+      ledger?: unknown;
+    } | null>(exchangeCreditStorageKey, null, licenseDeviceSerial);
+    if (!parsed || typeof parsed !== 'object') return null;
+    const amount = roundMoney(Number(parsed.amount) || 0);
+    if (!(amount > 0)) return null;
+    const expiresAtIso =
+      typeof parsed.expiresAtIso === 'string' ? parsed.expiresAtIso : undefined;
+    // An expired credit is worth nothing: report it as absent, never as spendable.
+    if (expiresAtIso && Date.parse(expiresAtIso) < Date.now()) return null;
+    const rawLedger = Array.isArray(parsed.ledger) ? parsed.ledger : [];
+    const ledger: ExchangeCreditLedgerEntry[] = rawLedger
+      .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+      .map((entry) => ({
+        orderId: String(entry.orderId || ''),
+        orderNumber: String(entry.orderNumber || ''),
+        amount: roundMoney(Math.max(0, Number(entry.amount) || 0)),
+        openedAtIso: typeof entry.openedAtIso === 'string' ? entry.openedAtIso : '',
+      }))
+      .filter((entry) => entry.amount > 0);
+    // A legacy value with no ledger (or a hand-edited one) can never be spent: every credit has
+    // to be traceable to the invoice that released it.
+    const ledgerTotal = sumMoney(ledger.map((entry) => entry.amount));
+    if (Math.abs(ledgerTotal - amount) > 0.01) return null;
+    return {
+      amount,
+      sourceOrderNumber: String(parsed.sourceOrderNumber || ''),
+      expiresAtIso,
+      ledger,
+    };
+  };
   const [exchangeCredit, setExchangeCredit] = useState<{
     amount: number;
     sourceOrderNumber: string;
-  } | null>(() => {
-    try {
-      const saved = localStorage.getItem(exchangeCreditStorageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed.amount === 'number' && parsed.amount > 0) {
-          return {
-            amount: roundMoney(parsed.amount),
-            sourceOrderNumber: String(parsed.sourceOrderNumber || ''),
-          };
-        }
+    expiresAtIso?: string;
+    ledger: ExchangeCreditLedgerEntry[];
+  } | null>(readStoredExchangeCredit);
+
+  // Every way of opening credit goes through here so the ledger and the spendable total can
+  // never disagree: a credit that cannot name its invoice is not created at all.
+  const applyExchangeCreditMutation = (
+    mutation: (prev: { amount: number; ledger: ExchangeCreditLedgerEntry[] } | null) => {
+      amount: number;
+      ledger: ExchangeCreditLedgerEntry[];
+      sourceOrderNumber?: string;
+      expiresAtIso?: string;
+    }
+  ) => {
+    setExchangeCredit((prev) => {
+      const next = mutation(
+        prev ? { amount: prev.amount, ledger: prev.ledger } : null
+      );
+      const amount = roundMoney(Math.max(0, next.amount));
+      if (!(amount > 0)) return null;
+      return {
+        amount,
+        ledger: next.ledger,
+        sourceOrderNumber:
+          next.sourceOrderNumber ?? prev?.sourceOrderNumber ?? next.ledger.slice(-1)[0]?.orderNumber ?? '',
+        expiresAtIso: next.expiresAtIso ?? prev?.expiresAtIso,
+      };
+    });
+  };
+
+  /**
+   * Opens store credit for a refund. FM-04: the credit can never exceed the amount that invoice
+   * still had refundable, and it is stamped with the invoice identity so a hand-made record is
+   * rejected on read.
+   */
+  const openExchangeCreditFromRefund = (params: {
+    order: ExchangeCreditSourceOrder;
+    amount: number;
+    expiresAtIso?: string;
+  }): { ok: boolean; errorMessage?: string } => {
+    const openedAmount = roundMoney(Math.max(0, params.amount));
+    if (!(openedAmount > 0)) {
+      return { ok: false, errorMessage: 'قيمة رصيد الاستبدال غير صالحة.' };
+    }
+    if (!params.order?.id || !params.order?.orderNumber) {
+      return { ok: false, errorMessage: 'تعذر ربط رصيد الاستبدال بالفاتورة الأصلية.' };
+    }
+    applyExchangeCreditMutation((prev) => ({
+      amount: addMoney(prev?.amount || 0, openedAmount),
+      ledger: [
+        ...(prev?.ledger || []),
+        {
+          orderId: params.order.id,
+          orderNumber: params.order.orderNumber,
+          amount: openedAmount,
+          openedAtIso: new Date().toISOString(),
+        },
+      ],
+      sourceOrderNumber: params.order.orderNumber,
+      expiresAtIso: params.expiresAtIso,
+    }));
+    return { ok: true };
+  };
+
+  /** Spends up to `amount` of credit and removes it from the ledger (never from thin air). */
+  const consumeExchangeCredit = (amount: number): boolean => {
+    const spend = roundMoney(Math.max(0, amount));
+    if (!(spend > 0)) return true;
+    const current = exchangeCredit;
+    if (!current) return false;
+    if (spend > current.amount + 0.01) return false;
+    let remaining = spend;
+    const nextLedger: ExchangeCreditLedgerEntry[] = [];
+    for (const entry of current.ledger) {
+      if (remaining <= 0.001) {
+        nextLedger.push(entry);
+        continue;
       }
-    } catch (_e) {}
-    return null;
-  });
+      const used = Math.min(entry.amount, remaining);
+      remaining = roundMoney(remaining - used);
+      const leftover = roundMoney(entry.amount - used);
+      if (leftover > 0.001) nextLedger.push({ ...entry, amount: leftover });
+    }
+    applyExchangeCreditMutation(() => ({
+      amount: Math.max(0, roundMoney(current.amount - spend)),
+      ledger: nextLedger,
+      sourceOrderNumber: current.sourceOrderNumber,
+      expiresAtIso: current.expiresAtIso,
+    }));
+    return true;
+  };
 
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem(exchangeCreditStorageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed && typeof parsed.amount === 'number' && parsed.amount > 0) {
-          setExchangeCredit({
-            amount: roundMoney(parsed.amount),
-            sourceOrderNumber: String(parsed.sourceOrderNumber || ''),
-          });
-          return;
-        }
-      }
-    } catch (_e) {}
-    setExchangeCredit(null);
+    setExchangeCredit(readStoredExchangeCredit());
   }, [exchangeCreditStorageKey]);
 
   useEffect(() => {
     try {
       if (exchangeCredit && exchangeCredit.amount > 0) {
-        localStorage.setItem(exchangeCreditStorageKey, JSON.stringify(exchangeCredit));
+        // Bind the envelope to THIS device: a copied `localStorage` no longer carries value.
+        writeEncryptedJson(exchangeCreditStorageKey, exchangeCredit, licenseDeviceSerial);
       } else {
         localStorage.removeItem(exchangeCreditStorageKey);
       }
     } catch (_e) {}
-  }, [exchangeCredit, exchangeCreditStorageKey]);
+  }, [exchangeCredit, exchangeCreditStorageKey, licenseDeviceSerial]);
 
   // Partial Refund & Instant Exchange State (المرتجع الجزئي والاستبدال الفوري)
   const [isPartialRefundOpen, setIsPartialRefundOpen] = useState(false);
@@ -969,7 +1112,7 @@ export const PosView: React.FC<PosViewProps> = ({
           : 0;
       setDiscountPercent(computedPct);
       if (computedPct > 0) {
-        setIsDiscountUnlockedByManager(true);
+        grantManagerDiscountUnlock();
       }
       setIsEditingPrintedOrder(true);
       setEditingOrderNumber(reopenedOrder.orderNumber);
@@ -1465,11 +1608,23 @@ export const PosView: React.FC<PosViewProps> = ({
     deliveryFee,
   });
   const effectiveLoyaltyCashbackDiscount = loyaltyOnlyFinancials.cashbackDiscountAmount;
+  // OWNER DECISION (switchable cap): off by default ("no limit"). When the owner switches
+  // "store credit limit" on, the credit may only pay up to N% of the invoice subtotal. The cap is
+  // applied to the amount handed to the cart maths, so a capped credit simply pays less.
+  const storeCreditCapPercent = Number(permissions?.cashier?.maxStoreCreditPercent ?? 100);
+  const isStoreCreditCapOn = permissions?.cashier?.enforceMaxStoreCredit === true;
+  const cappedExchangeCreditAmount =
+    isStoreCreditCapOn && storeCreditCapPercent < 100
+      ? Math.min(
+          rawExchangeCreditAmount,
+          Math.max(0, roundMoney((loyaltyOnlyFinancials.subtotal * storeCreditCapPercent) / 100))
+        )
+      : rawExchangeCreditAmount;
 
   const cartFinancials = calculateCartFinancials({
     cart,
     discountPercent,
-    redeemedCashbackEgp: addMoney(effectiveLoyaltyCashbackDiscount, rawExchangeCreditAmount),
+    redeemedCashbackEgp: addMoney(effectiveLoyaltyCashbackDiscount, cappedExchangeCreditAmount),
     taxRatePercent,
     taxPricingMode: receiptSettings?.taxPricingMode,
     serviceChargePercent: receiptSettings?.serviceChargePercent,
@@ -1492,6 +1647,7 @@ export const PosView: React.FC<PosViewProps> = ({
     0,
     subtractMoney(combinedCreditDiscount, effectiveLoyaltyCashbackDiscount)
   );
+
 
   const matchedLoyaltyCustomer =
     loyaltyCustomers.find(
@@ -1569,7 +1725,7 @@ export const PosView: React.FC<PosViewProps> = ({
           _isWaste = false,
           approvedByLabel = 'مدير الفرع المناوب (PIN)'
         ) => {
-          setIsDiscountUnlockedByManager(true);
+          grantManagerDiscountUnlock();
           setShowDiscountPanel(true);
           setShowCustomerPanel(false);
           if (emitAuditLog) {
@@ -1635,7 +1791,7 @@ export const PosView: React.FC<PosViewProps> = ({
     setDiscountPercent(0);
     setRedeemedCashbackEgp(0);
     setActiveComboBadge('');
-    setIsDiscountUnlockedByManager(false);
+    setDiscountUnlockExpiresAt(0);
     setCashTendered('');
   };
 
@@ -1646,7 +1802,9 @@ export const PosView: React.FC<PosViewProps> = ({
     setCustomerPhone(held.customerPhone || '');
     setCustomerAddress(held.customerAddress || '');
     setDiscountPercent(held.discountPercent || 0);
-    setIsDiscountUnlockedByManager(Boolean(held.discountPercent && held.discountPercent > 0));
+    setDiscountUnlockExpiresAt(
+      held.discountPercent && held.discountPercent > 0 ? Date.now() + DISCOUNT_UNLOCK_TTL_MS : 0
+    );
     setRedeemedCashbackEgp(held.redeemedCashbackEgp || 0);
     setActiveComboBadge(held.activeComboBadge || '');
     if (held.paymentMethod) setPaymentMethod(held.paymentMethod);
@@ -1733,6 +1891,9 @@ export const PosView: React.FC<PosViewProps> = ({
           ? branches.find((b) => b.name === deliveryTargetBranch) || currentBranch
           : currentBranch;
 
+      // A manager-unlocked discount/price override pays for ONE invoice only (audit H-02).
+      const managerUnlockTicket =
+        userRole !== 'admin' && userRole !== 'manager' && isDiscountUnlockedByManager;
       const saleResult = executeAtomicSale({
         isLicenseActivated,
         products,
@@ -1780,21 +1941,57 @@ export const PosView: React.FC<PosViewProps> = ({
         virtualBrandId: selectedVirtualBrandId !== 'all' ? selectedVirtualBrandId : undefined,
         userRole,
         maxDiscountPercent: maxDiscountAllowed,
+        enforceMaxDiscount: permissions?.cashier?.enforceMaxDiscount,
+        // A cashier only gets a discount when the owner switched it on for them (audit M-03).
+        allowDiscount:
+          userRole !== 'cashier' ||
+          Boolean(permissions?.cashier?.allowDiscount) ||
+          managerUnlockTicket,
+        maxStoreCreditPercent: storeCreditCapPercent,
+        enforceMaxStoreCredit: permissions?.cashier?.enforceMaxStoreCredit,
         allowSellBelowCost:
-          userRole === 'admin' || userRole === 'manager' || isDiscountUnlockedByManager,
+          userRole === 'admin' || userRole === 'manager' || managerUnlockTicket,
         recipes,
         businessType,
         salonGenderMode,
       });
 
       if (!saleResult.ok || !saleResult.invoice) {
+        // ACCOUNTING (audit M-13): the in-memory re-entrancy lock only guards THIS tab. A second
+        // tab (or a retry after a page reload) could re-ring the same cart, because the cart
+        // count and stock were read before the previous write landed. A rung invoice id is now
+        // claimed on disk before anything else happens — one payment, one document, forever.
+        if (saleResult.busy) {
+          setCheckoutError(
+            'جاري اعتماد فاتورة أخرى على هذا الجهاز — انتظر ثانية واحدة ثم أعد المحاولة.'
+          );
+          return;
+        }
         setCheckoutError(saleResult.errorMessage || 'تعذر إتمام عملية البيع. تحقق من البيانات والمخزون.');
         return;
       }
 
       const newOrder = saleResult.invoice;
-      const parentCommitResult = onOrderCompleted(newOrder, saleResult.nextProducts);
+      if (!claimFinalizedInvoiceId(newOrder.id)) {
+        setCheckoutError(
+          'هذه الفاتورة سُجّلت بالفعل على هذا الجهاز — تم إيقاف الاعتماد المكرر لحماية الحساب.'
+        );
+        return;
+      }
+      // CONSISTENCY (audit H-06): an invoice number used to be the only identity of an order, so
+      // two terminals (or a re-opened invoice after a reinstall) could write over each other's
+      // record when the cloud merged by identity. The sale already produced a unique invoice id;
+      // editing an existing invoice must reuse the id of the record actually being edited.
+      const editedSourceOrder = editingOrderNumber
+        ? orders?.find((o) => o.orderNumber === editingOrderNumber)
+        : undefined;
+      const orderForCommit: typeof newOrder = editedSourceOrder
+        ? { ...newOrder, id: editedSourceOrder.id }
+        : newOrder;
+      const parentCommitResult = onOrderCompleted(orderForCommit, saleResult.nextProducts);
       if (parentCommitResult && parentCommitResult.ok === false) {
+        // The invoice never reached the ledger, so release the id and let the cashier retry.
+        releaseFinalizedInvoiceIdClaim(newOrder.id);
         setCheckoutError(
           parentCommitResult.errorMessage || 'لم يتم اعتماد الفاتورة — تم الإبقاء على السلة كما هي.'
         );
@@ -1861,15 +2058,9 @@ export const PosView: React.FC<PosViewProps> = ({
       setDiscountPercent(0);
       setRedeemedCashbackEgp(0);
       if (effectiveExchangeCreditDiscount > 0) {
-        const leftoverCredit = subtractMoney(rawExchangeCreditAmount, effectiveExchangeCreditDiscount);
-        if (leftoverCredit > 0.01 && exchangeCredit) {
-          setExchangeCredit({
-            amount: leftoverCredit,
-            sourceOrderNumber: exchangeCredit.sourceOrderNumber,
-          });
-        } else {
-          setExchangeCredit(null);
-        }
+        // The credit was really spent on this invoice: keep the ledger honest so the remaining
+        // balance stays traceable to the invoices that released it.
+        consumeExchangeCredit(effectiveExchangeCreditDiscount);
       }
       setActiveComboBadge('');
       setPromoCode('');
@@ -1879,14 +2070,14 @@ export const PosView: React.FC<PosViewProps> = ({
       setExpandedItemProductId(null);
       setShowCustomerPanel(false);
       setShowDiscountPanel(false);
-      setIsDiscountUnlockedByManager(false);
+      setDiscountUnlockExpiresAt(0);
       setIsEditingPrintedOrder(false);
       setEditingOrderNumber(null);
       setMobilePosTab('catalog');
     } finally {
-      setTimeout(() => {
-        isFinalizingOrderRef.current = false;
-      }, 400);
+      // Release immediately: the guard only has to cover the synchronous commit, and the
+      // artificial 400ms window used to reject a fast, legitimate next sale.
+      isFinalizingOrderRef.current = false;
     }
   };
 
@@ -1903,6 +2094,9 @@ export const PosView: React.FC<PosViewProps> = ({
   }) => {
     setCheckoutError(null);
     const selectedTableObj = tables.find((table) => table.id === selectedTableId);
+    // The manager ticket (if any) is spent on this split invoice as well (audit H-02).
+    const managerUnlockTicket =
+      userRole !== 'admin' && userRole !== 'manager' && isDiscountUnlockedByManager;
     const splitResult = executeSplitItemsSale({
       isLicenseActivated,
       products,
@@ -1928,6 +2122,11 @@ export const PosView: React.FC<PosViewProps> = ({
       recipes,
       businessType,
       salonGenderMode,
+      userRole,
+      maxDiscountPercent: maxDiscountAllowed,
+      enforceMaxDiscount: permissions?.cashier?.enforceMaxDiscount,
+      allowDiscount:
+        userRole !== 'cashier' || Boolean(permissions?.cashier?.allowDiscount) || managerUnlockTicket,
     });
 
     if (!splitResult.ok || !splitResult.invoice) {
@@ -2875,7 +3074,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   }}
                   onApplyBakeryHappyHourDiscount={(discPct) => {
                     setDiscountPercent(discPct);
-                    setIsDiscountUnlockedByManager(true);
+                    grantManagerDiscountUnlock();
                     setActiveComboBadge(`خصم المخبوزات المسائي التلقائي (-${discPct}%)`);
                   }}
                 />
@@ -3742,12 +3941,12 @@ export const PosView: React.FC<PosViewProps> = ({
             return updated;
           });
           setDiscountPercent(comboDisc);
-          setIsDiscountUnlockedByManager(true);
+          grantManagerDiscountUnlock();
           setActiveComboBadge(comboTitle);
         }}
         onApplyTimedPromoDiscount={({ promoTitle, discountPercent: promoDisc }) => {
           setDiscountPercent(promoDisc);
-          setIsDiscountUnlockedByManager(true);
+          grantManagerDiscountUnlock();
           setActiveComboBadge(`${promoTitle} (-${promoDisc}%)`);
         }}
       />
@@ -3869,21 +4068,32 @@ export const PosView: React.FC<PosViewProps> = ({
                 targetRefundOrder.status === 'refunded' ||
                 targetRefundOrder.items.every((_, idx) => getMaxReturnableForLine(idx) <= 0);
 
+              const orderItemsRawSubtotal = sumMoney(
+                targetRefundOrder.items.map((it) =>
+                  multiplyMoney(getCartItemUnitPrice(it), it.quantity)
+                )
+              );
               const returnedRawVal = calculatePartialRefundTotals(
                 targetRefundOrder.items.map((cartItem, idx) => ({
                   unitPrice: getCartItemUnitPrice(cartItem),
                   quantity: Math.min(getMaxReturnableForLine(idx), refundQuantities[idx] || 0),
                 }))
               );
-              const totalRefundVal = calculateProportionalRefundAmount({
+              // ACCOUNTING (audit M-14): every return on the same invoice shares out what is still
+              // un-refunded, weighted by the raw value of the items that are STILL on the invoice.
+              // Using the first-return formula again would have paid back more than was collected.
+              const totalRefundVal = calculateRemainingRefundAmount({
                 orderTotal: targetRefundOrder.total,
                 deliveryFee: targetRefundOrder.deliveryDetails?.deliveryFee || 0,
-                itemsRawSubtotal: sumMoney(
-                  targetRefundOrder.items.map((it) =>
-                    multiplyMoney(getCartItemUnitPrice(it), it.quantity)
-                  )
-                ),
+                itemsRawSubtotal: orderItemsRawSubtotal,
+                alreadyRefundedAmount: targetRefundOrder.partialRefundAmount || 0,
                 returnedRawAmount: returnedRawVal,
+                remainingRawAmount: calculatePartialRefundTotals(
+                  targetRefundOrder.items.map((it, idx) => ({
+                    unitPrice: getCartItemUnitPrice(it),
+                    quantity: getMaxReturnableForLine(idx),
+                  }))
+                ),
               });
 
               const returnedLinesForPrint = targetRefundOrder.items
@@ -4584,10 +4794,19 @@ export const PosView: React.FC<PosViewProps> = ({
                             );
                             return;
                           }
-                          setExchangeCredit((prev) => ({
-                            amount: addMoney(prev?.amount || 0, totalRefundVal),
-                            sourceOrderNumber: targetRefundOrder.orderNumber,
-                          }));
+                          // SECURITY (audit M-01): credit is opened against the refunded invoice
+                          // (amount capped by what that invoice could still refund) instead of
+                          // writing a bare number into localStorage.
+                          const openedCredit = openExchangeCreditFromRefund({
+                            order: targetRefundOrder,
+                            amount: totalRefundVal,
+                          });
+                          if (!openedCredit.ok) {
+                            setRefundErrorMsg(
+                              openedCredit.errorMessage || 'تعذر فتح رصيد الاستبدال لهذه الفاتورة.'
+                            );
+                            return;
+                          }
                           setActiveComboBadge(
                             `رصيد استبدال من فاتورة ${targetRefundOrder.orderNumber} (-${totalRefundVal.toFixed(
                               0

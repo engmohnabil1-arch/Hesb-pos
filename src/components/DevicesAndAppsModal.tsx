@@ -415,7 +415,7 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
                 dir="ltr"
                 value={storeCloudCode}
                 onChange={(e) => setStoreCloudCodeState(normalizeStoreCodeInput(e.target.value))}
-                placeholder="STR-84920"
+                placeholder="STR-XXXXX"
                 className="w-36 h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-mono font-bold text-[var(--md-sys-color-on-surface)] text-center focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
               <div className="relative">
@@ -475,9 +475,14 @@ export const DevicesAndAppsModal: React.FC<DevicesAndAppsModalProps> = ({
 
             {webConnectedDevices.length > 0 && (
               <div className="flex flex-wrap gap-3 pt-1 text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-                {webConnectedDevices.map((dev) => (
-                  <StatusIndicator key={dev.deviceId} tone="success" label={dev.deviceName} />
-                ))}
+                {[...webConnectedDevices]
+                  .sort(
+                    (a, b) =>
+                      Date.parse(b.lastSeenIso || '') - Date.parse(a.lastSeenIso || '')
+                  )
+                  .map((dev) => (
+                    <StatusIndicator key={dev.deviceId} tone="success" label={dev.deviceName} />
+                  ))}
               </div>
             )}
           </div>

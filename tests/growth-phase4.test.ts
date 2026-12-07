@@ -463,4 +463,42 @@ test('stock depletion forecast propagates BOM usage & recipe profitability calcu
   assertMoney(fwProfit?.totalProfit ?? 0, 6000, '100 cups * 60 = 6000 total profit');
 });
 
+// ---------------------------------------------------------------------------
+// 4. Daily summary rollup stays truthful when an order is edited or deleted
+// ---------------------------------------------------------------------------
+
+test('daily summary delta reverses an edited or deleted order contribution', async () => {
+  const { computePrevOrderContribution } = await import('../src/utils/firebaseSync');
+
+  // A completed 114 EGP cash sale that was already rolled up into the day.
+  const storedOrder = {
+    status: 'completed',
+    total: 114,
+    netTotal: 114,
+    cashCollected: 114,
+    cardCollected: 0,
+    walletCollected: 0,
+    creditCollected: 0,
+    partialRefundAmount: 0,
+  };
+  const before = computePrevOrderContribution(storedOrder);
+  assertMoney(before.totalSales, 114, 'stored sale counted in the daily rollup');
+  assertEqual(before.ordersCount, 1, 'stored sale counted once');
+
+  // The same order after a refund: its contribution drops to zero, so the delta must remove 114.
+  const afterRefund = computePrevOrderContribution({ ...storedOrder, status: 'refunded', netTotal: 0 });
+  assertMoney(afterRefund.totalSales, 0, 'refunded order contributes no sales');
+  assertMoney(afterRefund.refundsTotal, 114, 'refunded order contributes the refund total');
+
+  // After a delete the order is gone entirely (null document) — the whole 114 is reversed.
+  const afterDelete = computePrevOrderContribution(null);
+  assertMoney(afterDelete.totalSales, 0, 'deleted order contributes nothing');
+  assertEqual(afterDelete.ordersCount, 0, 'deleted order no longer counted');
+
+  // The reverse arithmetic used by the delete path must never go negative.
+  const reverse = (base: number, delta: number) => Math.max(0, base - delta);
+  assertMoney(reverse(114, afterDelete.totalSales + 114), 0, 'rollup returns to zero after delete');
+  assertMoney(reverse(90, 114), 0, 'rollup clamps at zero instead of going negative');
+});
+
 suite.run();

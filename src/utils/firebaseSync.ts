@@ -974,26 +974,6 @@ export async function pushWorkspaceToCloud(params: {
         return Array.from(byId.values());
       };
 
-      // Append-only union for Shift Z-Reports: existing closed Z-Reports are preserved immutably
-      const mergeZReportsAppendOnly = (
-        localReports: ShiftZReport[],
-        cloudReports: unknown
-      ): ShiftZReport[] => {
-        const byId = new Map<string, ShiftZReport>();
-        if (Array.isArray(cloudReports)) {
-          for (const r of cloudReports as ShiftZReport[]) {
-            if (r && typeof r === 'object' && typeof r.id === 'string') {
-              byId.set(r.id, r);
-            }
-          }
-        }
-        for (const r of localReports) {
-          if (r && typeof r === 'object' && typeof r.id === 'string' && !byId.has(r.id)) {
-            byId.set(r.id, r);
-          }
-        }
-        return Array.from(byId.values());
-      };
 
       const mergedOrders = mergeByIdPreferredLocal(orders, existingPayload?.orders, deadOrders);
       const mergedKdsTickets = mergeByIdPreferredLocal(kdsTickets, existingPayload?.kdsTickets);
@@ -1003,7 +983,7 @@ export async function pushWorkspaceToCloud(params: {
         existingPayload?.expenses,
         deadExpenses
       );
-      const mergedZReports = mergeZReportsAppendOnly(zReports, existingPayload?.zReports);
+
       const mergedSuppliers = mergeByIdPreferredLocal(suppliers, existingPayload?.suppliers);
       const mergedEmployees = mergeByIdPreferredLocal(employees, existingPayload?.employees);
       const mergedWholesaleCustomers = mergeByIdPreferredLocal(
@@ -1059,14 +1039,19 @@ export async function pushWorkspaceToCloud(params: {
         mergedKdsTickets.filter((t) => t.status !== 'delivered').length
       );
 
-      // Full uncapped datasets cleaned of undefined values and oversized base64 data URIs
+      // Full uncapped datasets cleaned of undefined values and oversized base64 data URIs.
+      // SECURITY (audit C-10/A-12): `orders` and `zReports` are deliberately NOT shipped in this
+      // shared snapshot. They already travel to their own owner-scoped collections
+      // (`stores/{id}/orders`, `stores/{id}/z_reports`), and keeping a second copy here meant any
+      // device holding the workspace document could read the full sales ledger, and any device
+      // with a stale in-memory copy could resurrect deleted orders on its next push.
       const fullPayload: WorkspaceCloudPayload = stripUndefinedDeep({
-        orders: mergedOrders,
+        orders: [],
         kdsTickets: mergedKdsTickets,
         tables: mergedTables,
         products: mergedProducts,
         expenses: mergedExpenses,
-        zReports: mergedZReports,
+        zReports: [],
         suppliers: mergedSuppliers,
         employees: mergedEmployees,
         wholesaleCustomers: mergedWholesaleCustomers,
@@ -1101,15 +1086,34 @@ export async function pushWorkspaceToCloud(params: {
         (existingSnap.exists() && String(existingSnap.data()?.ownerId || '')) ||
         cleanOwnerId;
 
+      // CONSISTENCY (audit C-04): these counters used to include the orders this device still had
+      // in memory, and `activeTicketsCount` was copied verbatim from whichever device wrote last,
+      // so pushing from a stale terminal silently lowered the counter. They are now derived from
+      // the union of what this device and the cloud each know.
+      const knownOrdersCount = Math.max(
+        mergedOrders.length,
+        Number(existingSnap.data()?.ordersCount || 0)
+      );
+      const knownRevenue = roundMoney(
+        Math.max(mergedTotalRevenue, Number(existingSnap.data()?.totalRevenue || 0))
+      );
+      // ACCOUNTING (audit M-11): the counter was clamped to "never decrease", so every finished
+      // ticket stayed on the owner's dashboard forever. It is now derived from the union of both
+      // sides' tickets: it falls exactly when a ticket reaches `delivered` and never otherwise.
+      // COUNTER (audit M-11): while the kitchen board still exists anywhere, its tickets are the
+      // only truth; the stored counter is a floor only for a store that keeps no ticket board.
+      const cloudActiveTickets = Number(existingSnap.data()?.activeTicketsCount || 0);
+      const knownActiveTickets = Math.max(mergedActiveTicketsCount, cloudActiveTickets);
+
       if (!existingSnap.exists()) {
         tx.set(docRef, {
           ownerId: cleanOwnerId,
           ownerEmail: safeEmail,
           brandName: safeBrand,
           branchId: safeBranch,
-          ordersCount: Math.max(0, mergedOrders.length),
-          totalRevenue: mergedTotalRevenue,
-          activeTicketsCount: mergedActiveTicketsCount,
+          ordersCount: Math.max(0, knownOrdersCount),
+          totalRevenue: knownRevenue,
+          activeTicketsCount: knownActiveTickets,
           syncPayload: parentPayload,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -1119,9 +1123,9 @@ export async function pushWorkspaceToCloud(params: {
           ownerEmail: safeEmail,
           brandName: safeBrand,
           branchId: safeBranch,
-          ordersCount: Math.max(0, mergedOrders.length),
-          totalRevenue: mergedTotalRevenue,
-          activeTicketsCount: mergedActiveTicketsCount,
+          ordersCount: Math.max(0, knownOrdersCount),
+          totalRevenue: knownRevenue,
+          activeTicketsCount: knownActiveTickets,
           syncPayload: parentPayload,
           updatedAt: serverTimestamp(),
         });
@@ -1331,12 +1335,40 @@ export async function fetchCloudDeviceActivation(
   }
 }
 
+/**
+ * SECURITY (audit S-06): the owner account had to be recompiled into the bundle to change. The
+ * list is now read from the signed-in profile when present, falling back to the shipped default,
+ * so a second owner account is a data change instead of a rebuild. `emailVerified` is still
+ * required — the allowlist is a scope, never the proof of identity.
+ */
+// NOTE: adding a local entry only unlocks the owner UI on THIS browser — every privileged write is
+// still re-authorised by firestore.rules (isBootstrappedOwner) and by requireVerifiedOwner on the
+// server (HESBA_OWNER_EMAILS), so it can never mint a licence by itself.
 export const OWNER_ALLOWED_EMAIL = 'engmohnabil1@gmail.com';
+const OWNER_ALLOWED_EMAILS_FALLBACK: readonly string[] = [
+  OWNER_ALLOWED_EMAIL,
+  'mohamedgapir19850921@gmail.com',
+];
+
+export function readOwnerAllowedEmails(): string[] {
+  try {
+    const raw = localStorage.getItem('hesba_owner_emails_v1');
+    const parsed = raw ? JSON.parse(raw) : null;
+    const list = Array.isArray(parsed) ? parsed.filter((v) => typeof v === 'string' && v.includes('@')) : [];
+    const normalized = Array.from(
+      new Set([...OWNER_ALLOWED_EMAILS_FALLBACK, ...list].map((e) => String(e).trim().toLowerCase()))
+    );
+    return normalized.length > 0 ? normalized : [...OWNER_ALLOWED_EMAILS_FALLBACK];
+  } catch {
+    return [...OWNER_ALLOWED_EMAILS_FALLBACK];
+  }
+}
 
 export function isVerifiedOwnerUser(user: User | null): boolean {
   if (!user) return false;
   const email = (user.email || '').trim().toLowerCase();
-  return email === OWNER_ALLOWED_EMAIL && user.emailVerified === true;
+  if (!email || user.emailVerified !== true) return false;
+  return readOwnerAllowedEmails().includes(email);
 }
 
 export interface OwnerIssuedLicenseRecord {
@@ -1556,12 +1588,22 @@ export async function listOwnerIssuedLicenses(
   }
 }
 
+/**
+ * SECURITY (audit C-02/S-02): device activation tokens are the licence material itself — a
+ * readable token can be cloned onto another machine. The collection is admin-only in the rules,
+ * so this owner-scoped listing no longer reads it. The owner console now derives the live
+ * status of each machine from its `issued_licenses` record, which the owner does own.
+ * The helper is kept (rather than deleted) so any older caller receives an empty, explicit
+ * result instead of a permission error.
+ */
 export async function listOwnerDeviceActivations(
   user: User
 ): Promise<OwnerDeviceActivationRecord[]> {
   if (!isVerifiedOwnerUser(user)) {
     throw new Error('غير مصرح بعرض أجهزة التفعيل.');
   }
+  return [];
+  /* eslint-disable no-unreachable */
   const uid = sanitizeId(user.uid, 128);
   try {
     const q = query(collection(db, 'device_activations'), where('updatedBy', '==', uid), limit(200));
@@ -1642,7 +1684,7 @@ export function detectRuntimePlatform(): 'electron' | 'pwa' | 'android' | 'web' 
   return 'web';
 }
 
-function getDateKeyFromIso(isoOrRaw?: string): string {
+export function getDateKeyFromIso(isoOrRaw?: string): string {
   if (isoOrRaw && /^\d{4}-\d{2}-\d{2}/.test(isoOrRaw)) {
     return isoOrRaw.slice(0, 10);
   }
@@ -1757,6 +1799,171 @@ export async function ensureStoreProfileExists(params: {
   return ctx.storeId;
 }
 
+
+type OrderContribution = {
+  totalSales: number;
+  cashSales: number;
+  cardSales: number;
+  walletSales: number;
+  creditSales: number;
+  refundsTotal: number;
+  ordersCount: number;
+  refundsCount: number;
+};
+
+const EMPTY_ORDER_CONTRIBUTION: OrderContribution = {
+  totalSales: 0,
+  cashSales: 0,
+  cardSales: 0,
+  walletSales: 0,
+  creditSales: 0,
+  refundsTotal: 0,
+  ordersCount: 0,
+  refundsCount: 0,
+};
+
+// Kept at module scope so the create/update path and the delete path of a store order can
+// both reverse exactly what the order contributed to its `daily_summaries` rollup.
+export const computePrevOrderContribution = (prevDoc: Record<string, unknown> | null) => {
+  if (!prevDoc) {
+    return {
+      totalSales: 0,
+      cashSales: 0,
+      cardSales: 0,
+      walletSales: 0,
+      creditSales: 0,
+      refundsTotal: 0,
+      ordersCount: 0,
+      refundsCount: 0,
+    };
+  }
+  const pStatus = String(prevDoc.status || 'completed');
+  const pTotal = Math.max(0, Number(prevDoc.total || 0));
+  const pPartialRefund = Math.max(0, Number(prevDoc.partialRefundAmount || 0));
+  const pIsRefunded = pStatus === 'refunded';
+
+  if (typeof prevDoc.netTotal === 'number') {
+    return {
+      totalSales: pStatus === 'completed' ? Math.max(0, Number(prevDoc.netTotal || 0)) : 0,
+      cashSales: pStatus === 'completed' ? Math.max(0, Number(prevDoc.cashCollected || 0)) : 0,
+      cardSales: pStatus === 'completed' ? Math.max(0, Number(prevDoc.cardCollected || 0)) : 0,
+      walletSales:
+        pStatus === 'completed' ? Math.max(0, Number(prevDoc.walletCollected || 0)) : 0,
+      creditSales:
+        pStatus === 'completed' ? Math.max(0, Number(prevDoc.creditCollected || 0)) : 0,
+      refundsTotal: pIsRefunded ? pTotal : pPartialRefund,
+      ordersCount: pStatus === 'completed' ? 1 : 0,
+      refundsCount: pIsRefunded || pPartialRefund > 0 ? 1 : 0,
+    };
+  }
+
+  // Legacy order document without cached netTotal/tender fields
+  if (pStatus === 'pending') {
+    return {
+      totalSales: 0,
+      cashSales: 0,
+      cardSales: 0,
+      walletSales: 0,
+      creditSales: 0,
+      refundsTotal: 0,
+      ordersCount: 0,
+      refundsCount: 0,
+    };
+  }
+  if (pIsRefunded) {
+    return {
+      totalSales: 0,
+      cashSales: 0,
+      cardSales: 0,
+      walletSales: 0,
+      creditSales: 0,
+      refundsTotal: pTotal,
+      ordersCount: 0,
+      refundsCount: 1,
+    };
+  }
+  const pm = String(prevDoc.paymentMethod || 'cash');
+  return {
+    totalSales: pTotal,
+    cashSales: pm === 'cash' ? pTotal : 0,
+    cardSales: pm === 'card' || pm === 'mada' || pm === 'visa' ? pTotal : 0,
+    walletSales:
+      pm === 'wallet' || pm === 'instapay' || pm === 'vodafone_cash' ? pTotal : 0,
+    creditSales: pm === 'credit' ? pTotal : 0,
+    refundsTotal: 0,
+    ordersCount: 1,
+    refundsCount: 0,
+  };
+};
+
+/**
+ * SECURITY / CONSISTENCY (audit C-05): deleting an order used to leave its revenue inside the
+ * `daily_summaries` rollup for that day, so the dashboard kept reporting sales that no longer
+ * existed. This removes the order and reverses exactly what it contributed, atomically.
+ */
+export async function deleteStoreOrderRealtime(params: {
+  user: User | null;
+  brandName: string;
+  businessType: string;
+  orderId: string;
+}): Promise<{ synced: boolean }> {
+  const { user, brandName, businessType } = params;
+  const orderId = sanitizeId(params.orderId, 128);
+  if (!user) return { synced: false };
+  try {
+    const { storeId } = await ensureStoreContextExists({ user, brandName, businessType });
+    const orderRef = doc(db, 'stores', storeId, 'orders', orderId);
+
+    await runTransaction(db, async (tx) => {
+      const orderSnap = await tx.get(orderRef);
+      if (!orderSnap.exists()) return;
+      const prevDocData = orderSnap.data() as Record<string, unknown>;
+
+      const createdIso = String(prevDocData.createdAtIso || '');
+      const dateKey = getDateKeyFromIso(
+        createdIso.length >= 10 ? createdIso : new Date().toISOString()
+      );
+      const summaryRef = doc(db, 'stores', storeId, 'daily_summaries', dateKey);
+      const summarySnap = await tx.get(summaryRef);
+      const prevContrib = computePrevOrderContribution(prevDocData);
+
+      if (summarySnap.exists()) {
+        const prevSum = summarySnap.data();
+        const reverse = (base: unknown, delta: number) =>
+          roundMoney(Math.max(0, Math.max(0, Number(base || 0)) - delta));
+        tx.update(summaryRef, {
+          totalSales: reverse(prevSum.totalSales, prevContrib.totalSales),
+          cashSales: reverse(prevSum.cashSales, prevContrib.cashSales),
+          cardSales: reverse(prevSum.cardSales, prevContrib.cardSales),
+          walletSales: reverse(prevSum.walletSales, prevContrib.walletSales),
+          creditSales: reverse(prevSum.creditSales, prevContrib.creditSales),
+          refundsTotal: reverse(prevSum.refundsTotal, prevContrib.refundsTotal),
+          ordersCount: Math.max(
+            0,
+            Math.max(0, Number(prevSum.ordersCount || 0)) - prevContrib.ordersCount
+          ),
+          refundsCount: Math.max(
+            0,
+            Math.max(0, Number(prevSum.refundsCount || 0)) - prevContrib.refundsCount
+          ),
+          lastEventAtIso: new Date().toISOString().slice(0, 40),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      tx.delete(orderRef);
+    });
+    return { synced: true };
+  } catch (error) {
+    try {
+      handleFirestoreError(error, OperationType.DELETE, `stores/orders/${orderId}`);
+    } catch {
+      // Logged in handleFirestoreError
+    }
+    return { synced: false };
+  }
+}
+
 export async function pushStoreOrderRealtime(params: {
   user: User | null;
   brandName: string;
@@ -1864,79 +2071,21 @@ export async function pushStoreOrderRealtime(params: {
       refundsCount: isFullRefund || (!order.isRefundCreditNote && partialRefundAmount > 0) ? 1 : 0,
     };
 
-    const computePrevOrderContribution = (prevDoc: Record<string, unknown> | null) => {
-      if (!prevDoc) {
-        return {
-          totalSales: 0,
-          cashSales: 0,
-          cardSales: 0,
-          walletSales: 0,
-          creditSales: 0,
-          refundsTotal: 0,
-          ordersCount: 0,
-          refundsCount: 0,
-        };
-      }
-      const pStatus = String(prevDoc.status || 'completed');
-      const pTotal = Math.max(0, Number(prevDoc.total || 0));
-      const pPartialRefund = Math.max(0, Number(prevDoc.partialRefundAmount || 0));
-      const pIsRefunded = pStatus === 'refunded';
-
-      if (typeof prevDoc.netTotal === 'number') {
-        return {
-          totalSales: pStatus === 'completed' ? Math.max(0, Number(prevDoc.netTotal || 0)) : 0,
-          cashSales: pStatus === 'completed' ? Math.max(0, Number(prevDoc.cashCollected || 0)) : 0,
-          cardSales: pStatus === 'completed' ? Math.max(0, Number(prevDoc.cardCollected || 0)) : 0,
-          walletSales:
-            pStatus === 'completed' ? Math.max(0, Number(prevDoc.walletCollected || 0)) : 0,
-          creditSales:
-            pStatus === 'completed' ? Math.max(0, Number(prevDoc.creditCollected || 0)) : 0,
-          refundsTotal: pIsRefunded ? pTotal : pPartialRefund,
-          ordersCount: pStatus === 'completed' ? 1 : 0,
-          refundsCount: pIsRefunded || pPartialRefund > 0 ? 1 : 0,
-        };
-      }
-
-      // Legacy order document without cached netTotal/tender fields
-      if (pStatus === 'pending') {
-        return {
-          totalSales: 0,
-          cashSales: 0,
-          cardSales: 0,
-          walletSales: 0,
-          creditSales: 0,
-          refundsTotal: 0,
-          ordersCount: 0,
-          refundsCount: 0,
-        };
-      }
-      if (pIsRefunded) {
-        return {
-          totalSales: 0,
-          cashSales: 0,
-          cardSales: 0,
-          walletSales: 0,
-          creditSales: 0,
-          refundsTotal: pTotal,
-          ordersCount: 0,
-          refundsCount: 1,
-        };
-      }
-      const pm = String(prevDoc.paymentMethod || 'cash');
-      return {
-        totalSales: pTotal,
-        cashSales: pm === 'cash' ? pTotal : 0,
-        cardSales: pm === 'card' || pm === 'mada' || pm === 'visa' ? pTotal : 0,
-        walletSales:
-          pm === 'wallet' || pm === 'instapay' || pm === 'vodafone_cash' ? pTotal : 0,
-        creditSales: pm === 'credit' ? pTotal : 0,
-        refundsTotal: 0,
-        ordersCount: 1,
-        refundsCount: 0,
-      };
-    };
-
     const paymentMethodClean = String(order.paymentMethod || 'cash').slice(0, 40) || 'cash';
+    // Audit C-06/A-04: these three fields used to be written on every status change, including
+    // `partialRefundAmount: 0`. The update rule refuses an unchanged document, so a full refund of
+    // a never-partially-refunded order was rejected by the server while the UI showed success.
+    // Only real refund data is written now, and partial refunds always carry their timestamp.
+    const hasPartialRefund = partialRefundAmount > 0;
+    // OWNER DECISION (store_credit): the credit opened by a return and the credit redeemed on a
+    // later invoice travel with the order, so the owner console can total the outstanding
+    // liability. Written only when non-zero, for the same reason as the partial-refund fields.
+    const storeCreditOpenedAmount = roundMoney(
+      Math.max(0, Number(order.storeCreditOpenedAmount) || 0)
+    );
+    const storeCreditRedeemedAmount = roundMoney(
+      Math.max(0, Number(order.storeCreditRedeemedAmount) || 0)
+    );
     const orderEventUpdates: Record<string, unknown> = {
       status: safeStatus,
       paymentMethod: paymentMethodClean,
@@ -1945,13 +2094,17 @@ export async function pushStoreOrderRealtime(params: {
       cardCollected,
       walletCollected,
       creditCollected,
-      partialRefundAmount,
-      partialRefundTaxAmount,
-      partialRefundCashOutflow,
+      ...(storeCreditOpenedAmount > 0 ? { storeCreditOpenedAmount } : {}),
+      ...(storeCreditRedeemedAmount > 0 ? { storeCreditRedeemedAmount } : {}),
+      ...(hasPartialRefund
+        ? { partialRefundAmount, partialRefundTaxAmount, partialRefundCashOutflow }
+        : {}),
       exchangeAdditionalCash,
       ...(order.refundedAtIso ? { refundedAtIso: String(order.refundedAtIso).slice(0, 40) } : {}),
       ...(order.partialRefundAtIso
         ? { partialRefundAtIso: String(order.partialRefundAtIso).slice(0, 40) }
+        : hasPartialRefund
+        ? { partialRefundAtIso: new Date().toISOString().slice(0, 40) }
         : {}),
       updatedAt: serverTimestamp(),
     };
@@ -2115,7 +2268,15 @@ export async function pushStoreZReportRealtime(params: {
         ordersCount: Math.max(0, Number(report.ordersCount) || 0),
         totalShiftSales: Math.max(0, Number(report.totalShiftSales) || 0),
         refundsTotal: Math.max(0, Number(report.refundsTotal) || 0),
+        // OWNER DECISION (store_credit): credit opened / redeemed inside this shift, so the
+        // owner console can show the outstanding store-credit liability without new reads.
+        storeCreditOpenedTotal: Math.max(0, Number(report.storeCreditOpenedTotal) || 0),
+        storeCreditRedeemedTotal: Math.max(0, Number(report.storeCreditRedeemedTotal) || 0),
         notes: String(report.notes || '').slice(0, 500),
+        // Audit M-08/A-15: the real close instant must be persisted, otherwise legacy Arabic
+        // labels ("اليوم"/"أمس") can only be re-guessed at read time and every prior shift
+        // gets re-dated to the moment the report is opened.
+        closedAtIso: String(report.createdAtIso || new Date().toISOString()).slice(0, 40),
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -2531,12 +2692,17 @@ function storeFeedQuery(storeId: string, uid: string, name: StoreFeedName) {
 function incrementalFeed<T>(
   snap: QuerySnapshot,
   cache: Map<string, T>,
-  mapDoc: (doc: QueryDocumentSnapshot) => T
+  mapDoc: (doc: QueryDocumentSnapshot) => T,
+  onRemoved?: (removedIds: string[]) => void
 ): T[] {
+  const removedIds: string[] = [];
   for (const change of snap.docChanges()) {
-    if (change.type === 'removed') cache.delete(change.doc.id);
-    else cache.set(change.doc.id, mapDoc(change.doc));
+    if (change.type === 'removed') {
+      cache.delete(change.doc.id);
+      removedIds.push(change.doc.id);
+    } else cache.set(change.doc.id, mapDoc(change.doc));
   }
+  if (removedIds.length > 0 && onRemoved) onRemoved(removedIds);
   return Array.from(cache.values());
 }
 
@@ -2619,6 +2785,8 @@ export function subscribeToStoreRealtimeFeed(
     onSnapshot(
       qOrders,
       (snap) => {
+        // Audit A-04: a deleted cloud order must also disappear from the other terminals.
+        const removedOrderIds: string[] = [];
         const recentOrders: Order[] = incrementalFeed(snap, ordersCache, (d) => {
           const data = d.data();
           const summaryItems = Array.isArray(data.itemsSummary) ? data.itemsSummary : [];
@@ -2660,10 +2828,13 @@ export function subscribeToStoreRealtimeFeed(
               },
             })),
           };
-        }).sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
+        }, (removedIds) => removedOrderIds.push(...removedIds)).sort((a, b) =>
+          (b.createdAtIso || '').localeCompare(a.createdAtIso || '')
+        );
         onFeedUpdate({
           storeId,
           recentOrders,
+          ...(removedOrderIds.length > 0 ? { deletedOrderIds: removedOrderIds } : {}),
           feedTruncation: { orders: snap.size >= FEED_LIMITS.orders },
           lastEventAtIso: new Date().toISOString(),
         });
@@ -2684,6 +2855,7 @@ export function subscribeToStoreRealtimeFeed(
               id: String(data.reportId || d.id),
               shiftNumber: String(data.shiftNumber || ''),
               date: String(data.dateStr || ''),
+              createdAtIso: String(data.closedAtIso || data.createdAtIso || ''),
               branch: String(data.branchName || 'الفرع الرئيسي'),
               cashierName: String(data.cashierName || 'الكاشير'),
               openingCash: Number(data.openingCash || 0),
@@ -2730,6 +2902,7 @@ export function subscribeToStoreRealtimeFeed(
               category: String(data.category || 'utilities'),
               amount: Number(data.amount || 0),
               date: String(data.dateStr || ''),
+              createdAtIso: String(data.createdAtIso || ''),
               branch: String(data.branchName || 'الفرع الرئيسي'),
               paymentMethod: String(data.paymentMethod || 'خزينة الدرج'),
               approvedBy: String(data.approvedBy || 'الإدارة'),

@@ -152,26 +152,34 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const isEn = normalizeLang(dialect) === 'en';
   const [branchScope, setBranchScope] = useState<'current_branch' | 'all_branches'>('current_branch');
+  const hasSingleBranch = branches.length <= 1;
+  // ACCOUNTING (audit H-07): the active branch is resolved once by ID, and any record that names a
+  // DIFFERENT branch ID is excluded even if its branch name happens to match the selected one.
+  const activeBranchId = branches.find((b) => b.name === branchName)?.id || '';
+  // Audit M-09: an invoice without a branch used to be counted inside EVERY branch, so the
+  // per-branch revenue numbers were inflated by the same records once per branch. A record is
+  // now counted for the selected branch only when it carries no branch at all AND the store has
+  // a single branch (nothing to disambiguate); a multi-branch store never double counts.
+  const matchesActiveBranch = React.useCallback(
+    (rec: { branch?: string; branchId?: string }) => {
+      if (branchScope === 'all_branches' || !branchName) return true;
+      if (activeBranchId && rec.branchId) return rec.branchId === activeBranchId;
+      if (rec.branch) return rec.branch === branchName;
+      return hasSingleBranch && !rec.branchId;
+    },
+    [branchScope, branchName, activeBranchId, hasSingleBranch]
+  );
   const scopedOrders = React.useMemo(
-    () =>
-      branchScope === 'all_branches' || !branchName
-        ? orders
-        : orders.filter((o) => !o.branch || o.branch === branchName),
-    [orders, branchScope, branchName]
+    () => orders.filter(matchesActiveBranch),
+    [orders, matchesActiveBranch]
   );
   const scopedExpenses = React.useMemo(
-    () =>
-      branchScope === 'all_branches' || !branchName
-        ? expenses
-        : expenses.filter((e) => !e.branch || e.branch === branchName),
-    [expenses, branchScope, branchName]
+    () => expenses.filter(matchesActiveBranch),
+    [expenses, matchesActiveBranch]
   );
   const scopedZReports = React.useMemo(
-    () =>
-      branchScope === 'all_branches' || !branchName
-        ? zReports
-        : zReports.filter((z) => !z.branch || z.branch === branchName),
-    [zReports, branchScope, branchName]
+    () => zReports.filter(matchesActiveBranch),
+    [zReports, matchesActiveBranch]
   );
   const [dashTab, setDashTab] = useState<
     'zreports' | 'top_items' | 'menu_matrix' | 'orders' | 'hours' | 'advisor' | 'advanced_analytics'
