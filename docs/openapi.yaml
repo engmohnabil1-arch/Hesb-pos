@@ -1,0 +1,917 @@
+openapi: 3.0.3
+info:
+  title: Hesba POS API
+  version: "2026.5.0"
+  license:
+    name: Proprietary
+    url: "https://example.com/license"
+  description: |
+    Production API for Hesba POS (Express, `server.ts`). Documents the **existing**
+    unversioned `/api/*` surface as-is — no behavior changes.
+
+    ### Response convention (current)
+    Success: `{ "ok": true, ... }`. Error: `{ "ok": false, "error": "<message>", "code"?: "<CODE>" }`
+    where `code` appears only on some errors (`RATE_LIMITED`, `DEVICE_TOKEN_REQUIRED`,
+    `AGENTMAIL_WEBHOOK_SECRET_MISSING`). There is no `/v1` prefix yet; append the same
+    paths under `/api/v1` in a future breaking-change version.
+
+    ### Auth schemes
+    - **Owner** (`bearerAuth`): Firebase ID token (`Authorization: Bearer …`) whose
+      verified email is the bootstrap owner. Required for `/api/vault/*` and
+      `/api/saas/admin/*`.
+    - **Device** (`deviceToken`): `X-Hesba-Bridge-Token` (32–128 chars `[A-Za-z0-9_-]`),
+      minted per device by the client. Accepted by `/api/einvoice/*` (except health)
+      and `POST /api/menu/parse-images`.
+    - **Hardware** (`hardwareToken`): `X-Hesba-Hw-Token` per-boot token for
+      `/api/hardware/*` (same-origin browser requests only).
+    - **Store sync**: browser `Origin` (or loopback/private-LAN Host) plus room
+      credentials (`x-hesba-sync-token` / PIN session) — see `/api/store-sync/*`.
+servers:
+  - url: http://localhost:3000
+    description: Local dev (`npm run dev`)
+tags:
+  - name: Health
+    description: Liveness/readiness probes.
+  - name: Vault (owner)
+    description: Owner-only signing-key and license vault.
+  - name: SaaS
+    description: Subscription plans, checkout, and device licensing.
+  - name: Store Sync
+    description: Multi-device store room synchronization (SSE).
+  - name: E-Invoice
+    description: ZATCA/ETA invoice submission proxies.
+  - name: Hardware
+    description: LAN hardware proxies (printer, biometric, gate).
+  - name: Menu & Mail
+    description: Gemini menu parsing and AgentMail.
+  - name: License
+    description: Public signing-key status.
+paths:
+  /api/health:
+    get:
+      tags: [Health]
+      summary: Server health
+      operationId: getHealth
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HealthResponse' }
+  /api/menu/health:
+    get:
+      tags: [Menu & Mail]
+      summary: Menu-parse service health
+      operationId: getMenuHealth
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /api/einvoice/health:
+    get:
+      tags: [E-Invoice]
+      summary: E-invoice service health (unauthenticated)
+      operationId: getEinvoiceHealth
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /api/agentmail/health:
+    get:
+      tags: [Menu & Mail]
+      summary: AgentMail service health
+      operationId: getAgentmailHealth
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+  /api/license/public-key:
+    get:
+      tags: [License]
+      summary: Signing public-key status (owner Bearer required)
+      operationId: getLicensePublicKey
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Key status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+                  configured: { type: boolean }
+                  publicKeyHex: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/vault/status:
+    get:
+      tags: [Vault (owner)]
+      summary: Signing-key and authority-console status
+      operationId: getVaultStatus
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: autoBuild
+          in: query
+          schema: { type: string, enum: ['0'] }
+          description: "`0` skips auto rebuild of the private core template."
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+  /api/vault/init-signing-key:
+    post:
+      tags: [Vault (owner)]
+      summary: Initialize/generate the owner signing key
+      operationId: postVaultInitSigningKey
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                mode: { type: string, enum: [generate, import], default: generate }
+                overwrite: { type: boolean, default: false }
+                privateKeyHex: { type: string, description: Import mode only }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/vault/core-bundle:
+    get:
+      tags: [Vault (owner)]
+      summary: Private core bundle (owner only, no-store)
+      operationId: getVaultCoreBundle
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Bundle payload
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+  /api/vault/authority-console:
+    get:
+      tags: [Vault (owner)]
+      summary: Authority console HTML (owner only)
+      operationId: getVaultAuthorityConsole
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: HTML console
+          content:
+            text/html:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/vault/private-key:
+    get:
+      tags: [Vault (owner)]
+      summary: Owner signing private key (owner only, no-store)
+      operationId: getVaultPrivateKey
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Private key material
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+  /api/vault/issue-license:
+    post:
+      tags: [Vault (owner)]
+      summary: Issue a signed device license
+      operationId: postVaultIssueLicense
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IssueLicenseRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /api/vault/issue-unlock:
+    post:
+      tags: [Vault (owner)]
+      summary: Issue an unlock code (serial + short validity)
+      operationId: postVaultIssueUnlock
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceSerial]
+              properties:
+                deviceSerial: { type: string, example: HSB-AB12-CD34 }
+                sectorKey: { type: string }
+                businessType: { type: string }
+                validDays: { type: integer, minimum: 1, maximum: 30, default: 7 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /api/vault/parse-menu:
+    post:
+      tags: [Vault (owner)]
+      summary: Parse menu images with Gemini (owner variant; rate-limited 10/10min per IP)
+      operationId: postVaultParseMenu
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MenuImagesRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/menu/parse-images:
+    post:
+      tags: [Menu & Mail]
+      summary: Parse menu images with Gemini (device variant; rate-limited 10/10min per IP)
+      operationId: postMenuParseImages
+      security: [{ deviceToken: [] }, { bearerAuth: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MenuImagesRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/DeviceTokenRequired' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/agentmail/inbox:
+    get:
+      tags: [Menu & Mail]
+      summary: List AgentMail inbox messages
+      operationId: getAgentmailInbox
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+  /api/agentmail/send:
+    post:
+      tags: [Menu & Mail]
+      summary: Send mail from the project inbox (owner; rate-limited 20/hour per IP)
+      operationId: postAgentmailSend
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to, subject, text]
+              properties:
+                to: { type: string }
+                subject: { type: string }
+                text: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /api/agentmail/webhook:
+    post:
+      tags: [Menu & Mail]
+      summary: AgentMail delivery webhook (Svix-signed; raw body, mounted before JSON parser)
+      operationId: postAgentmailWebhook
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '503':
+          description: Webhook secret not configured (`AGENTMAIL_WEBHOOK_SECRET_MISSING`)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /api/hardware/print-network:
+    post:
+      tags: [Hardware]
+      summary: Send raw print buffer to a LAN printer (port 9100)
+      operationId: postHardwarePrintNetwork
+      security: [{ hardwareToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ip]
+              properties:
+                ip: { type: string, description: Private/loopback LAN target }
+                port: { type: integer, default: 9100 }
+                data: { type: string, description: ESC/POS payload (base64/text as accepted by handler) }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/hardware/biometric-test:
+    post:
+      tags: [Hardware]
+      summary: Test biometric device connection (default port 4370)
+      operationId: postHardwareBiometricTest
+      security: [{ hardwareToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ip: { type: string, default: 192.168.1.201 }
+                port: { type: integer, default: 4370 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/hardware/gate-test:
+    post:
+      tags: [Hardware]
+      summary: Test access-gate device connection (default port 80)
+      operationId: postHardwareGateTest
+      security: [{ hardwareToken: [] }]
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                ip: { type: string, default: 192.168.1.205 }
+                port: { type: integer, default: 80 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/einvoice/zatca/submit:
+    post:
+      tags: [E-Invoice]
+      summary: Submit invoice to ZATCA (device token or owner)
+      operationId: postEinvoiceZatcaSubmit
+      security: [{ deviceToken: [] }, { bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                uuid: { type: string }
+                invoiceHashBase64: { type: string }
+                xmlBase64: { type: string }
+                mode: { type: string }
+                csid: { type: string }
+                csidSecret: { type: string, format: password }
+                env: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/DeviceTokenRequired' }
+        '502':
+          description: Upstream ZATCA failure
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /api/einvoice/eta/submit:
+    post:
+      tags: [E-Invoice]
+      summary: Submit receipt to ETA (device token or owner)
+      operationId: postEinvoiceEtaSubmit
+      security: [{ deviceToken: [] }, { bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                receiptPayload: { type: object, additionalProperties: true }
+                signatureBase64: { type: string }
+                env: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/DeviceTokenRequired' }
+        '502':
+          description: Upstream ETA failure
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /api/store-sync/pair:
+    post:
+      tags: [Store Sync]
+      summary: Pair a device to a store room (PIN; 5 failures → 15 min lockout)
+      operationId: postStoreSyncPair
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [storeCode, syncPin]
+              properties:
+                storeCode: { type: string }
+                syncPin: { type: string, format: password }
+                action: { type: string, default: auto }
+                sectorKey: { type: string }
+                businessType: { type: string }
+                storeName: { type: string, maxLength: 120 }
+                deviceId: { type: string, maxLength: 64 }
+                deviceName: { type: string, maxLength: 80 }
+                deviceRole: { type: string, enum: [pos, admin, kds, full], default: full }
+                branchName: { type: string, maxLength: 80 }
+                sessionToken: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429':
+          description: PIN lockout after repeated failures
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /api/store-sync/state:
+    get:
+      tags: [Store Sync]
+      summary: Read current sync-room state
+      operationId: getStoreSyncState
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/StoreCode'
+        - name: sectorKey
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/store-sync/push:
+    post:
+      tags: [Store Sync]
+      summary: Push room updates (serialized per-room mutation; optimistic version check)
+      operationId: postStoreSyncPush
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                storeCode: { type: string }
+                sectorKey: { type: string }
+                deviceId: { type: string, maxLength: 64 }
+                deviceName: { type: string, maxLength: 80 }
+                deviceRole: { type: string, enum: [pos, admin, kds, full], default: full }
+                cashierName: { type: string, maxLength: 80 }
+                storeName: { type: string, maxLength: 120 }
+                replaceKeys: { type: array, items: { type: string } }
+                data: { type: object, additionalProperties: true }
+                expectedVersion: { type: integer }
+                forceOverwrite: { type: boolean, default: false }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/store-sync/sse-ticket:
+    post:
+      tags: [Store Sync]
+      summary: Mint a 30-second one-time SSE ticket
+      operationId: postStoreSyncSseTicket
+      parameters: [{ $ref: '#/components/parameters/Origin' }]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                storeCode: { type: string }
+                sectorKey: { type: string }
+                deviceId: { type: string }
+      responses:
+        '200':
+          description: Ticket issued
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+                  ticket: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/store-sync/stream:
+    get:
+      tags: [Store Sync]
+      summary: Sync-room SSE stream (one-time ticket query param)
+      operationId: getStoreSyncStream
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/StoreCode'
+        - name: sectorKey
+          in: query
+          schema: { type: string }
+        - name: ticket
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Server-Sent Events stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/store-sync/health:
+    get:
+      tags: [Store Sync]
+      summary: Sync directory writability (owner only)
+      operationId: getStoreSyncHealth
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+  /api/store-sync/public-menu:
+    get:
+      tags: [Store Sync]
+      summary: "Public customer menu for a store (sanitized: no cost/sku/barcode)"
+      operationId: getStoreSyncPublicMenu
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/StoreCode'
+        - name: sectorKey
+          in: query
+          schema: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/store-sync/qr-order:
+    post:
+      tags: [Store Sync]
+      summary: Create a customer QR order (atomic stock check-inside room mutation)
+      operationId: postStoreSyncQrOrder
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/StoreCode'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [order]
+              properties:
+                storeCode: { type: string }
+                sectorKey: { type: string }
+                order: { type: object, additionalProperties: true }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/store-sync/qr-order-status:
+    get:
+      tags: [Store Sync]
+      summary: Customer order tracking (requires the order's trackingToken)
+      operationId: getStoreSyncQrOrderStatus
+      parameters:
+        - $ref: '#/components/parameters/Origin'
+        - $ref: '#/components/parameters/StoreCode'
+        - name: sectorKey
+          in: query
+          schema: { type: string }
+        - name: orderId
+          in: query
+          required: true
+          schema: { type: string }
+        - name: trackingToken
+          in: query
+          required: true
+          schema: { type: string, format: password }
+          description: Issued at order creation; returned only to the ordering device.
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/saas/plans:
+    get:
+      tags: [SaaS]
+      summary: Subscription plans (public)
+      operationId: getSaasPlans
+      responses:
+        '200':
+          description: Plan list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+                  plans:
+                    type: array
+                    items: { $ref: '#/components/schemas/SaasPlan' }
+  /api/saas/checkout:
+    post:
+      tags: [SaaS]
+      summary: Create a subscription order
+      operationId: postSaasCheckout
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceSerial]
+              properties:
+                deviceSerial: { type: string, example: HSB-AB12-CD34 }
+                activityCode: { type: string, default: RST }
+                customerName: { type: string, maxLength: 80 }
+                phone: { type: string, maxLength: 24 }
+                planId: { $ref: '#/components/schemas/SaasPlanId' }
+                gateway: { type: string, enum: [instapay], default: instapay }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/saas/submit-transfer-proof:
+    post:
+      tags: [SaaS]
+      summary: Submit manual transfer proof for an order
+      operationId: postSaasSubmitTransferProof
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId]
+              properties:
+                orderId: { type: string }
+                transferReference: { type: string, maxLength: 80 }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/saas/webhook/paymob:
+    post:
+      tags: [SaaS]
+      summary: Paymob payment webhook (idempotent; late `failed` never revokes a paid license)
+      operationId: postSaasWebhookPaymob
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: "Acknowledged (may include idempotent=true)"
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+  /api/saas/device-status:
+    get:
+      tags: [SaaS]
+      summary: Device subscription/licence status (uniform anonymous answer; details need claim token or owner)
+      operationId: getSaasDeviceStatus
+      parameters:
+        - name: deviceSerial
+          in: query
+          required: true
+          schema: { type: string, pattern: '^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$' }
+        - name: X-Hesba-Claim-Token
+          in: header
+          schema: { type: string, format: password }
+          description: Optional proof-of-possession for the signed token.
+      responses:
+        '200':
+          description: "Status (anonymous callers only get { ok, found=false, authenticated=false })"
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '400': { $ref: '#/components/responses/BadRequest' }
+  /api/saas/admin/overview:
+    get:
+      tags: [SaaS]
+      summary: Owner overview (plans, orders, devices, key status)
+      operationId: getSaasAdminOverview
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+  /api/saas/admin/approve-payment:
+    post:
+      tags: [SaaS]
+      summary: Approve payment and issue signed license for an order
+      operationId: postSaasAdminApprovePayment
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId]
+              properties:
+                orderId: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /api/saas/admin/device-status:
+    post:
+      tags: [SaaS]
+      summary: Suspend or reactivate a device (owner)
+      operationId: postSaasAdminDeviceStatus
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceSerial, action]
+              properties:
+                deviceSerial: { type: string }
+                action: { type: string, enum: [suspend, reactivate] }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/saas/admin/renew-device:
+    post:
+      tags: [SaaS]
+      summary: Renew a device license (owner)
+      operationId: postSaasAdminRenewDevice
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [deviceSerial]
+              properties:
+                deviceSerial: { type: string }
+                planId: { $ref: '#/components/schemas/SaasPlanId' }
+                activityCode: { type: string }
+                customerName: { type: string }
+      responses:
+        '200': { $ref: '#/components/responses/Ok' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/ForbiddenOwner' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Firebase ID token of the verified bootstrap owner.
+    deviceToken:
+      type: apiKey
+      in: header
+      name: X-Hesba-Bridge-Token
+      description: Per-device bridge token (32–128 chars `[A-Za-z0-9_-]`).
+    hardwareToken:
+      type: apiKey
+      in: header
+      name: X-Hesba-Hw-Token
+      description: Per-boot hardware session token (same-origin only).
+  parameters:
+    Origin:
+      name: Origin
+      in: header
+      required: false
+      schema: { type: string }
+      description: >-
+        Browser origin. Store-sync also accepts loopback/private-LAN Host when no
+        Origin is sent; cross-origin requests outside the allowlist
+        (`HESBA_ALLOWED_ORIGINS`) are refused with 403.
+    StoreCode:
+      name: storeCode
+      in: query
+      required: true
+      schema: { type: string }
+  responses:
+    Ok:
+      description: OK
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/SuccessResponse' }
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Unauthorized:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Forbidden:
+      description: Origin or session token rejected
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    ForbiddenOwner:
+      description: Authenticated Firebase account is not the verified owner
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    DeviceTokenRequired:
+      description: Device bridge token required (or owner Bearer)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { ok: false, code: DEVICE_TOKEN_REQUIRED, error: '…' }
+    NotFound:
+      description: "Resource not found (unknown /api/* paths return { ok=false, error='Endpoint not found' })"
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    Conflict:
+      description: State/version conflict
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    PreconditionFailed:
+      description: Precondition failed (e.g. signing key unavailable / signing error)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+    TooManyRequests:
+      description: Rate limited
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ErrorResponse' }
+          example: { ok: false, code: RATE_LIMITED, error: '…' }
+  schemas:
+    HealthResponse:
+      type: object
+      properties:
+        ok: { type: boolean, example: true }
+        mode: { type: string, enum: [production, development] }
+    SuccessResponse:
+      type: object
+      additionalProperties: true
+      properties:
+        ok: { type: boolean, example: true }
+    ErrorResponse:
+      type: object
+      required: [ok, error]
+      properties:
+        ok: { type: boolean, example: false }
+        code:
+          type: string
+          description: Present only on some errors (e.g. `RATE_LIMITED`, `DEVICE_TOKEN_REQUIRED`).
+          example: RATE_LIMITED
+        error: { type: string, description: Human-readable message (Arabic in most handlers). }
+    SaasPlanId:
+      type: string
+      enum: [monthly_30, quarterly_90, annual_365, lifetime]
+    SaasPlan:
+      type: object
+      required: [id, labelAr, days, priceEgp]
+      properties:
+        id: { $ref: '#/components/schemas/SaasPlanId' }
+        labelAr: { type: string }
+        days: { type: integer, nullable: true }
+        priceEgp: { type: number }
+    IssueLicenseRequest:
+      type: object
+      required: [deviceSerial]
+      properties:
+        deviceSerial: { type: string, example: HSB-AB12-CD34 }
+        activityCode: { type: string, default: RST }
+        customerName: { type: string, maxLength: 80 }
+        days: { type: integer }
+        durationDays: { type: integer, description: Alias for `days`. }
+    MenuImagesRequest:
+      type: object
+      properties:
+        pages:
+          type: array
+          items: { type: string, format: binary }
+          description: Menu page images (base64) to parse.
+        businessType: { type: string, default: restaurant_cafe }
+        storeName: { type: string }
+        defaultCostPct: { type: number, minimum: 5, maximum: 95, default: 45 }
