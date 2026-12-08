@@ -207,7 +207,9 @@ import {
   applyExchangeInventoryDelta,
   applyPurchaseReceiptStock,
   applyPurchaseReturnStock,
+  applyStockMovementsToLatest,
   commitOrderStockDeduction,
+  extractOrderStockMovements,
   deductProductStock,
   restoreStockFromRefund,
   rollbackStockSnapshot,
@@ -575,6 +577,10 @@ export default function App() {
   const [products, setProducts] = useState<Product[]>(() =>
     loadProductsForMode(resolveBootActivityMode(), resolveBootSalonGender())
   );
+  // Always the newest product list, updated synchronously when a sale is published. Sale handlers
+  // run from closures that can be one render behind; this is what they must read and extend.
+  const productsRef = React.useRef<Product[]>(products);
+  productsRef.current = products;
   const [customCategories, setCustomCategories] = useState<DynamicMenuCategory[]>(() =>
     loadCustomCategoriesForMode(resolveBootActivityMode(), resolveBootSalonGender())
   );
@@ -820,6 +826,17 @@ export default function App() {
     const serial = licenseState.deviceSerial;
     const persistTimer = window.setTimeout(() => {
       if (isResetInProgress()) return;
+      // Names of the data sets the device refused to store. Before, a failing write was swallowed
+      // (and the first failure skipped every write after it), so a full disk silently lost sales.
+      const failedWrites: string[] = [];
+      const writeOrRecord = (key: string, data: unknown, label: string) => {
+        try {
+          writeEncryptedJson(key, data, serial);
+        } catch (writeErr) {
+          failedWrites.push(label);
+          console.error(`CRITICAL: تعذر حفظ ${label} على الجهاز.`, writeErr);
+        }
+      };
       try {
       try {
         persistProductsSafely(products, activeMode, activeSalonGender);
@@ -849,17 +866,20 @@ export default function App() {
         } else if (archivedOrders.length > 0) {
           void mergeArchivedRecords(suffix, 'orders', archivedOrders);
         }
-      } catch (_e) {}
-      writeEncryptedJson(`hesba_suppliers_v5_${suffix}`, suppliers, serial);
-      writeEncryptedJson(`hesba_expenses_v5_${suffix}`, expenses, serial);
-      writeEncryptedJson(`hesba_employees_v5_${suffix}`, employees, serial);
-      writeEncryptedJson(`hesba_recipes_v5_${suffix}`, recipes, serial);
-      writeEncryptedJson(`hesba_wholesale_v5_${suffix}`, wholesaleCustomers, serial);
-      writeEncryptedJson(`hesba_kds_v5_${suffix}`, kdsTickets, serial);
-      writeEncryptedJson(`hesba_zreports_v5_${suffix}`, zReports, serial);
-      writeEncryptedJson(`hesba_tables_v5_${suffix}`, tables, serial);
-      writeEncryptedJson(`hesba_drivers_v5_${suffix}`, drivers, serial);
-      writeEncryptedJson(`hesba_delivery_customers_v5_${suffix}`, deliveryCustomers, serial);
+      } catch (ordersErr) {
+        failedWrites.push('الفواتير');
+        console.error('CRITICAL: تعذر حفظ الفواتير على الجهاز.', ordersErr);
+      }
+      writeOrRecord(`hesba_suppliers_v5_${suffix}`, suppliers, 'الموردين');
+      writeOrRecord(`hesba_expenses_v5_${suffix}`, expenses, 'المصروفات');
+      writeOrRecord(`hesba_employees_v5_${suffix}`, employees, 'الموظفين');
+      writeOrRecord(`hesba_recipes_v5_${suffix}`, recipes, 'الوصفات');
+      writeOrRecord(`hesba_wholesale_v5_${suffix}`, wholesaleCustomers, 'حسابات الآجل');
+      writeOrRecord(`hesba_kds_v5_${suffix}`, kdsTickets, 'تذاكر المطبخ');
+      writeOrRecord(`hesba_zreports_v5_${suffix}`, zReports, 'تقارير الورديات');
+      writeOrRecord(`hesba_tables_v5_${suffix}`, tables, 'الطاولات');
+      writeOrRecord(`hesba_drivers_v5_${suffix}`, drivers, 'السائقين');
+      writeOrRecord(`hesba_delivery_customers_v5_${suffix}`, deliveryCustomers, 'عملاء التوصيل');
       try {
         let { hotLogs, archivedLogs } = partitionAuditLogsForHotStorage(auditLogs, 300);
         try {
@@ -879,8 +899,15 @@ export default function App() {
       setRolePinHash('admin', adminPin);
       setRolePinHash('manager', managerPin);
       setRolePinHash('cashier', cashierPin);
+      if (failedWrites.length > 0) {
+        setStorageWriteError(
+          `تعذر حفظ (${failedWrites.join('، ')}) على مساحة التخزين — الذاكرة ممتلئة. خذ نسخة احتياطية فوراً وأفرغ مساحة، وإلا ستضيع هذه البيانات عند إعادة التشغيل.`
+        );
+      }
     } catch (_e) {
-      // ignore quota errors
+      setStorageWriteError(
+        'تعذر حفظ بيانات التشغيل على مساحة التخزين. خذ نسخة احتياطية فوراً وأفرغ مساحة على الجهاز.'
+      );
     }
     }, 200);
     return () => window.clearTimeout(persistTimer);
@@ -3403,11 +3430,23 @@ export default function App() {
     }
 
     if (precommittedProducts) {
-      setProducts(precommittedProducts);
-      persistProductsSafely(precommittedProducts);
+      // The sale was committed inside PosView against the list it rendered with, which can be older
+      // than the list in state (another sale may have landed in between). Publish THIS sale's stock
+      // movements onto the latest list instead of replacing it with that older copy.
+      const saleMovements = extractOrderStockMovements(
+        precommittedProducts,
+        orderWithPrintCount.orderNumber
+      );
+      const publishedProducts =
+        saleMovements.length > 0
+          ? applyStockMovementsToLatest(productsRef.current, saleMovements)
+          : precommittedProducts;
+      productsRef.current = publishedProducts;
+      setProducts(publishedProducts);
+      persistProductsSafely(publishedProducts);
     } else {
       const stockCommit = commitOrderStockDeduction({
-        products,
+        products: productsRef.current,
         recipes,
         order: orderWithPrintCount,
         existingOrder: existingOrder || null,
@@ -3418,7 +3457,8 @@ export default function App() {
       });
 
       if (!stockCommit.ok) {
-        setProducts(rollbackStockSnapshot(stockCommit.previousSnapshot));
+        productsRef.current = rollbackStockSnapshot(stockCommit.previousSnapshot);
+        setProducts(productsRef.current);
         return {
           ok: false,
           errorMessage: stockCommit.errorMessage || 'تعذر خصم المخزون — تم التراجع عن العملية.',
@@ -3426,6 +3466,7 @@ export default function App() {
       }
 
       if (!stockCommit.alreadyCommitted) {
+        productsRef.current = stockCommit.nextProducts;
         setProducts(stockCommit.nextProducts);
         persistProductsSafely(stockCommit.nextProducts);
       }
@@ -4787,14 +4828,15 @@ export default function App() {
     });
 
     const stockCommit = commitOrderStockDeduction({
-      products,
+      products: productsRef.current,
       recipes,
       order: completedOrder,
       branchId: activeBranch.id,
       transactionKey: `sale:${completedOrder.orderNumber}`,
     });
     if (!stockCommit.ok) {
-      setProducts(rollbackStockSnapshot(stockCommit.previousSnapshot));
+      productsRef.current = rollbackStockSnapshot(stockCommit.previousSnapshot);
+      setProducts(productsRef.current);
       setTableActionError(
         stockCommit.errorMessage || 'تعذر خصم المخزون والخامات — لم يتم إغلاق حساب الطاولة.'
       );
@@ -4803,6 +4845,7 @@ export default function App() {
 
     setOrders((prev) => [completedOrder, ...prev]);
     if (!stockCommit.alreadyCommitted) {
+      productsRef.current = stockCommit.nextProducts;
       setProducts(stockCommit.nextProducts);
       persistProductsSafely(stockCommit.nextProducts);
     }

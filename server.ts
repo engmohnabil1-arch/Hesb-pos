@@ -14,6 +14,7 @@ import {
   inspectCoreVaultTemplate,
   resolveActiveLicensePublicKeyHex,
 } from './scripts/privateCoreBuilder.ts';
+import { mergeStockLedgerRecords } from './src/shared/stockLedgerMerge.ts';
 import {
   AGENT_MAIL_WEBHOOK_PATH,
   createAgentMailWebhookRouter,
@@ -1901,10 +1902,33 @@ async function startServer() {
     return 0;
   };
 
+  // Two terminals that sold the same product from the same stock each push a different `stock`;
+  // add their movements instead of letting the newer record erase the other sale.
+  const reconcileProductStock = (
+    winner: Record<string, unknown>,
+    other: Record<string, unknown>
+  ): Record<string, unknown> | null => {
+    if (typeof winner.stock !== 'number' || typeof other.stock !== 'number') return null;
+    try {
+      return mergeStockLedgerRecords(
+        winner as unknown as Parameters<typeof mergeStockLedgerRecords>[0],
+        other as unknown as Parameters<typeof mergeStockLedgerRecords>[0]
+      ) as unknown as Record<string, unknown> | null;
+    } catch {
+      return null;
+    }
+  };
+
   const mergeByIdArray = (
     existingRaw: unknown,
     incomingRaw: unknown,
-    limit: number
+    limit: number,
+    // Optional hook for collections whose records can be reconciled field-wise instead of
+    // newest-wins (product stock). Return null to keep the newest-wins rule.
+    reconcile?: (
+      winner: Record<string, unknown>,
+      other: Record<string, unknown>
+    ) => Record<string, unknown> | null
   ): Array<Record<string, unknown>> => {
     const existing = Array.isArray(existingRaw)
       ? (existingRaw as Array<Record<string, unknown>>)
@@ -1926,9 +1950,11 @@ async function startServer() {
           continue;
         }
         // Keep the newest revision; ties stay with the pushed copy (the writer).
-        if (parseRecordRecencyMs(item) > parseRecordRecencyMs(current)) {
-          byId.set(item.id, item);
-        }
+        const existingIsNewer = parseRecordRecencyMs(item) > parseRecordRecencyMs(current);
+        const winner = existingIsNewer ? item : current;
+        const loser = existingIsNewer ? current : item;
+        const reconciled = reconcile ? reconcile(winner, loser) : null;
+        byId.set(item.id, reconciled ?? winner);
       }
     }
     // Slicing the Map order used to drop the OLDEST records (rotation = silent data loss).
@@ -2295,7 +2321,12 @@ async function startServer() {
           if (replaceKeys.has(key)) {
             nextData[key] = val.slice(0, limit);
           } else {
-            nextData[key] = mergeByIdArray(nextData[key], val, limit);
+            nextData[key] = mergeByIdArray(
+              nextData[key],
+              val,
+              limit,
+              key === 'products' ? reconcileProductStock : undefined
+            );
           }
         }
 

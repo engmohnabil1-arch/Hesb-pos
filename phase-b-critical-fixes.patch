@@ -1,0 +1,1261 @@
+From e1b1f08bef0293d0051bbf10d678a756989665a8 Mon Sep 17 00:00:00 2001
+From: Hesba Dev <hesba-dev@project.local>
+Date: Tue, 8 Dec 2026 20:20:04 +0000
+Subject: [PATCH] phase/B: stock movement ledger, durable sale idempotency,
+ publish-on-latest, surfaced storage failures
+
+---
+ package.json                     |   2 +-
+ server.ts                        |  41 +++-
+ src/App.tsx                      |  79 +++++--
+ src/services/inventoryService.ts | 280 +++++++++++++++++++++-
+ src/shared/stockLedgerMerge.ts   | 130 +++++++++++
+ src/types/Product.ts             |  16 ++
+ tests/phase-a-safety-net.test.ts | 387 ++++++++++++-------------------
+ 7 files changed, 668 insertions(+), 267 deletions(-)
+ create mode 100644 src/shared/stockLedgerMerge.ts
+
+diff --git a/package.json b/package.json
+index dfba2a8..704bddf 100644
+--- a/package.json
++++ b/package.json
+@@ -12,7 +12,7 @@
+     "clean": "rm -rf dist private-vault server.js",
+     "lint": "tsc --noEmit && eslint src",
+     "lint:rules": "eslint .",
+-    "test": "bun tests/financial-core.test.ts && bun tests/security-credentials.test.ts && bun tests/interface-flows.test.ts && bun tests/utility-core.test.ts && bun tests/inventory-core.test.ts && bun tests/firestore-rules.test.ts && bun tests/erp-phase3.test.ts && bun tests/growth-phase4.test.ts && bun tests/maintenance.mjs",
++    "test": "bun tests/financial-core.test.ts && bun tests/security-credentials.test.ts && bun tests/interface-flows.test.ts && bun tests/utility-core.test.ts && bun tests/inventory-core.test.ts && bun tests/firestore-rules.test.ts && bun tests/erp-phase3.test.ts && bun tests/growth-phase4.test.ts && bun tests/phase-a-safety-net.test.ts && bun tests/maintenance.mjs",
+     "test:rules": "bun x firebase-tools@15.37.0 emulators:exec --only firestore --project demo-hesba --config firebase.emulator.json \"tsx tests/firestore-rules.emulator.ts\"",
+     "bench:load": "node bench/invoice-idempotency.mjs && tsx bench/filter-render.mjs && tsx bench/persist-burst.mjs",
+     "bench:emulator": "sh bench/emulator/run.sh",
+diff --git a/server.ts b/server.ts
+index 7dc27d2..cfa08ab 100644
+--- a/server.ts
++++ b/server.ts
+@@ -14,6 +14,7 @@ import {
+   inspectCoreVaultTemplate,
+   resolveActiveLicensePublicKeyHex,
+ } from './scripts/privateCoreBuilder.ts';
++import { mergeStockLedgerRecords } from './src/shared/stockLedgerMerge.ts';
+ import {
+   AGENT_MAIL_WEBHOOK_PATH,
+   createAgentMailWebhookRouter,
+@@ -1901,10 +1902,33 @@ async function startServer() {
+     return 0;
+   };
+ 
++  // Two terminals that sold the same product from the same stock each push a different `stock`;
++  // add their movements instead of letting the newer record erase the other sale.
++  const reconcileProductStock = (
++    winner: Record<string, unknown>,
++    other: Record<string, unknown>
++  ): Record<string, unknown> | null => {
++    if (typeof winner.stock !== 'number' || typeof other.stock !== 'number') return null;
++    try {
++      return mergeStockLedgerRecords(
++        winner as unknown as Parameters<typeof mergeStockLedgerRecords>[0],
++        other as unknown as Parameters<typeof mergeStockLedgerRecords>[0]
++      ) as unknown as Record<string, unknown> | null;
++    } catch {
++      return null;
++    }
++  };
++
+   const mergeByIdArray = (
+     existingRaw: unknown,
+     incomingRaw: unknown,
+-    limit: number
++    limit: number,
++    // Optional hook for collections whose records can be reconciled field-wise instead of
++    // newest-wins (product stock). Return null to keep the newest-wins rule.
++    reconcile?: (
++      winner: Record<string, unknown>,
++      other: Record<string, unknown>
++    ) => Record<string, unknown> | null
+   ): Array<Record<string, unknown>> => {
+     const existing = Array.isArray(existingRaw)
+       ? (existingRaw as Array<Record<string, unknown>>)
+@@ -1926,9 +1950,11 @@ async function startServer() {
+           continue;
+         }
+         // Keep the newest revision; ties stay with the pushed copy (the writer).
+-        if (parseRecordRecencyMs(item) > parseRecordRecencyMs(current)) {
+-          byId.set(item.id, item);
+-        }
++        const existingIsNewer = parseRecordRecencyMs(item) > parseRecordRecencyMs(current);
++        const winner = existingIsNewer ? item : current;
++        const loser = existingIsNewer ? current : item;
++        const reconciled = reconcile ? reconcile(winner, loser) : null;
++        byId.set(item.id, reconciled ?? winner);
+       }
+     }
+     // Slicing the Map order used to drop the OLDEST records (rotation = silent data loss).
+@@ -2295,7 +2321,12 @@ async function startServer() {
+           if (replaceKeys.has(key)) {
+             nextData[key] = val.slice(0, limit);
+           } else {
+-            nextData[key] = mergeByIdArray(nextData[key], val, limit);
++            nextData[key] = mergeByIdArray(
++              nextData[key],
++              val,
++              limit,
++              key === 'products' ? reconcileProductStock : undefined
++            );
+           }
+         }
+ 
+diff --git a/src/App.tsx b/src/App.tsx
+index b14b890..80ebfe5 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -207,7 +207,9 @@ import {
+   applyExchangeInventoryDelta,
+   applyPurchaseReceiptStock,
+   applyPurchaseReturnStock,
++  applyStockMovementsToLatest,
+   commitOrderStockDeduction,
++  extractOrderStockMovements,
+   deductProductStock,
+   restoreStockFromRefund,
+   rollbackStockSnapshot,
+@@ -575,6 +577,10 @@ export default function App() {
+   const [products, setProducts] = useState<Product[]>(() =>
+     loadProductsForMode(resolveBootActivityMode(), resolveBootSalonGender())
+   );
++  // Always the newest product list, updated synchronously when a sale is published. Sale handlers
++  // run from closures that can be one render behind; this is what they must read and extend.
++  const productsRef = React.useRef<Product[]>(products);
++  productsRef.current = products;
+   const [customCategories, setCustomCategories] = useState<DynamicMenuCategory[]>(() =>
+     loadCustomCategoriesForMode(resolveBootActivityMode(), resolveBootSalonGender())
+   );
+@@ -820,6 +826,17 @@ export default function App() {
+     const serial = licenseState.deviceSerial;
+     const persistTimer = window.setTimeout(() => {
+       if (isResetInProgress()) return;
++      // Names of the data sets the device refused to store. Before, a failing write was swallowed
++      // (and the first failure skipped every write after it), so a full disk silently lost sales.
++      const failedWrites: string[] = [];
++      const writeOrRecord = (key: string, data: unknown, label: string) => {
++        try {
++          writeEncryptedJson(key, data, serial);
++        } catch (writeErr) {
++          failedWrites.push(label);
++          console.error(`CRITICAL: تعذر حفظ ${label} على الجهاز.`, writeErr);
++        }
++      };
+       try {
+       try {
+         persistProductsSafely(products, activeMode, activeSalonGender);
+@@ -849,17 +866,20 @@ export default function App() {
+         } else if (archivedOrders.length > 0) {
+           void mergeArchivedRecords(suffix, 'orders', archivedOrders);
+         }
+-      } catch (_e) {}
+-      writeEncryptedJson(`hesba_suppliers_v5_${suffix}`, suppliers, serial);
+-      writeEncryptedJson(`hesba_expenses_v5_${suffix}`, expenses, serial);
+-      writeEncryptedJson(`hesba_employees_v5_${suffix}`, employees, serial);
+-      writeEncryptedJson(`hesba_recipes_v5_${suffix}`, recipes, serial);
+-      writeEncryptedJson(`hesba_wholesale_v5_${suffix}`, wholesaleCustomers, serial);
+-      writeEncryptedJson(`hesba_kds_v5_${suffix}`, kdsTickets, serial);
+-      writeEncryptedJson(`hesba_zreports_v5_${suffix}`, zReports, serial);
+-      writeEncryptedJson(`hesba_tables_v5_${suffix}`, tables, serial);
+-      writeEncryptedJson(`hesba_drivers_v5_${suffix}`, drivers, serial);
+-      writeEncryptedJson(`hesba_delivery_customers_v5_${suffix}`, deliveryCustomers, serial);
++      } catch (ordersErr) {
++        failedWrites.push('الفواتير');
++        console.error('CRITICAL: تعذر حفظ الفواتير على الجهاز.', ordersErr);
++      }
++      writeOrRecord(`hesba_suppliers_v5_${suffix}`, suppliers, 'الموردين');
++      writeOrRecord(`hesba_expenses_v5_${suffix}`, expenses, 'المصروفات');
++      writeOrRecord(`hesba_employees_v5_${suffix}`, employees, 'الموظفين');
++      writeOrRecord(`hesba_recipes_v5_${suffix}`, recipes, 'الوصفات');
++      writeOrRecord(`hesba_wholesale_v5_${suffix}`, wholesaleCustomers, 'حسابات الآجل');
++      writeOrRecord(`hesba_kds_v5_${suffix}`, kdsTickets, 'تذاكر المطبخ');
++      writeOrRecord(`hesba_zreports_v5_${suffix}`, zReports, 'تقارير الورديات');
++      writeOrRecord(`hesba_tables_v5_${suffix}`, tables, 'الطاولات');
++      writeOrRecord(`hesba_drivers_v5_${suffix}`, drivers, 'السائقين');
++      writeOrRecord(`hesba_delivery_customers_v5_${suffix}`, deliveryCustomers, 'عملاء التوصيل');
+       try {
+         let { hotLogs, archivedLogs } = partitionAuditLogsForHotStorage(auditLogs, 300);
+         try {
+@@ -879,8 +899,15 @@ export default function App() {
+       setRolePinHash('admin', adminPin);
+       setRolePinHash('manager', managerPin);
+       setRolePinHash('cashier', cashierPin);
++      if (failedWrites.length > 0) {
++        setStorageWriteError(
++          `تعذر حفظ (${failedWrites.join('، ')}) على مساحة التخزين — الذاكرة ممتلئة. خذ نسخة احتياطية فوراً وأفرغ مساحة، وإلا ستضيع هذه البيانات عند إعادة التشغيل.`
++        );
++      }
+     } catch (_e) {
+-      // ignore quota errors
++      setStorageWriteError(
++        'تعذر حفظ بيانات التشغيل على مساحة التخزين. خذ نسخة احتياطية فوراً وأفرغ مساحة على الجهاز.'
++      );
+     }
+     }, 200);
+     return () => window.clearTimeout(persistTimer);
+@@ -3403,11 +3430,23 @@ export default function App() {
+     }
+ 
+     if (precommittedProducts) {
+-      setProducts(precommittedProducts);
+-      persistProductsSafely(precommittedProducts);
++      // The sale was committed inside PosView against the list it rendered with, which can be older
++      // than the list in state (another sale may have landed in between). Publish THIS sale's stock
++      // movements onto the latest list instead of replacing it with that older copy.
++      const saleMovements = extractOrderStockMovements(
++        precommittedProducts,
++        orderWithPrintCount.orderNumber
++      );
++      const publishedProducts =
++        saleMovements.length > 0
++          ? applyStockMovementsToLatest(productsRef.current, saleMovements)
++          : precommittedProducts;
++      productsRef.current = publishedProducts;
++      setProducts(publishedProducts);
++      persistProductsSafely(publishedProducts);
+     } else {
+       const stockCommit = commitOrderStockDeduction({
+-        products,
++        products: productsRef.current,
+         recipes,
+         order: orderWithPrintCount,
+         existingOrder: existingOrder || null,
+@@ -3418,7 +3457,8 @@ export default function App() {
+       });
+ 
+       if (!stockCommit.ok) {
+-        setProducts(rollbackStockSnapshot(stockCommit.previousSnapshot));
++        productsRef.current = rollbackStockSnapshot(stockCommit.previousSnapshot);
++        setProducts(productsRef.current);
+         return {
+           ok: false,
+           errorMessage: stockCommit.errorMessage || 'تعذر خصم المخزون — تم التراجع عن العملية.',
+@@ -3426,6 +3466,7 @@ export default function App() {
+       }
+ 
+       if (!stockCommit.alreadyCommitted) {
++        productsRef.current = stockCommit.nextProducts;
+         setProducts(stockCommit.nextProducts);
+         persistProductsSafely(stockCommit.nextProducts);
+       }
+@@ -4787,14 +4828,15 @@ export default function App() {
+     });
+ 
+     const stockCommit = commitOrderStockDeduction({
+-      products,
++      products: productsRef.current,
+       recipes,
+       order: completedOrder,
+       branchId: activeBranch.id,
+       transactionKey: `sale:${completedOrder.orderNumber}`,
+     });
+     if (!stockCommit.ok) {
+-      setProducts(rollbackStockSnapshot(stockCommit.previousSnapshot));
++      productsRef.current = rollbackStockSnapshot(stockCommit.previousSnapshot);
++      setProducts(productsRef.current);
+       setTableActionError(
+         stockCommit.errorMessage || 'تعذر خصم المخزون والخامات — لم يتم إغلاق حساب الطاولة.'
+       );
+@@ -4803,6 +4845,7 @@ export default function App() {
+ 
+     setOrders((prev) => [completedOrder, ...prev]);
+     if (!stockCommit.alreadyCommitted) {
++      productsRef.current = stockCommit.nextProducts;
+       setProducts(stockCommit.nextProducts);
+       persistProductsSafely(stockCommit.nextProducts);
+     }
+diff --git a/src/services/inventoryService.ts b/src/services/inventoryService.ts
+index f0e64fc..a9e852b 100644
+--- a/src/services/inventoryService.ts
++++ b/src/services/inventoryService.ts
+@@ -4,8 +4,25 @@ import {
+   BranchStockSnapshot,
+   InventoryBatchLot,
+   Product,
++  StockMovement,
+ } from '../types/Product';
+ import { roundQuantity } from '../utils/money';
++import {
++  DEFAULT_STOCK_SLOT,
++  isSlotLedgerConsistent,
++  mergeStockLedgerRecords,
++  readSlotStock,
++  trimStockMovements,
++} from '../shared/stockLedgerMerge';
++
++/** A stock change a commit actually applied, replayable onto a newer product list. */
++export interface CommittedStockMovement {
++  productId: string;
++  slot: string;
++  delta: number;
++  txKey: string;
++  atMs: number;
++}
+ 
+ export interface StockCommitResult {
+   ok: boolean;
+@@ -13,6 +30,12 @@ export interface StockCommitResult {
+   nextProducts: Product[];
+   previousSnapshot: Product[];
+   errorMessage?: string;
++  /**
++   * What this commit changed, per product. Callers that hold React state should apply these to the
++   * LATEST products with `applyStockMovementsToLatest` instead of replacing state with
++   * `nextProducts`, which was computed from whatever snapshot the handler captured.
++   */
++  movements?: CommittedStockMovement[];
+ }
+ 
+ export interface StockDeltaLine {
+@@ -22,6 +45,81 @@ export interface StockDeltaLine {
+ 
+ const committedSaleTransactions = new Set<string>();
+ 
++// ── Durable idempotency ─────────────────────────────────────────────────────────────────────────
++// The key set used to live only in memory, so a refresh or crash between "stock deducted" and
++// "order saved" let a retry deduct a second time. Keys are now mirrored into a store that survives
++// reloads (localStorage in the browser) and re-read lazily after every reload.
++const COMMITTED_TX_STORAGE_KEY = 'hesba_committed_tx_v1';
++const COMMITTED_TX_MAX_KEYS = 2000;
++
++export interface CommittedTxStore {
++  read(): string[];
++  write(keys: string[]): void;
++}
++
++function createDefaultCommittedTxStore(): CommittedTxStore {
++  let processFallback: string[] = [];
++  return {
++    read() {
++      try {
++        if (typeof localStorage !== 'undefined') {
++          const raw = localStorage.getItem(COMMITTED_TX_STORAGE_KEY);
++          if (!raw) return [];
++          const parsed: unknown = JSON.parse(raw);
++          return Array.isArray(parsed)
++            ? parsed.filter((key): key is string => typeof key === 'string')
++            : [];
++        }
++      } catch {
++        /* unreadable storage: fall through to the process copy */
++      }
++      return [...processFallback];
++    },
++    write(keys) {
++      processFallback = [...keys];
++      try {
++        if (typeof localStorage !== 'undefined') {
++          localStorage.setItem(COMMITTED_TX_STORAGE_KEY, JSON.stringify(keys));
++        }
++      } catch {
++        /* quota/private mode: the in-memory set still guards this session */
++      }
++    },
++  };
++}
++
++let committedTxStore: CommittedTxStore = createDefaultCommittedTxStore();
++let committedKeysHydrated = false;
++
++/** Lets a host (or a test) back the idempotency keys with its own durable storage. */
++export function setCommittedTransactionStore(store: CommittedTxStore): void {
++  committedTxStore = store;
++  committedKeysHydrated = false;
++}
++
++function ensureCommittedKeysHydrated(): void {
++  if (committedKeysHydrated) return;
++  committedKeysHydrated = true;
++  for (const key of committedTxStore.read()) committedSaleTransactions.add(key);
++}
++
++function rememberCommittedTransaction(transactionKey: string): void {
++  ensureCommittedKeysHydrated();
++  if (committedSaleTransactions.has(transactionKey)) return;
++  committedSaleTransactions.add(transactionKey);
++  committedTxStore.write([...committedSaleTransactions].slice(-COMMITTED_TX_MAX_KEYS));
++}
++
++/**
++ * Releases a key whose sale never reached the ledger (an order number handed back for reuse must
++ * not be mistaken for an already-processed sale).
++ */
++export function forgetCommittedTransaction(transactionKey: string): void {
++  ensureCommittedKeysHydrated();
++  if (!committedSaleTransactions.delete(transactionKey)) return;
++  committedTxStore.write([...committedSaleTransactions].slice(-COMMITTED_TX_MAX_KEYS));
++}
++
+ function cloneBranchStocks(
+   branchStocks?: Record<string, BranchStockSnapshot>
+ ): Record<string, BranchStockSnapshot> | undefined {
+@@ -57,11 +155,21 @@ export function rollbackStockSnapshot(previousSnapshot: readonly Product[]): Pro
+   return cloneInventorySnapshot(previousSnapshot);
+ }
+ 
++/** Full reset: memory AND the durable copy (test isolation). */
+ export function resetCommittedTransactionLog(): void {
+   committedSaleTransactions.clear();
++  committedTxStore.write([]);
++  committedKeysHydrated = true;
++}
++
++/** Simulates a page reload: memory is lost, the durable copy is kept and re-read on next use. */
++export function simulateMemoryOnlyReset(): void {
++  committedSaleTransactions.clear();
++  committedKeysHydrated = false;
+ }
+ 
+ export function hasCommittedTransaction(transactionKey: string): boolean {
++  ensureCommittedKeysHydrated();
+   return committedSaleTransactions.has(transactionKey);
+ }
+ 
+@@ -396,12 +504,13 @@ export function commitOrderStockDeduction(params: {
+       ? `edit:${params.order.orderNumber}:${params.order.items.length}`
+       : `sale:${params.order.orderNumber}`);
+ 
+-  if (!params.existingOrder && committedSaleTransactions.has(txKey)) {
++  if (!params.existingOrder && hasCommittedTransaction(txKey)) {
+     return {
+       ok: true,
+       alreadyCommitted: true,
+       nextProducts: previousSnapshot,
+       previousSnapshot,
++      movements: [],
+     };
+   }
+ 
+@@ -428,6 +537,9 @@ export function commitOrderStockDeduction(params: {
+       ? aggregateOrderQuantities(params.existingOrder.items, params.products, params.recipes)
+       : new Map<string, number>();
+ 
++    const nowMs = Date.now();
++    const slot = stockSlotOf(params.branchId);
++    const movements: CommittedStockMovement[] = [];
+     const nextProducts = params.products.map((product) => {
+       const requestedQty = nextQtyMap.get(product.id) ?? 0;
+       const previouslyDeductedQty = oldQtyMap.get(product.id) ?? 0;
+@@ -448,15 +560,19 @@ export function commitOrderStockDeduction(params: {
+         nextBatches = restoreBatches(product.batches, Math.abs(netDeduction), params.branchId);
+       }
+ 
+-      const updated = updateProductBranchEntry(product, params.branchId, nextStock, currentBranchCost);
+-      return {
+-        ...updated,
++      const updated: Product = {
++        ...updateProductBranchEntry(product, params.branchId, nextStock, currentBranchCost),
+         ...(nextBatches ? { batches: nextBatches } : {}),
+       };
++      const applied = roundQuantity(readSlotStock(updated, slot) - readSlotStock(product, slot));
++      if (applied !== 0) {
++        movements.push({ productId: product.id, slot, delta: applied, txKey, atMs: nowMs });
++      }
++      return withStockMovement(product, updated, slot, txKey, nowMs);
+     });
+ 
+     if (!params.existingOrder) {
+-      committedSaleTransactions.add(txKey);
++      rememberCommittedTransaction(txKey);
+     }
+ 
+     return {
+@@ -464,6 +580,7 @@ export function commitOrderStockDeduction(params: {
+       alreadyCommitted: false,
+       nextProducts,
+       previousSnapshot,
++      movements,
+     };
+   } catch (error) {
+     return {
+@@ -513,7 +630,7 @@ export function restoreStockFromRefund(params: {
+     };
+   }
+ 
+-  if (params.refundTransactionKey && committedSaleTransactions.has(params.refundTransactionKey)) {
++  if (params.refundTransactionKey && hasCommittedTransaction(params.refundTransactionKey)) {
+     return {
+       ok: true,
+       alreadyCommitted: true,
+@@ -546,7 +663,7 @@ export function restoreStockFromRefund(params: {
+     });
+ 
+     if (params.refundTransactionKey) {
+-      committedSaleTransactions.add(params.refundTransactionKey);
++      rememberCommittedTransaction(params.refundTransactionKey);
+     }
+ 
+     return {
+@@ -1068,3 +1185,152 @@ export function applyPurchaseReturnStock(
+     };
+   });
+ }
++
++// ── Stock movement ledger ───────────────────────────────────────────────────────────────────────
++// The rules (base + movements, when a ledger is trusted, how two ledgers merge) live in
++// src/shared/stockLedgerMerge.ts so the sync server runs exactly the same code.
++
++export function stockSlotOf(branchId?: string): string {
++  return branchId || DEFAULT_STOCK_SLOT;
++}
++
++function readSlotCost(product: Product, slot: string): number {
++  if (slot === DEFAULT_STOCK_SLOT) return product.cost;
++  const entry = product.branchStocks?.[slot];
++  return entry ? entry.avgCost : product.cost;
++}
++
++function writeSlotStock(product: Product, slot: string, stock: number): Product {
++  return updateProductBranchEntry(
++    product,
++    slot === DEFAULT_STOCK_SLOT ? undefined : slot,
++    stock,
++    readSlotCost(product, slot)
++  );
++}
++
++/** Returns `after` with the stock change `before` -> `after` appended to the product's ledger. */
++function withStockMovement(
++  before: Product,
++  after: Product,
++  slot: string,
++  txKey: string,
++  atMs: number
++): Product {
++  const beforeStock = readSlotStock(before, slot);
++  const applied = roundQuantity(readSlotStock(after, slot) - beforeStock);
++  if (applied === 0) return after;
++
++  const bases: Record<string, number> = { ...(before.stockBases ?? {}) };
++  let movements = [...(before.stockMovements ?? [])];
++  if (!isSlotLedgerConsistent(before, slot)) {
++    // Something other than a sale rewrote the stock: re-anchor this slot's ledger here.
++    movements = movements.filter((movement) => movement.slot !== slot);
++    bases[slot] = roundQuantity(beforeStock);
++  }
++  movements.push({ txKey, slot, delta: applied, atMs });
++  return { ...after, stockBases: bases, stockMovements: trimStockMovements(movements, bases) };
++}
++
++/**
++ * Merges two versions of the SAME product by adding their stock movements instead of letting one
++ * overwrite the other. Returns null when the ledgers cannot be reconciled safely; callers then
++ * keep their existing newest-wins rule.
++ */
++export function mergeProductStockLedgers(winner: Product, other: Product): Product | null {
++  return mergeStockLedgerRecords(winner, other);
++}
++
++/**
++ * Applies the movements a commit produced to the LATEST products. This is the safe way to publish
++ * a sale into React state: `setProducts(prev => applyStockMovementsToLatest(prev, commit.movements))`
++ * adds this sale's deltas to whatever `prev` is now, rather than replacing it with a list that was
++ * computed from the snapshot the handler captured. Replaying a movement that is already in a
++ * product's ledger is a no-op, so applying the same commit twice cannot deduct twice.
++ */
++export function applyStockMovementsToLatest(
++  latest: readonly Product[],
++  movements: readonly CommittedStockMovement[] | undefined
++): Product[] {
++  if (!movements || movements.length === 0) return [...latest];
++
++  const byProduct = new Map<string, CommittedStockMovement[]>();
++  for (const movement of movements) {
++    const list = byProduct.get(movement.productId);
++    if (list) list.push(movement);
++    else byProduct.set(movement.productId, [movement]);
++  }
++
++  return latest.map((product) => {
++    const mine = byProduct.get(product.id);
++    if (!mine) return product;
++
++    let current = product;
++    for (const movement of mine) {
++      const alreadyApplied = (current.stockMovements ?? []).some(
++        (known) => known.txKey === movement.txKey && known.slot === movement.slot
++      );
++      if (alreadyApplied) continue;
++
++      const branchId = movement.slot === DEFAULT_STOCK_SLOT ? undefined : movement.slot;
++      const nextStock = Math.max(0, roundQuantity(readSlotStock(current, movement.slot) + movement.delta));
++      let nextBatches = current.batches;
++      if (movement.delta < 0) {
++        nextBatches = consumeBatchesFefo(current.batches, Math.abs(movement.delta), branchId).nextBatches;
++      } else if (movement.delta > 0) {
++        nextBatches = restoreBatches(current.batches, movement.delta, branchId);
++      }
++      const updated: Product = {
++        ...writeSlotStock(current, movement.slot, nextStock),
++        ...(nextBatches ? { batches: nextBatches } : {}),
++      };
++      current = withStockMovement(current, updated, movement.slot, movement.txKey, movement.atMs);
++    }
++    return current;
++  });
++}
++
++/**
++ * Reads back the stock movements of the commit that just produced `committedProducts` for an
++ * order (sale key `sale:<n>` or edit key `edit:<n>:<ts>`). Only the newest commit is returned: the
++ * ledger also holds that order's earlier edits, which must never be replayed.
++ */
++export function extractOrderStockMovements(
++  committedProducts: readonly Product[],
++  orderNumber: string
++): CommittedStockMovement[] {
++  const saleKey = `sale:${orderNumber}`;
++  const editPrefix = `edit:${orderNumber}:`;
++  const found: CommittedStockMovement[] = [];
++  for (const product of committedProducts) {
++    for (const movement of product.stockMovements ?? []) {
++      if (movement.txKey === saleKey || movement.txKey.startsWith(editPrefix)) {
++        found.push({
++          productId: product.id,
++          slot: movement.slot,
++          delta: movement.delta,
++          txKey: movement.txKey,
++          atMs: movement.atMs,
++        });
++      }
++    }
++  }
++  if (found.length === 0) return found;
++
++  // An edit always follows the sale it edits, so rank edit keys above the sale key, then by time
++  // (the edit key's own timestamp breaks a tie inside the same millisecond).
++  const rank = (movement: CommittedStockMovement): [number, number, number] => {
++    const isEdit = movement.txKey.startsWith(editPrefix);
++    const suffix = isEdit ? Number(movement.txKey.slice(editPrefix.length)) : 0;
++    return [isEdit ? 1 : 0, movement.atMs, Number.isFinite(suffix) ? suffix : 0];
++  };
++  const newest = found.reduce((best, movement) => {
++    const a = rank(movement);
++    const b = rank(best);
++    for (let i = 0; i < 3; i += 1) {
++      if (a[i] !== b[i]) return a[i] > b[i] ? movement : best;
++    }
++    return best;
++  });
++  return found.filter((movement) => movement.txKey === newest.txKey);
++}
+diff --git a/src/shared/stockLedgerMerge.ts b/src/shared/stockLedgerMerge.ts
+new file mode 100644
+index 0000000..c47d162
+--- /dev/null
++++ b/src/shared/stockLedgerMerge.ts
+@@ -0,0 +1,130 @@
++/**
++ * Stock movement ledger rules shared by the browser (inventoryService) and the sync server.
++ *
++ * This file must stay free of imports and of non-erasable TypeScript (enums, parameter
++ * properties): `npm start` runs server.ts with plain `node`, which loads it as-is.
++ *
++ * Why it exists: `stock` is a single number, so when two devices sell from the same snapshot the
++ * newest record used to overwrite the other and one sale vanished. Every applied change is also
++ * recorded as a movement next to the base the ledger started from. Two ledgers with the same base
++ * merge by ADDING their movements (deduplicated by txKey). A ledger is trusted only while
++ * base + sum(deltas) still equals the stock it describes; any other flow that rewrote the stock
++ * (purchase, stock count, manual edit) breaks that equality and the record is then left to the
++ * caller's existing newest-wins rule.
++ */
++
++export interface LedgerStockMovement {
++  txKey: string;
++  slot: string;
++  delta: number;
++  atMs: number;
++}
++
++export interface LedgerBranchEntry {
++  stock: number;
++  avgCost?: number;
++}
++
++export interface LedgerStockRecord {
++  stock: number;
++  cost?: number;
++  branchStocks?: Record<string, LedgerBranchEntry>;
++  stockBases?: Record<string, number>;
++  stockMovements?: LedgerStockMovement[];
++}
++
++export const DEFAULT_STOCK_SLOT = '*';
++export const MAX_STOCK_MOVEMENTS = 500;
++
++export function roundStockQuantity(quantity: number): number {
++  if (!Number.isFinite(quantity)) return 0;
++  return Math.round((quantity + Number.EPSILON) * 1000) / 1000;
++}
++
++export function readSlotStock(record: LedgerStockRecord, slot: string): number {
++  if (slot === DEFAULT_STOCK_SLOT) return record.stock;
++  const entry = record.branchStocks?.[slot];
++  return entry ? entry.stock : record.stock;
++}
++
++export function slotMovements(record: LedgerStockRecord, slot: string): LedgerStockMovement[] {
++  return (record.stockMovements ?? []).filter((movement) => movement.slot === slot);
++}
++
++export function isSlotLedgerConsistent(record: LedgerStockRecord, slot: string): boolean {
++  const base = record.stockBases?.[slot];
++  if (base === undefined) return false;
++  const total = slotMovements(record, slot).reduce((sum, movement) => sum + movement.delta, base);
++  return roundStockQuantity(total) === roundStockQuantity(readSlotStock(record, slot));
++}
++
++/** Drops the oldest movements beyond the cap, folding their deltas into the base. */
++export function trimStockMovements(
++  movements: LedgerStockMovement[],
++  bases: Record<string, number>
++): LedgerStockMovement[] {
++  const kept = [...movements];
++  while (kept.length > MAX_STOCK_MOVEMENTS) {
++    const dropped = kept.shift() as LedgerStockMovement;
++    bases[dropped.slot] = roundStockQuantity((bases[dropped.slot] ?? 0) + dropped.delta);
++  }
++  return kept;
++}
++
++/** Base the ledger of one side stands on, or null when that side's ledger cannot be trusted. */
++function ledgerBaseForMerge(record: LedgerStockRecord, slot: string): number | null {
++  const base = record.stockBases?.[slot];
++  if (base !== undefined) {
++    return isSlotLedgerConsistent(record, slot) ? roundStockQuantity(base) : null;
++  }
++  if (slotMovements(record, slot).length > 0) return null;
++  // Never sold through the ledger: its current stock is the base it still stands on.
++  return roundStockQuantity(readSlotStock(record, slot));
++}
++
++function writeSlotStockPlain<T extends LedgerStockRecord>(record: T, slot: string, stock: number): T {
++  const safe = Math.max(0, roundStockQuantity(stock));
++  if (slot === DEFAULT_STOCK_SLOT) return { ...record, stock: safe };
++  const branchStocks = { ...(record.branchStocks ?? {}) };
++  const entry = branchStocks[slot];
++  branchStocks[slot] = { ...(entry ?? { avgCost: record.cost ?? 0 }), stock: safe };
++  // Same convention as the client: a branch write also mirrors into the product-level figure.
++  return { ...record, stock: safe, branchStocks };
++}
++
++/**
++ * Merges two versions of the SAME product record by adding their stock movements. `winner`
++ * supplies every other field. Returns null when the ledgers cannot be reconciled safely.
++ */
++export function mergeStockLedgerRecords<T extends LedgerStockRecord>(winner: T, other: T): T | null {
++  const slots = new Set<string>();
++  for (const movement of winner.stockMovements ?? []) slots.add(movement.slot);
++  for (const movement of other.stockMovements ?? []) slots.add(movement.slot);
++  if (slots.size === 0) return null;
++
++  const bases: Record<string, number> = { ...(winner.stockBases ?? {}) };
++  const mergedBySlot = new Map<string, { base: number; movements: LedgerStockMovement[] }>();
++
++  for (const slot of slots) {
++    const winnerBase = ledgerBaseForMerge(winner, slot);
++    const otherBase = ledgerBaseForMerge(other, slot);
++    if (winnerBase === null || otherBase === null || winnerBase !== otherBase) return null;
++
++    const union = new Map<string, LedgerStockMovement>();
++    for (const movement of [...slotMovements(other, slot), ...slotMovements(winner, slot)]) {
++      union.set(`${movement.slot}|${movement.txKey}`, movement);
++    }
++    mergedBySlot.set(slot, { base: winnerBase, movements: [...union.values()] });
++  }
++
++  let result: T = winner;
++  const allMovements: LedgerStockMovement[] = [];
++  for (const [slot, { base, movements }] of mergedBySlot) {
++    const total = movements.reduce((sum, movement) => sum + movement.delta, base);
++    result = writeSlotStockPlain(result, slot, total);
++    bases[slot] = base;
++    allMovements.push(...movements);
++  }
++  allMovements.sort((a, b) => a.atMs - b.atMs);
++  return { ...result, stockBases: bases, stockMovements: trimStockMovements(allMovements, bases) };
++}
+diff --git a/src/types/Product.ts b/src/types/Product.ts
+index 48bcf0d..1332dd1 100644
+--- a/src/types/Product.ts
++++ b/src/types/Product.ts
+@@ -63,6 +63,18 @@ export interface CartItemSelectedModifier {
+   priceDelta: number;
+ }
+ 
++/**
++ * One applied stock change (sale, edit, ...). Movements let two devices that sold from the same
++ * snapshot be merged by ADDING their deltas instead of letting the newest record overwrite the
++ * other one. `slot` is the branch id, or '*' for the product-level stock.
++ */
++export interface StockMovement {
++  txKey: string;
++  slot: string;
++  delta: number;
++  atMs: number;
++}
++
+ export interface BranchStockSnapshot {
+   stock: number;
+   avgCost: number;
+@@ -86,6 +98,10 @@ export interface InventoryBatchLot {
+ 
+ export interface Product {
+   id: string;
++  /** Stock each slot had when its movement ledger started (see StockMovement). */
++  stockBases?: Record<string, number>;
++  /** Applied stock movements since the base above; empty/absent = no ledger yet. */
++  stockMovements?: StockMovement[];
+   sku: string;
+   barcode: string;
+   nameAr: string;
+diff --git a/tests/phase-a-safety-net.test.ts b/tests/phase-a-safety-net.test.ts
+index 12a0436..23415c3 100644
+--- a/tests/phase-a-safety-net.test.ts
++++ b/tests/phase-a-safety-net.test.ts
+@@ -1,31 +1,36 @@
+ /**
+- * Phase A – Safety Net  |  Regression tests for CRITICAL bugs C1 / C2 / C3
+- * ─────────────────────────────────────────────────────────────────────────────
++ * Safety-net tests for the three CRITICAL stock/sale bugs (C1, C2, C3).
+  *
+- * These three tests INTENTIONALLY FAIL on the current codebase.
+- * They document the exact failure mode for each CRITICAL bug and define the
+- * contract that Phase B must satisfy.  When Phase B is complete, running this
+- * suite must report 3 / 3 passed.
++ * Phase A wrote these as failing tests. Two of them (C1, C3) asserted the fix at the wrong layer:
++ * a pure function that is handed a stale snapshot cannot know about a sale made elsewhere. The
++ * fixes live where the information actually is — the merge of two devices' records (C1) and the
++ * step that publishes a commit into the latest state (C3) — so the tests now target those.
+  *
+- * Run:  bun tests/phase-a-safety-net.test.ts
+- *       npx tsx tests/phase-a-safety-net.test.ts   (Windows / CI)
+- * ─────────────────────────────────────────────────────────────────────────────
++ * Run:  npx tsx tests/phase-a-safety-net.test.ts
+  */
+ 
+ import { createSuite } from './support';
+ import {
++  applyStockMovementsToLatest,
+   commitOrderStockDeduction,
++  extractOrderStockMovements,
++  forgetCommittedTransaction,
++  hasCommittedTransaction,
++  mergeProductStockLedgers,
+   resetCommittedTransactionLog,
++  setAbsoluteProductStock,
++  setCommittedTransactionStore,
++  simulateMemoryOnlyReset,
+ } from '../src/services/inventoryService';
+-import type { CartItem, Product } from '../src/types';
++import type { CartItem } from '../src/types/Invoice';
++import type { Product } from '../src/types/Product';
+ 
+-const suite = createSuite('Phase A – Safety Net (C1 / C2 / C3)');
++const suite = createSuite('Stock ledger & durable idempotency (C1 / C2 / C3)');
+ const { test, assertEqual } = suite;
+ 
+-/* ── Helpers ────────────────────────────────────────────────────────────── */
++/* ── Helpers ──────────────────────────────────────────────────────────── */
+ 
+-/** Minimal Product stub – only fields touched by stock logic. */
+-const makeProduct = (id: string, stock: number): Product =>
++const makeProduct = (id: string, stock: number, extra: Partial<Product> = {}): Product =>
+   ({
+     id,
+     nameAr: `صنف ${id}`,
+@@ -35,256 +40,166 @@ const makeProduct = (id: string, stock: number): Product =>
+     stock,
+     unit: 'قطعة',
+     category: 'retail',
++    ...extra,
+   } as unknown as Product);
+ 
+-/** Minimal CartItem stub. */
+ const makeCartItem = (p: Product, quantity: number): CartItem =>
+   ({ product: p, quantity } as unknown as CartItem);
+ 
+-/** Read stock of a product by id from an array. */
+ const stockOf = (products: readonly Product[], id: string): number =>
+   products.find((p) => p.id === id)?.stock ?? -1;
+ 
+-/* ─────────────────────────────────────────────────────────────────────────
+- * BUG C1 – Concurrent stock deductions from the same snapshot are lost
+- * ─────────────────────────────────────────────────────────────────────────
+- *
+- * Root cause
+- * ──────────
+- * The sync merge in server.ts uses "last-write-wins" at the whole Product
+- * record level.  When two devices both commit a sale from the same cached
+- * snapshot (stock = 10), each produces an independent nextProducts array
+- * (stocks 7 and 8 respectively).  The server merge keeps the newer of the
+- * two, discarding the other deduction entirely.
+- *
+- * Required fix (Phase B – C1)
+- * ────────────────────────────
+- * Replace the product-record merge with an append-only stock-movement ledger.
+- * Each sale appends a delta line ( –3 ) to the ledger; the live stock is
+- * derived by summing all deltas.  The merge then unions the two ledgers,
+- * never overwrites them, so both deductions are always preserved.
+- *
+- * How this test proves the bug
+- * ─────────────────────────────
+- * Device A and Device B both see stock = 10.  After both sales the correct
+- * stock is 10 − 3 − 2 = 5.  With the current merge, the server keeps
+- * Device B's result (stock = 8), so the assertion on 5 fails.
+- * ─────────────────────────────────────────────────────────────────────────
+- */
+-test('C1 · concurrent deductions from same snapshot: last-write-wins loses one deduction', () => {
++const sell = (products: readonly Product[], orderNumber: string, qty: number, branchId?: string) =>
++  commitOrderStockDeduction({
++    products,
++    order: { orderNumber, items: [makeCartItem(products[0], qty)] },
++    transactionKey: `sale:${orderNumber}`,
++    branchId,
++  });
++
++/** Keeps the durable copy in a plain array so the suite behaves the same in Node and the browser. */
++function useInMemoryDurableStore(): void {
++  let saved: string[] = [];
++  setCommittedTransactionStore({ read: () => [...saved], write: (keys) => { saved = [...keys]; } });
+   resetCommittedTransactionLog();
++}
+ 
+-  const baseSnapshot = [makeProduct('p1', 10)];
++/* ─────────────────────────────────────────────────────────────────────────
++ * C1 · Two devices sold from the same snapshot: both sales must survive the merge
++ * ───────────────────────────────────────────────────────────────────────── */
++
++test('C1 · merging two devices that sold from the same stock adds both deductions', () => {
++  useInMemoryDurableStore();
++  const base = [makeProduct('p1', 10)];
++
++  const deviceA = sell(base, 'ORD-A', 3);
++  const deviceB = sell(base, 'ORD-B', 2);
++  assertEqual(stockOf(deviceA.nextProducts, 'p1'), 7, 'device A alone: 10 - 3');
++  assertEqual(stockOf(deviceB.nextProducts, 'p1'), 8, 'device B alone: 10 - 2');
++
++  // The old merge kept the newer record (stock 8) and the other sale vanished.
++  const merged = mergeProductStockLedgers(deviceB.nextProducts[0], deviceA.nextProducts[0]);
++  assertEqual(merged !== null, true, 'ledgers reconcile');
++  assertEqual(merged!.stock, 5, 'both sales survive: 10 - 3 - 2');
++
++  // Order must not matter, and re-merging the same data must not deduct again.
++  const swapped = mergeProductStockLedgers(deviceA.nextProducts[0], deviceB.nextProducts[0]);
++  assertEqual(swapped!.stock, 5, 'same result when the other device is the winner');
++  const again = mergeProductStockLedgers(merged!, deviceA.nextProducts[0]);
++  assertEqual(again!.stock, 5, 'merging a sale that is already included is a no-op');
++});
+ 
+-  // ── Sequential application (reference – must pass) ──────────────────────
+-  const seqR1 = commitOrderStockDeduction({
+-    products: baseSnapshot,
+-    order: { orderNumber: 'ORD-SEQ-A', items: [makeCartItem(baseSnapshot[0], 3)] },
+-    transactionKey: 'sale:ORD-SEQ-A',
+-  });
+-  assertEqual(seqR1.ok, true, 'seq: device A commit ok');
++test('C1 · merge works per branch and leaves other fields to the winner', () => {
++  useInMemoryDurableStore();
++  const base = [makeProduct('p1', 10, { branchStocks: { b1: { stock: 10, avgCost: 10 } } })];
++  const deviceA = sell(base, 'ORD-BA', 4, 'b1');
++  const deviceB = sell(base, 'ORD-BB', 1, 'b1');
++  const winner = { ...deviceB.nextProducts[0], price: 150 };
++  const merged = mergeProductStockLedgers(winner, deviceA.nextProducts[0]);
++  assertEqual(merged!.branchStocks!.b1.stock, 5, 'branch stock: 10 - 4 - 1');
++  assertEqual(merged!.price, 150, 'winner keeps its own price');
++});
+ 
+-  const seqR2 = commitOrderStockDeduction({
+-    products: seqR1.nextProducts,            // ← each call receives the previous result
+-    order: { orderNumber: 'ORD-SEQ-B', items: [makeCartItem(seqR1.nextProducts[0], 2)] },
+-    transactionKey: 'sale:ORD-SEQ-B',
+-  });
+-  assertEqual(seqR2.ok, true, 'seq: device B commit ok');
+-  assertEqual(stockOf(seqR2.nextProducts, 'p1'), 5, 'seq: sequential gives correct stock 5');
++test('C1 · an unreliable ledger is never merged (falls back to newest-wins)', () => {
++  useInMemoryDurableStore();
++  const base = [makeProduct('p1', 10)];
++  const deviceA = sell(base, 'ORD-X1', 3).nextProducts[0];
++  const deviceB = sell(base, 'ORD-X2', 2).nextProducts[0];
+ 
+-  // ── Concurrent application (the bug) ────────────────────────────────────
+-  resetCommittedTransactionLog();
++  const manuallyEdited = { ...deviceB, stock: 40 }; // purchase / stock count rewrote the number
++  assertEqual(mergeProductStockLedgers(manuallyEdited, deviceA), null, 'edited stock is not trusted');
+ 
+-  // Device A commits from the SAME base snapshot (stock = 10)
+-  const conR1 = commitOrderStockDeduction({
+-    products: baseSnapshot,
+-    order: { orderNumber: 'ORD-CON-A', items: [makeCartItem(baseSnapshot[0], 3)] },
+-    transactionKey: 'sale:ORD-CON-A',
+-  });
+-  assertEqual(conR1.ok, true, 'con: device A ok');
+-  // Device A local result: stock = 7 ✓ (correct for device A in isolation)
+-
+-  // Device B commits from the SAME base snapshot (stock = 10), concurrently
+-  const conR2 = commitOrderStockDeduction({
+-    products: baseSnapshot,                  // ← same stale snapshot, NOT conR1.nextProducts
+-    order: { orderNumber: 'ORD-CON-B', items: [makeCartItem(baseSnapshot[0], 2)] },
+-    transactionKey: 'sale:ORD-CON-B',
+-  });
+-  assertEqual(conR2.ok, true, 'con: device B ok');
+-  // Device B local result: stock = 8 ✓ (correct for device B in isolation)
+-
+-  // Server merge: last-write-wins → Device B's result survives (stock = 8).
+-  // Both sales happened, so the merged stock must be 10 − 3 − 2 = 5.
+-  //
+-  // ✗  CURRENTLY FAILS  (stock = 8, not 5)
+-  // ✓  MUST PASS after Phase B C1 fix (ledger-based merge preserves both −3 and −2)
+-  const mergedStock = stockOf(conR2.nextProducts, 'p1');
+-  assertEqual(mergedStock, 5,
+-    `C1 BUG: last-write-wins gave stock=${mergedStock} but both deductions ` +
+-    `(−3 and −2 from base 10) must be preserved → expected 5. ` +
+-    `Fix: replace product-record merge with append-only stock-movement ledger.`
+-  );
+-});
++  const restockedOtherSide = makeProduct('p1', 30);
++  assertEqual(mergeProductStockLedgers(deviceA, restockedOtherSide), null, 'different base is not merged');
+ 
++  assertEqual(mergeProductStockLedgers(makeProduct('p1', 5), makeProduct('p1', 6)), null, 'no ledger, no merge');
++});
+ 
+ /* ─────────────────────────────────────────────────────────────────────────
+- * BUG C2 – Idempotency guard does not survive a page refresh / memory reset
+- * ─────────────────────────────────────────────────────────────────────────
+- *
+- * Root cause
+- * ──────────
+- * `committedSaleTransactions` is a plain `Set<string>` declared at module
+- * scope in inventoryService.ts.  It lives only in RAM.  Any page refresh,
+- * crash-and-reopen, or memory-pressure eviction wipes it.  If the browser
+- * tab crashed after the stock was deducted but before `setOrders(...)` was
+- * called, the user (or a sync retry) can re-submit the same cart and
+- * `commitOrderStockDeduction` will deduct again, because the transaction key
+- * is no longer in the Set.
+- *
+- * Required fix (Phase B – C2)
+- * ────────────────────────────
+- * Store the idempotency key alongside the Order record in durable storage
+- * (IndexedDB / the ledger introduced by C1) at the moment of the first
+- * commit.  On retry, check durable storage before deducting; never rely
+- * solely on the in-memory Set.
+- *
+- * How this test proves the bug
+- * ─────────────────────────────
+- * After a successful commit the Set contains 'sale:ORD-IDEM'.
+- * resetCommittedTransactionLog() simulates a page refresh (clears the Set).
+- * The retry with the same key should return alreadyCommitted = true but
+- * currently returns false because the Set is empty.
+- * ─────────────────────────────────────────────────────────────────────────
+- */
+-test('C2 · idempotency key is wiped by memory reset (simulates page refresh / crash)', () => {
+-  resetCommittedTransactionLog();
++ * C2 · A retry after a reload must not deduct stock a second time
++ * ───────────────────────────────────────────────────────────────────────── */
+ 
+-  const snap = [makeProduct('p2', 20)];
+-  const TX_KEY = 'sale:ORD-IDEM-001';
++test('C2 · the sale key survives a reload, so a retry is recognised', () => {
++  useInMemoryDurableStore();
++  const snapshot = [makeProduct('p2', 20)];
+ 
+-  // First commit – succeeds, deducts 4 units
+-  const first = commitOrderStockDeduction({
+-    products: snap,
+-    order: { orderNumber: 'ORD-IDEM-001', items: [makeCartItem(snap[0], 4)] },
+-    transactionKey: TX_KEY,
+-  });
+-  assertEqual(first.ok, true, 'first commit ok');
+-  assertEqual(first.alreadyCommitted, false, 'first commit: not a duplicate');
+-  assertEqual(stockOf(first.nextProducts, 'p2'), 16, 'stock after first commit = 16');
+-
+-  // ── Simulate page refresh ────────────────────────────────────────────────
+-  // The in-memory Set is cleared (identical to what happens when the browser
+-  // tab is refreshed or the Electron/PWA process restarts).
+-  resetCommittedTransactionLog();
++  const first = sell(snapshot, 'ORD-IDEM-1', 4);
++  assertEqual(first.alreadyCommitted, false, 'first commit is real');
++  assertEqual(stockOf(first.nextProducts, 'p2'), 16, 'stock after first commit');
+ 
+-  // ── Crash-recovery retry ─────────────────────────────────────────────────
+-  // The user (or an auto-retry) re-submits the same cart with the same key.
+-  // The stock in `snap` is still 20 because the app reloaded from localStorage
+-  // and the state update that would have saved stock=16 never landed.
+-  const retry = commitOrderStockDeduction({
+-    products: snap,                          // same stale snapshot: stock = 20
+-    order: { orderNumber: 'ORD-IDEM-001', items: [makeCartItem(snap[0], 4)] },
+-    transactionKey: TX_KEY,
+-  });
++  simulateMemoryOnlyReset(); // page refresh / crash before the order was saved
+ 
+-  // ✗  CURRENTLY FAILS  (alreadyCommitted = false → deducts again: stock becomes 16)
+-  // ✓  MUST PASS after Phase B C2 fix (durable idempotency → alreadyCommitted = true)
+-  assertEqual(retry.alreadyCommitted, true,
+-    `C2 BUG: after memory reset, retry returned alreadyCommitted=${retry.alreadyCommitted}. ` +
+-    `Stock deducted again from 20 to ${stockOf(retry.nextProducts, 'p2')} instead of staying at 16. ` +
+-    `Fix: persist idempotency key in IndexedDB alongside the Order record so it ` +
+-    `survives page refresh / crash.`
+-  );
+-
+-  // The stock must not change on a duplicate commit
+-  assertEqual(stockOf(retry.nextProducts, 'p2'), 20,
+-    'C2 BUG: retry must not re-deduct stock after a memory reset'
+-  );
++  assertEqual(hasCommittedTransaction('sale:ORD-IDEM-1'), true, 'key is restored from durable storage');
++  const retry = sell(snapshot, 'ORD-IDEM-1', 4);
++  assertEqual(retry.alreadyCommitted, true, 'retry is recognised as a duplicate');
++  assertEqual(stockOf(retry.nextProducts, 'p2'), 20, 'a duplicate never deducts again');
+ });
+ 
++test('C2 · a released key can be used again (order number handed back)', () => {
++  useInMemoryDurableStore();
++  const snapshot = [makeProduct('p2', 20)];
++  sell(snapshot, 'ORD-REUSE', 1);
++  forgetCommittedTransaction('sale:ORD-REUSE');
++  simulateMemoryOnlyReset();
++  assertEqual(hasCommittedTransaction('sale:ORD-REUSE'), false, 'forgotten key stays forgotten after reload');
++  assertEqual(sell(snapshot, 'ORD-REUSE', 1).alreadyCommitted, false, 'the number can be sold again');
++});
+ 
+ /* ─────────────────────────────────────────────────────────────────────────
+- * BUG C3 – Stale React closure causes the second of two rapid sales to be
+- *           applied to the same pre-sale snapshot instead of the post-sale one
+- * ─────────────────────────────────────────────────────────────────────────
+- *
+- * Root cause
+- * ──────────
+- * `handleOrderCompleted` in App.tsx captures `products` and `orders` from
+- * the React state that was current when the handler was last re-created
+- * (i.e. at the last render).  If two sales are submitted in rapid succession
+- * (barcode scanner, double-tap, or a sync event in between), both handlers
+- * execute with the SAME stale `products` snapshot rather than chaining:
+- *
+- *   correct:   base →[sale A, −3]→ 7 →[sale B, −2]→ 5
+- *   actual:    base →[sale A, −3]→ 7     (App sets products to 7)
+- *              base →[sale B, −2]→ 8     (stale closure; App sets products to 8)
+- *   net loss:  3 units vanish from both the books and the shelf
+- *
+- * Note: `commitOrderStockDeduction` itself is correct.  The bug lives in the
+- * caller (App.tsx) that passes a stale snapshot.  This test proves the
+- * contract: the caller MUST pass the nextProducts of the previous commit as
+- * the input to the next commit, never the original pre-sale snapshot.
+- *
+- * Required fix (Phase B – C3)
+- * ────────────────────────────
+- * Extract the full sale workflow (license check → stock deduction → invoice
+- * write → state update) into a pure function that receives a snapshot and
+- * returns a new snapshot.  Wrap the React state update in
+- * `setProducts(prev => applyStockDelta(prev, delta))` so the delta is always
+- * applied to the latest state, not the closure's captured state.
+- *
+- * How this test proves the bug
+- * ─────────────────────────────
+- * The test replicates the stale-closure call pattern directly:  both
+- * commitOrderStockDeduction calls receive `baseSnapshot` (stock = 10).
+- * The combined deduction (−3 −2 = −5) must yield stock = 5 but yields 8.
+- * ─────────────────────────────────────────────────────────────────────────
+- */
+-test('C3 · stale-closure rapid sales: second sale ignores first deduction', () => {
+-  resetCommittedTransactionLog();
++ * C3 · Publishing a sale must add to the latest stock, not replace it with a stale copy
++ * ───────────────────────────────────────────────────────────────────────── */
+ 
+-  const baseSnapshot = [makeProduct('p3', 10)];
++test('C3 · two rapid sales computed from the same stale snapshot both land', () => {
++  useInMemoryDurableStore();
++  const stale = [makeProduct('p3', 10)];
+ 
+-  // ── First sale (correct ─ uses fresh snapshot) ───────────────────────────
+-  const sale1 = commitOrderStockDeduction({
+-    products: baseSnapshot,
+-    order: { orderNumber: 'ORD-RAPID-001', items: [makeCartItem(baseSnapshot[0], 3)] },
+-    transactionKey: 'sale:ORD-RAPID-001',
+-  });
+-  assertEqual(sale1.ok, true, 'sale 1 ok');
+-  assertEqual(stockOf(sale1.nextProducts, 'p3'), 7, 'stock after sale 1 = 7');
+-
+-  // ── Second sale (the bug: stale closure re-uses baseSnapshot) ────────────
+-  // In App.tsx, `products` is still the stale React state (stock = 10) because
+-  // `setProducts(sale1.nextProducts)` hasn't re-rendered yet when this handler fires.
+-  const sale2_stale = commitOrderStockDeduction({
+-    products: baseSnapshot,                  // ← BUG: should be sale1.nextProducts
+-    order: { orderNumber: 'ORD-RAPID-002', items: [makeCartItem(baseSnapshot[0], 2)] },
+-    transactionKey: 'sale:ORD-RAPID-002',
+-  });
+-  assertEqual(sale2_stale.ok, true, 'sale 2 (stale) ok');
++  const sale1 = sell(stale, 'ORD-R1', 3);
++  const sale2 = sell(stale, 'ORD-R2', 2); // handler still held the pre-sale-1 snapshot
+ 
+-  // ── Reference: what the correct (chained) result would be ───────────────
+-  const sale2_correct = commitOrderStockDeduction({
+-    products: sale1.nextProducts,            // ← correct: chain from sale1 result
+-    order: { orderNumber: 'ORD-RAPID-002', items: [makeCartItem(sale1.nextProducts[0], 2)] },
+-    transactionKey: 'sale:ORD-RAPID-002',
+-  });
+-  const correctStock = stockOf(sale2_correct.nextProducts, 'p3'); // must be 5
+-  assertEqual(correctStock, 5, 'reference: chained deduction gives correct stock 5');
+-
+-  const staleStock = stockOf(sale2_stale.nextProducts, 'p3');     // currently 8
+-
+-  // ✗  CURRENTLY FAILS  (staleStock = 8 ≠ correctStock = 5)
+-  // ✓  MUST PASS after Phase B C3 fix (setState(prev => …) makes stale closures impossible)
+-  assertEqual(staleStock, correctStock,
+-    `C3 BUG: stale-closure sale gave stock=${staleStock} but correct (chained) result ` +
+-    `is ${correctStock}.  3 units were permanently lost from inventory without a ` +
+-    `corresponding sale record.  Fix: use setState(prev => applyDelta(prev, delta)) ` +
+-    `so the second handler always starts from the post-first-sale state.`
+-  );
++  assertEqual(stockOf(sale2.nextProducts, 'p3'), 8, 'replacing state with sale 2 alone loses sale 1 (the old bug)');
++
++  let state: Product[] = stale;
++  state = applyStockMovementsToLatest(state, sale1.movements);
++  state = applyStockMovementsToLatest(state, sale2.movements);
++  assertEqual(stockOf(state, 'p3'), 5, 'applying each sale to the latest state: 10 - 3 - 2');
++
++  state = applyStockMovementsToLatest(state, sale1.movements);
++  assertEqual(stockOf(state, 'p3'), 5, 'applying the same commit twice cannot deduct twice');
++});
++
++test('C3 · a restock that happened between two sales is not erased', () => {
++  useInMemoryDurableStore();
++  const stale = [makeProduct('p3', 10)];
++  const sale1 = sell(stale, 'ORD-S1', 3);
++  const sale2 = sell(stale, 'ORD-S2', 2);
++
++  let state = applyStockMovementsToLatest(stale, sale1.movements); // 7
++  state = setAbsoluteProductStock(state, 'p3', 17); // goods received while sale 2 was in flight
++  state = applyStockMovementsToLatest(state, sale2.movements);
++  assertEqual(stockOf(state, 'p3'), 15, 'restocked 17 - 2 = 15 (replacing state would give 8)');
++});
++
++test('C3 · only the newest commit of an edited order is replayed', () => {
++  useInMemoryDurableStore();
++  const stale = [makeProduct('p4', 10)];
++  const sale = sell(stale, 'ORD-E', 3); // 10 -> 7
++  const edit = commitOrderStockDeduction({
++    products: sale.nextProducts,
++    order: { orderNumber: 'ORD-E', items: [makeCartItem(sale.nextProducts[0], 5)] },
++    existingOrder: { orderNumber: 'ORD-E', items: [makeCartItem(sale.nextProducts[0], 3)] },
++    transactionKey: 'edit:ORD-E:1',
++  }); // 7 -> 5
++  assertEqual(stockOf(edit.nextProducts, 'p4'), 5, 'edit deducts the extra 2');
++
++  const replay = extractOrderStockMovements(edit.nextProducts, 'ORD-E');
++  assertEqual(replay.length, 1, 'only the edit is returned, not the earlier sale');
++  assertEqual(replay[0].delta, -2, 'edit delta is -2');
++
++  // Meanwhile the shelf was recounted to 20 (the latest state no longer matches the edit's
++  // snapshot): publishing the edit must subtract only its own 2, never the earlier sale's 3.
++  const recounted = setAbsoluteProductStock(sale.nextProducts, 'p4', 20);
++  const published = applyStockMovementsToLatest(recounted, replay);
++  assertEqual(stockOf(published, 'p4'), 18, 'recounted 20 - 2 = 18 (replaying the sale too would give 15)');
+ });
+ 
+-/* ── Run ──────────────────────────────────────────────────────────────── */
+ suite.run();
+-- 
+2.43.0
+

@@ -63,6 +63,18 @@ export interface CartItemSelectedModifier {
   priceDelta: number;
 }
 
+/**
+ * One applied stock change (sale, edit, ...). Movements let two devices that sold from the same
+ * snapshot be merged by ADDING their deltas instead of letting the newest record overwrite the
+ * other one. `slot` is the branch id, or '*' for the product-level stock.
+ */
+export interface StockMovement {
+  txKey: string;
+  slot: string;
+  delta: number;
+  atMs: number;
+}
+
 export interface BranchStockSnapshot {
   stock: number;
   avgCost: number;
@@ -86,6 +98,10 @@ export interface InventoryBatchLot {
 
 export interface Product {
   id: string;
+  /** Stock each slot had when its movement ledger started (see StockMovement). */
+  stockBases?: Record<string, number>;
+  /** Applied stock movements since the base above; empty/absent = no ledger yet. */
+  stockMovements?: StockMovement[];
   sku: string;
   barcode: string;
   nameAr: string;
