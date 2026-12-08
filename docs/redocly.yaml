@@ -1,0 +1,14 @@
+extends:
+  - recommended
+rules:
+  # 18 operations are intentionally public in the real API
+  # (health checks, public plans/menu, signed webhooks, QR tracking).
+  # They are documented without a security scheme on purpose, so this
+  # rule is a warning here rather than an error: do not "fix" it by
+  # inventing authentication that server.ts does not enforce.
+  security-defined: warn
+  # A few public endpoints legitimately document only a 200 response
+  # (e.g. /api/health, /api/saas/plans, payment webhooks).
+  operation-4xx-response: warn
+  # The documented server is the local dev server (http://localhost:3000).
+  no-server-example.com: warn
