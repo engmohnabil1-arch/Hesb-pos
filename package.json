@@ -10,7 +10,7 @@
     "build": "vite build",
     "preview": "vite preview --port 3000 --host 0.0.0.0",
     "clean": "rm -rf dist private-vault server.js",
-    "lint": "tsc --noEmit",
+    "lint": "tsc --noEmit && eslint src",
     "lint:rules": "eslint .",
     "test": "bun tests/financial-core.test.ts && bun tests/security-credentials.test.ts && bun tests/interface-flows.test.ts && bun tests/utility-core.test.ts && bun tests/inventory-core.test.ts && bun tests/firestore-rules.test.ts && bun tests/erp-phase3.test.ts && bun tests/growth-phase4.test.ts && bun tests/maintenance.mjs",
     "test:rules": "bun x firebase-tools@15.37.0 emulators:exec --only firestore --project demo-hesba --config firebase.emulator.json \"tsx tests/firestore-rules.emulator.ts\"",
@@ -21,7 +21,10 @@
     "backup:task": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/register-backup-task.ps1",
     "backup:health": "bun scripts/check-backup-health.mjs",
     "prune:audit-logs": "bun scripts/prune-audit-logs.mjs",
-    "verify:rules": "bun scripts/verify-rules-live.mjs"
+    "verify:rules": "bun scripts/verify-rules-live.mjs",
+    "test:safety-net": "bun tests/phase-a-safety-net.test.ts",
+    "test:safety-net:node": "npx tsx tests/phase-a-safety-net.test.ts",
+    "lint:src": "eslint src"
   },
   "dependencies": {
     "@firebase/eslint-plugin-security-rules": "^0.0.2",
@@ -54,6 +57,15 @@
     "tailwindcss": "4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vite-plugin-pwa": "2.0.0"
+    "vite-plugin-pwa": "2.0.0",
+    "eslint-plugin-react-hooks": "^5.2.0"
+  },
+  "overrides": {
+    "@typescript-eslint/parser": {
+      "typescript": "^5"
+    },
+    "@typescript-eslint/typescript-estree": {
+      "typescript": "^5"
+    }
   }
 }

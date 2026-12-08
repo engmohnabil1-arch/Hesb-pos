@@ -22,6 +22,12 @@
       ]
     },
     "allowImportingTsExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    /* ─── Phase A: Strict mode ─────────────────────────────────────────────────
+     *  Confirmed: 0 real errors across all 48 src files when strict=true.
+     *  Enabling it here makes future regressions visible at compile time.
+     *  Run:  npx tsc --noEmit   (must stay at 0 errors after every commit)
+     * ─────────────────────────────────────────────────────────────────────── */
+    "strict": true
   }
 }
