@@ -94,6 +94,8 @@ const SalonBookingsModalLazy = React.lazy(() => import('./pos/SalonBookingsModal
 const QrOrdersInboxModalLazy = React.lazy(() => import('./pos/QrOrdersInboxModal').then((m) => ({ default: m.QrOrdersInboxModal })));
 const SalonCommissionModalLazy = React.lazy(() => import('./pos/SalonCommissionModal').then((m) => ({ default: m.SalonCommissionModal })));
 const VariantPickerModalLazy = React.lazy(() => import('./pos/VariantPickerModal').then((m) => ({ default: m.VariantPickerModal })));
+const CashierToolsMenuLazy = React.lazy(() => import('./pos/CashierToolsModals').then((m) => ({ default: m.CashierToolsMenu })));
+const HeldOrdersModalLazy = React.lazy(() => import('./pos/CashierToolsModals').then((m) => ({ default: m.HeldOrdersModal })));
 const PartialRefundModalLazy = React.lazy(() => import('./pos/PartialRefundModal').then((m) => ({ default: m.PartialRefundModal })));
 import { Cart } from './pos/Cart';
 import { Payment } from './pos/Payment';
@@ -2325,257 +2327,30 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* Operations & Quick Tools Modal */}
-      {isMoreToolsOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4"
-          onClick={() => setIsMoreToolsOpen(false)}
-          dir="rtl"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="أدوات وعمليات الكاشير السريعة"
-            className="w-full max-w-sm rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] p-4 shadow-2xl space-y-2.5 text-right"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-[var(--md-sys-color-outline-variant)] pb-2.5">
-              <div className="flex items-center gap-2 text-sm font-bold text-[var(--md-sys-color-on-surface)]">
-                <SlidersHorizontal className="h-4 w-4 text-[var(--md-sys-color-primary)]" />
-                <span>أدوات وعمليات الكاشير</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsMoreToolsOpen(false)}
-                aria-label="إغلاق"
-                className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      {/* Cashier quick-tools menu (extracted: pos/CashierToolsModals) */}
+      <React.Suspense fallback={null}>
+        <CashierToolsMenuLazy
+          isOpen={isMoreToolsOpen}
+          onClose={() => setIsMoreToolsOpen(false)}
+          isTouchModeLarge={isTouchModeLarge}
+          onToggleTouchMode={() => setIsTouchModeLarge((prev) => !prev)}
+          hasSpecialSectorHub={hasSpecialSectorHub}
+          isSpecialHubOpen={isSpecialHubOpen}
+          onToggleSpecialHub={() => setIsSpecialHubOpen((prev) => !prev)}
+          businessType={businessType}
+          onOpenComboLoyalty={(tab) => { setComboLoyaltyInitialTab(tab); setIsComboLoyaltyOpen(true); }}
+          canManageProducts={canManageProducts}
+          is86ManageMode={is86ManageMode}
+          onToggle86ManageMode={() => setIs86ManageMode((prev) => !prev)}
+          onOpenPayout={() => setIsPayoutModalOpen(true)}
+          onOpenCds={() => setIsCdsOpen(true)}
+          lastOrder={lastOrder}
+          onReprintOrder={onReprintOrder}
+          onPreviewLastOrder={onPreviewLastOrder}
+          onOpenQuickAdd={() => { setEditingPosProduct(null); setIsQuickAddOpen(true); }}
+        />
+      </React.Suspense>
 
-            <div className="space-y-2 max-h-[70vh] overflow-y-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMoreToolsOpen(false);
-                  setIsTouchModeLarge((prev) => !prev);
-                }}
-                className={`w-full flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-xs font-bold transition cursor-pointer ${
-                  isTouchModeLarge
-                    ? 'bg-[var(--md-sys-color-tertiary-container)] dark:bg-[var(--md-sys-color-tertiary-container)]/40 border-[var(--md-sys-color-on-tertiary-container)] dark:border-[var(--md-sys-color-on-tertiary-container)]/60 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]'
-                    : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
-                }`}
-              >
-                <div className="h-9 w-9 rounded-xl bg-[var(--hesba-warn)] text-white flex items-center justify-center shrink-0">
-                  <Monitor className="h-4 w-4" />
-                </div>
-                <div className="text-right">
-                  <div className="font-bold">
-                    {isTouchModeLarge ? 'إيقاف وضع اللمس الكبير' : 'تكبير بطاقات الأصناف للمس'}
-                  </div>
-                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
-                    تكبير أزرار الأصناف للشاشات اللمسية
-                  </div>
-                </div>
-              </button>
-
-              {hasSpecialSectorHub && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMoreToolsOpen(false);
-                    setIsSpecialHubOpen((prev) => !prev);
-                  }}
-                  className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
-                >
-                  <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center shrink-0">
-                    <SlidersHorizontal className="h-4 w-4" />
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold">
-                      {isSpecialHubOpen ? 'إخفاء أدوات النشاط التخصصي' : 'عرض أدوات النشاط التخصصي'}
-                    </div>
-                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
-                      الخدمات والأدوات المخصصة للنشاط الحالي
-                    </div>
-                  </div>
-                </button>
-              )}
-
-              {businessType !== 'beauty_salon' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMoreToolsOpen(false);
-                    setComboLoyaltyInitialTab('combos');
-                    setIsComboLoyaltyOpen(true);
-                  }}
-                  className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
-                >
-                  <div className="h-9 w-9 rounded-xl bg-[var(--hesba-warn)] text-white flex items-center justify-center shrink-0">
-                    <Flame className="h-4 w-4" />
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold">عروض الكومبو التلقائية</div>
-                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
-                      باقات وعروض الخصم التلقائي
-                    </div>
-                  </div>
-                </button>
-              )}
-
-              {canManageProducts && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMoreToolsOpen(false);
-                    setIs86ManageMode((prev) => !prev);
-                  }}
-                  className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
-                >
-                  <div className="h-9 w-9 rounded-xl bg-[var(--hesba-warn)] text-white flex items-center justify-center shrink-0 font-mono font-bold text-xs tabular-nums">
-                    86
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold">
-                      {is86ManageMode ? 'إنهاء وضع إيقاف الأصناف' : 'إيقاف صنف نفد اليوم مؤقتاً'}
-                    </div>
-                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
-                      تعطيل أو إعادة تفعيل بيع صنف مؤقتاً
-                    </div>
-                  </div>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMoreToolsOpen(false);
-                  setIsPayoutModalOpen(true);
-                }}
-                className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
-              >
-                <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-error-container)] dark:bg-[var(--md-sys-color-error-container)]/60 text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)] flex items-center justify-center shrink-0">
-                  <Wallet className="h-4 w-4" />
-                </div>
-                <div className="text-right">
-                  <div className="font-bold">صرف نثرية من الدرج</div>
-                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
-                    سحب مصروف نقدي أثناء الوردية
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMoreToolsOpen(false);
-                  setComboLoyaltyInitialTab('loyalty');
-                  setIsComboLoyaltyOpen(true);
-                }}
-                className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
-              >
-                <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-tertiary-container)] dark:bg-[var(--md-sys-color-tertiary-container)]/60 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] flex items-center justify-center shrink-0">
-                  <Coins className="h-4 w-4" />
-                </div>
-                <div className="text-right">
-                  <div className="font-bold">محفظة نقاط الولاء</div>
-                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
-                    استعلام واستبدال نقاط العملاء
-                  </div>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setIsMoreToolsOpen(false);
-                  setIsCdsOpen(true);
-                }}
-                className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
-              >
-                <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/60 text-[var(--md-sys-color-on-surface-variant)] dark:text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center shrink-0">
-                  <Monitor className="h-4 w-4" />
-                </div>
-                <div className="text-right">
-                  <div className="font-bold">شاشة عرض العميل (CDS)</div>
-                  <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
-                    عرض تفاصيل الطلب والـ QR للعميل
-                  </div>
-                </div>
-              </button>
-
-              {lastOrder && onPreviewLastOrder && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMoreToolsOpen(false);
-                    onPreviewLastOrder(lastOrder);
-                  }}
-                  className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] dark:border-[var(--md-sys-color-outline-variant)]/60 bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/40 hover:bg-[var(--md-sys-color-secondary-container)] dark:hover:bg-[var(--md-sys-color-secondary-container)]/40 px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
-                >
-                  <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-secondary-container)] dark:bg-[var(--md-sys-color-secondary-container)]/60 text-[var(--md-sys-color-on-surface-variant)] dark:text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center shrink-0">
-                    <Receipt className="h-4 w-4" />
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold">
-                      معاينة / واتساب آخر بون ({lastOrder.orderNumber})
-                    </div>
-                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
-                      عرض تفاصيل البون أو إرساله واتساب للعميل
-                    </div>
-                  </div>
-                </button>
-              )}
-
-              {lastOrder && onReprintOrder && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMoreToolsOpen(false);
-                    onReprintOrder(lastOrder);
-                  }}
-                  className="w-full flex items-center gap-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] transition cursor-pointer"
-                >
-                  <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-primary-container)] dark:bg-[var(--md-sys-color-primary-container)]/60 text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)] flex items-center justify-center shrink-0">
-                    <Printer className="h-4 w-4" />
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold">
-                      إعادة طباعة آخر بون ({lastOrder.orderNumber})
-                    </div>
-                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-medium">
-                      طباعة نسخة مكررة بموافقة المدير
-                    </div>
-                  </div>
-                </button>
-              )}
-
-              {canManageProducts && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsMoreToolsOpen(false);
-                    setEditingPosProduct(null);
-                    setIsQuickAddOpen(true);
-                  }}
-                  className="w-full flex items-center gap-3 rounded-2xl bg-[var(--md-sys-color-primary-container)] hover:opacity-95 border border-[var(--md-sys-color-primary)]/30 px-3.5 py-3 text-xs font-bold text-[var(--md-sys-color-on-primary-container)] transition cursor-pointer"
-                >
-                  <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] flex items-center justify-center shrink-0">
-                    <Plus className="h-4 w-4 stroke-[2.5]" />
-                  </div>
-                  <div className="text-right">
-                    <div className="font-bold">إضافة صنف جديد للمنيو</div>
-                    <div className="text-[11px] opacity-85 font-medium">
-                      إضافة صنف أو باركود جديد مباشرة
-                    </div>
-                  </div>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* SPLIT POS WORKSPACE: Fixed Viewport Height Columns across all screen sizes */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 min-w-0 overflow-hidden">
@@ -2986,68 +2761,18 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* Modal: Held / Parked Orders */}
-      {showHeldOrdersModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4"
-          onClick={() => setShowHeldOrdersModal(false)}
-          dir="rtl"
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="الفواتير المعلقة مؤقتاً"
-            className="w-full max-w-md rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] p-5 shadow-2xl text-xs space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
-              <div className="flex items-center gap-2">
-                <PauseCircle className="h-4 w-4 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]" />
-                <h3 className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm tabular-nums">
-                  الفواتير المعلقة مؤقتاً ({heldOrders.length})
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowHeldOrdersModal(false)}
-                aria-label="إغلاق"
-                className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center cursor-pointer"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      {/* Held orders modal (extracted: pos/CashierToolsModals) */}
+      <React.Suspense fallback={null}>
+        <HeldOrdersModalLazy
+          isOpen={showHeldOrdersModal}
+          onClose={() => setShowHeldOrdersModal(false)}
+          heldOrders={heldOrders}
+          currency={currency}
+          dialect={dialect}
+          onRestoreHeldOrder={handleRestoreHeldOrder}
+        />
+      </React.Suspense>
 
-            {heldOrders.length === 0 ? (
-              <div className="py-8 text-center text-[var(--md-sys-color-on-surface-variant)] font-bold">
-                لا توجد فواتير معلقة حالياً. يمكنك تعليق أي فاتورة من زر «تعليق البون» بالأسفل.
-              </div>
-            ) : (
-              <div className="space-y-2 max-h-80 overflow-y-auto">
-                {heldOrders.map((h) => (
-                  <div
-                    key={h.id}
-                    className="p-3 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-between"
-                  >
-                    <div>
-                      <div className="font-bold text-[var(--md-sys-color-on-surface)] text-xs">{h.label}</div>
-                      <div className="text-[10px] font-medium text-[var(--md-sys-color-on-surface-variant)] tabular-nums">
-                        {h.time} · {h.items.length} أصناف · {formatCurrency(h.total, currency, dialect)}
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => handleRestoreHeldOrder(h)}
-                      className="flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--hesba-warn)] hover:bg-[var(--hesba-warn)] text-white font-bold text-xs cursor-pointer"
-                    >
-                      <PlayCircle className="h-3.5 w-3.5" />
-                      <span>استرجاع</span>
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Modal: Petty Cash / Drawer Payout + Live Expense Correction & Reversal (extracted: pos/DrawerPayoutModal) */}
       <React.Suspense fallback={null}>

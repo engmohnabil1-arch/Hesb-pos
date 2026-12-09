@@ -860,6 +860,28 @@ expect(posSrc35.includes('onApplyPartialRefundRestock={onApplyPartialRefundResto
 expect(posSrc35.includes('initialRefundOrderId={lastOrder?.id'), 'initial order id wired through');
 expect(posSrc35.includes('const handleOpenRefundModal = () => {'), 'refund opener stays in PosView');
 
+// --- step 36: cashier tools menu + held-orders modal extracted into pos/CashierToolsModals (verbatim) ---
+const toolsSrc = readFileSync(join(process.cwd(), 'src/components/pos/CashierToolsModals.tsx'), 'utf8');
+expect(toolsSrc.includes('export function CashierToolsMenu'), 'tools menu component exported');
+expect(toolsSrc.includes('export function HeldOrdersModal'), 'held-orders component exported');
+expect(toolsSrc.includes('أدوات وعمليات الكاشير السريعة'), 'tools aria-label preserved');
+expect(toolsSrc.includes('الفواتير المعلقة مؤقتاً'), 'held aria-label preserved');
+expect(toolsSrc.includes("setComboLoyaltyInitialTab('combos')") || toolsSrc.includes("onOpenComboLoyalty('combos')"), 'combo tab alias preserved');
+expect(toolsSrc.includes('props.onToggleTouchMode()'), 'touch toggle wiring preserved');
+expect(toolsSrc.includes('handleRestoreHeldOrder'), 'restore handler wired');
+expect(toolsSrc.includes('if (!isMoreToolsOpen) return null;'), 'tools closed renders nothing');
+expect(toolsSrc.includes('if (!showHeldOrdersModal) return null;'), 'held closed renders nothing');
+const posSrc36 = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(!posSrc36.includes('تكبير بطاقات الأصناف للمس'), 'tools menu JSX removed from PosView');
+expect(!posSrc36.includes('لا توجد فواتير معلقة حالياً'), 'held modal JSX removed from PosView');
+expect(posSrc36.includes("React.lazy(() => import('./pos/CashierToolsModals')"), 'tools module lazy-loaded');
+expect(posSrc36.includes('<CashierToolsMenuLazy'), 'PosView renders tools menu');
+expect(posSrc36.includes('<HeldOrdersModalLazy'), 'PosView renders held modal');
+expect(posSrc36.includes('onToggleTouchMode={() => setIsTouchModeLarge((prev) => !prev)}'), 'touch toggle wired through');
+expect(posSrc36.includes('onRestoreHeldOrder={handleRestoreHeldOrder}'), 'restore handler wired through');
+expect(posSrc36.includes('const [isMoreToolsOpen, setIsMoreToolsOpen]'), 'tools open state stays in PosView');
+expect(posSrc36.includes('const [showHeldOrdersModal, setShowHeldOrdersModal]'), 'held open state stays in PosView');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
