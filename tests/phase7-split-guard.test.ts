@@ -921,6 +921,22 @@ expect(appSrc38.includes('<FactoryPinGateLazy'), 'App renders pin gate');
 expect(appSrc38.includes('onDismissStorage={() => setStorageWriteError(null)}'), 'storage dismiss wired through');
 expect(appSrc38.includes('onHardened={() => { markInitialPinHardened();'), 'hardened callback wired through');
 
+// --- step 39: app-level modal wiring extracted into components/AppModals (verbatim) ---
+const amSrc = readFileSync(join(process.cwd(), 'src/components/AppModals.tsx'), 'utf8');
+expect(amSrc.includes('export function AppModals'), 'app modals exported');
+expect(amSrc.includes('<ThermalReceiptModal'), 'thermal receipt wired in module');
+expect(amSrc.includes('<ShiftClosingModal'), 'shift closing wired in module');
+expect(amSrc.includes('<BarcodeScannerModal'), 'barcode scanner wired in module');
+expect(amSrc.includes('<SmartQrMenuModal'), 'qr menu wired in module');
+expect(amSrc.includes('<DeviceSetupWizardModal'), 'setup wizard wired in module');
+expect(amSrc.includes('onSubmitCustomerQrOrder: (order: Order)'), 'qr submit keeps Order type');
+expect(amSrc.includes('handleOrderCompleted'), 'qr submit routes through order completion');
+const appSrc39 = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(appSrc39.includes("React.lazy(() => import('./components/AppModals')"), 'app modals lazy-loaded');
+expect(appSrc39.includes('<AppModalsLazy'), 'App renders app modals');
+expect(appSrc39.includes('shiftExpenses={shiftDrawerExpenses}'), 'shift expenses wired through');
+expect(appSrc39.includes('items: qrOrder.items,'), 'qr invoice carries items');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);

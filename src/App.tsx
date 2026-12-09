@@ -63,6 +63,7 @@ import { ViewSuspenseFallback } from './components/ViewSuspenseFallback';
 import { KdsReadyBanner } from './components/KdsReadyBanner';
 const GlobalAlertsLazy = React.lazy(() => import('./components/GlobalAlerts').then((m) => ({ default: m.GlobalAlerts })));
 const FactoryPinGateLazy = React.lazy(() => import('./components/GlobalAlerts').then((m) => ({ default: m.FactoryPinGate })));
+const AppModalsLazy = React.lazy(() => import('./components/AppModals').then((m) => ({ default: m.AppModals })));
 import { useAppAuditLog } from './hooks/useAppAuditLog';
 import { useAppPairedDevices } from './hooks/useAppPairedDevices';
 import { useAppBranches } from './hooks/useAppBranches';
@@ -7512,327 +7513,184 @@ export default function App() {
       </div>
 
       {/* Thermal Receipt Modal */}
-      <ThermalReceiptModal
-        order={receiptOrder}
-        currency={currency}
-        dialect={dialect}
-        userRole={userRole}
-        businessType={systemSetup.businessType}
-        onClose={() => setReceiptOrder(null)}
-        receiptSettings={receiptSettings}
-        onOpenReceiptSettings={
-          userRole === 'admin'
-            ? () => {
-                setReceiptOrder(null);
-                setIsReceiptSettingsOpen(true);
-              }
-            : undefined
-        }
-        onEditPrintedOrder={(ord) => {
-          setOrderPendingManagerRefund(ord);
-        }}
-        kitchenWorkflow={systemSetup.kitchenWorkflow}
-        instantPrintSkipPreview={systemSetup.instantPrintSkipPreview !== false}
-        onToggleSkipPreview={(nextSkip) => {
-          handleSaveSystemSetup({
-            ...systemSetup,
-            instantPrintSkipPreview: nextSkip,
-          });
-        }}
-      />
-
-      {/* Manager Override Modal for Editing/Refunding a Printed Receipt */}
-      <AdminPinModal
-        isOpen={Boolean(orderPendingManagerRefund)}
-        onClose={() => setOrderPendingManagerRefund(null)}
-        onSuccess={handleConfirmManagerRefundOrder}
-        correctPin={adminPin}
-        managerPin={managerPin}
-        allowManagerPin={true}
-        actionTitle="تعديل / استرجاع فاتورة بعد الطباعة"
-        actionDescription={
-          orderPendingManagerRefund
-            ? `الفاتورة ${orderPendingManagerRefund.orderNumber} بقيمة ${orderPendingManagerRefund.total.toFixed(2)} ج.م — لا يمكن للكاشير تعديل أو إلغاء فاتورة مطبوعة إلا بباسورد مدير الفرع المناوب أو مالك النشاط:`
-            : undefined
-        }
-        requireReason={true}
-        reasonOptions={[
-          {
-            label: 'إعادة فتح الفاتورة في الكاشير لتعديل الأصناف أو الخصم',
-            isWaste: false,
-          },
-          {
-            label: 'العميل طلب استرجاع الفاتورة بالكامل (ترجع للمخزن)',
-            isWaste: false,
-          },
-          {
-            label: 'خطأ من الكاشير في تسجيل الفاتورة (ترجع للمخزن)',
-            isWaste: false,
-          },
-          {
-            label: 'مرتجع بسبب جودة المشروب بعد التحضير (هالك لا يرجع للمخزن)',
-            isWaste: true,
-          },
-        ]}
-      />
-
-      {/* Receipt Branding & Logo Settings Modal (Owner Only) */}
-      {userRole === 'admin' && (
-        <ReceiptSettingsModal
-          isOpen={isReceiptSettingsOpen}
-          onClose={() => setIsReceiptSettingsOpen(false)}
-          settings={receiptSettings}
-          onSaveSettings={handleSaveReceiptSettings}
-        />
-      )}
-
-      {/* Device Serial Licensing Modal */}
-      <LicenseActivationModal
-        isOpen={isLicenseModalOpen}
-        onClose={() => {
-          setIsLicenseModalOpen(false);
-        }}
-        licenseState={licenseState}
-        onUpdateLicenseState={setLicenseState}
-        currentBusinessType={systemSetup.businessType}
-        onSelectBusinessType={handleSelectBusinessType}
-        onOpenSaasPortal={() => {
-          setIsLicenseModalOpen(false);
-          setIsSaasPortalOpen(true);
-        }}
-      />
-
-      <SaasSubscriptionPortalModal
-        isOpen={isSaasPortalOpen}
-        onClose={() => setIsSaasPortalOpen(false)}
-        deviceSerial={licenseState.deviceSerial}
-        businessType={systemSetup.businessType || 'restaurant_cafe'}
-        storeName={receiptSettings.cafeName}
-        onLicenseUpdated={(nextState) => setLicenseState(nextState)}
-      />
-
-      {/* Barcode Scanner Modal */}
-      <BarcodeScannerModal
-        isOpen={isBarcodeOpen}
-        products={products}
-        onClose={() => setIsBarcodeOpen(false)}
-        onScanSuccess={handleBarcodeScanned}
-      />
-
-      {/* Shift Z-Report Closing Modal (Irreversible Blind Close for Cashier!) */}
-      <ShiftClosingModal
-        isOpen={isShiftClosingOpen}
-        onClose={() => setIsShiftClosingOpen(false)}
-        orders={orders}
-        zReports={zReports}
-        currentBranch={activeBranch}
-        currency={currency}
-        dialect={dialect}
-        userRole={userRole}
-        cashierName={cashierName}
-        openingFloat={openingFloat}
-        drawerPayoutsTotal={effectiveDrawerPayoutsTotal}
-        shiftDrawerExpenses={shiftDrawerExpenses}
-        onEditDrawerPayout={handleEditExpense}
-        onDeleteDrawerPayout={handleDeleteExpense}
-        adminPin={adminPin}
-        managerPin={managerPin}
-        canPayoutDirectly={
-          userRole === 'admin' ||
-          (userRole === 'manager' && permissions?.manager?.canApproveExpenses !== false) ||
-          (userRole === 'cashier' && Boolean(permissions?.cashier?.allowManualDrawerOpen))
-        }
-        blindShiftClosing={systemSetup.blindShiftClosing !== false}
-        ownerWhatsappPhone={receiptSettings.ownerWhatsappPhone}
-        onRequireActivatedLicense={requireActivatedLicenseForOperation}
-        onConfirmCloseShift={handleConfirmCloseShift}
-        onFinalCashierShiftLogout={handleFinalCashierShiftLogout}
-      />
-
-      {/* Admin Security PIN Modal for Switching Role */}
-      <AdminPinModal
-        isOpen={isAdminPinModalOpen}
-        onClose={() => setIsAdminPinModalOpen(false)}
-        onSuccess={handleAdminLoginSuccess}
-        correctPin={adminPin}
-        allowManagerPin={false}
-        actionTitle="دخول لوحة مالك النشاط (الأونر)"
-        actionDescription="أدخل الرقم السري الخاص بمالك النشاط (الأونر) فقط لفتح الأرباح الصافية والإعدادات"
-      />
-
-      {/* Cloud Sync, Excel Menu Import/Export & Hardware Printer Hub */}
-      <CloudAndBackupModal
-        isOpen={isCloudModalOpen}
-        onClose={() => setIsCloudModalOpen(false)}
-        cloudUser={cloudUser}
-        lastCloudSyncIso={lastCloudSyncIso}
-        cloudSyncError={lastCloudSyncError}
-        isSyncingCloud={isSyncingCloud}
-        onTriggerManualCloudSync={handleTriggerManualCloudSync}
-        products={products}
-        onBulkUpdateProducts={(updatedProducts) => {
-          const mode = systemSetup.businessType || 'restaurant_cafe';
-          const stamped = updatedProducts.map((p) => ({
-            ...p,
-            activityMode: p.activityMode || mode,
-          }));
-          setProducts(stamped);
-          persistProductsSafely(stamped);
-        }}
-        currentStoreName={receiptSettings.cafeName}
-        currentBusinessType={systemSetup.businessType}
-        pendingOutboxCount={pendingOutboxCount}
-        webSyncSession={webSyncSession}
-        webSyncConnected={webSyncConnected}
-        webConnectedDevices={webConnectedDevices}
-        onWebSyncSessionChange={setWebSyncSession}
-        onFactoryResetNewStore={(cfg) => {
-          const nextSetup: SystemSetupConfig = {
-            ...systemSetup,
-            businessType: cfg.businessType,
-          };
-          try {
-            localStorage.setItem('royal_system_setup', JSON.stringify(nextSetup));
-            localStorage.setItem('hisba_business_activity_mode', cfg.businessType);
-          } catch (_e) {}
-
-          const nextReceipt: ReceiptSettings = {
-            ...receiptSettings,
-            cafeName: cfg.storeName,
-            taxNumber: cfg.taxNumber,
-            commercialRecord: cfg.commercialRecord,
-          };
-          handleSaveReceiptSettings(nextReceipt);
-
-          // SECURITY (audit C-04): never fall back to a well-known PIN on a fresh store.
-          const cleanNewPin = String(cfg.newAdminPin || '').trim();
-          if (!/^\d{4,8}$/.test(cleanNewPin)) {
-            console.error('تصفير الديمو مرفوض: كود PIN للمدير العام غير صالح.');
-            return;
-          }
-          const encryptedPin = encryptPinForStorage(cleanNewPin);
-          setAdminPin(encryptedPin);
-          setRolePinHash('admin', encryptedPin);
-
-          void executeDemoDataReset({
-            businessType: cfg.businessType,
-            salonGender: systemSetup.salonGenderMode,
-            resetScope: cfg.resetScope,
-            customStoreName: cfg.storeName,
-            reloadPage: true,
-          });
-        }}
-      />
-
-      {/* 3 Dedicated Apps & Device Management Modal (Foodics / Square Style) */}
-      <DevicesAndAppsModal
-        isOpen={isDevicesModalOpen}
-        onClose={() => setIsDevicesModalOpen(false)}
-        dedicatedMode={dedicatedMode}
-        onChangeDedicatedMode={handleChangeDedicatedMode}
-        pairedDevices={pairedDevices}
-        onUpdatePairedDevices={handleUpdatePairedDevices}
-        branches={branches}
-        activeBranch={activeBranch}
-        businessType={systemSetup.businessType}
-        storeName={receiptSettings.cafeName}
-        onForceSyncNow={handleTriggerManualCloudSync}
-        webSyncSession={webSyncSession}
-        webSyncConnected={webSyncConnected}
-        webConnectedDevices={webConnectedDevices}
-        onWebSyncSessionChange={setWebSyncSession}
-        lastCloudSyncTime={
-          lastCloudSyncIso
-            ? new Date(lastCloudSyncIso).toLocaleTimeString('ar-EG', {
-                hour: '2-digit',
-                minute: '2-digit',
-              })
-            : null
-        }
-      />
-
-      {/* Smart QR Menu, Table Tent Printer & 1-Click WhatsApp Owner Report Hub */}
-      <SmartQrMenuModal
-        isOpen={isQrMenuModalOpen}
-        onClose={() => setIsQrMenuModalOpen(false)}
-        initialTab={qrMenuModalInitialTab}
-        storeName={receiptSettings.cafeName}
-        storeCode={webSyncSession?.storeCode || getActiveStoreCloudCode(cloudUser?.uid)}
-        branch={activeBranch}
-        businessType={systemSetup.businessType}
-        products={products}
-        orders={orders}
-        zReports={zReports}
-        expenses={expenses}
-        openingFloat={openingFloat}
-        ownerWhatsappPhone={receiptSettings.ownerWhatsappPhone}
-        currency={currency}
-        dialect={dialect}
-        onSubmitCustomerQrOrder={(qrOrder) => {
-          const precheck = validateOrderStockAvailability({
-            products,
-            recipes,
-            items: qrOrder.items,
-          });
-          if (!precheck.ok) {
-            return { ok: false, errorMessage: precheck.errorMessage };
-          }
-          const sequentialQrOrder = buildCompletedInvoice({
-            existingInvoices: orders,
-            items: qrOrder.items,
-            branchName: qrOrder.branch || activeBranch.name,
-            taxNumber: activeBranch.taxNumber,
-            cashierName: qrOrder.cashierName || 'طلب ذاتي عبر QR Menu',
-            orderType: qrOrder.orderType,
-            paymentMethod: qrOrder.paymentMethod,
-            tableNumber: qrOrder.tableNumber,
-            customerName: qrOrder.customerName,
-            customerPhone: qrOrder.customerPhone,
-            taxRatePercent: systemSetup.taxRatePercent ?? 14,
-            receiptSettings,
-          });
-          return handleOrderCompleted(sequentialQrOrder);
-        }}
-      />
-
-      <DeviceSetupWizardModal
-        isOpen={isSetupWizardOpen}
-        onClose={() => setIsSetupWizardOpen(false)}
-        deviceSerial={licenseState.deviceSerial}
-        currentBusinessType={systemSetup.businessType || 'restaurant_cafe'}
-        currentSalonGender={
-          systemSetup.salonGenderMode === 'women_salon'
-            ? 'women_salon'
-            : 'men_barber'
-        }
-        currentStoreName={receiptSettings.cafeName}
-        currentDedicatedMode={dedicatedMode}
-        licenseState={licenseState}
-        onCompleteSetup={({
-          activityMode,
-          salonGenderMode,
-          dedicatedMode: nextDedicated,
-          customStoreName,
-          nextLicenseState,
-        }) => {
-          if (customStoreName && customStoreName.trim()) {
-            setCustomStoreNameForActivity(activityMode, customStoreName.trim());
-          }
-          handleChangeDedicatedMode(nextDedicated);
-          handleSelectBusinessType(activityMode, salonGenderMode, false);
-          setLicenseState(nextLicenseState);
-          if (customStoreName && customStoreName.trim()) {
-            setReceiptSettings((prev) => {
-              const updated = { ...prev, cafeName: customStoreName.trim() };
-              try {
-                localStorage.setItem('royal_receipt_settings', JSON.stringify(updated));
-              } catch (_e) {}
-              return updated;
+      {/* App-level modals (extracted: components/AppModals) */}
+      <React.Suspense fallback={null}>
+        <AppModalsLazy
+          receiptOrder={receiptOrder}
+          currency={currency}
+          dialect={dialect}
+          userRole={userRole}
+          systemSetup={systemSetup}
+          receiptSettings={receiptSettings}
+          onCloseReceipt={() => setReceiptOrder(null)}
+          onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
+          onEditPrintedOrder={(ord) => setOrderPendingManagerRefund(ord)}
+          onToggleSkipPreview={(nextSkip) => {
+            handleSaveSystemSetup({
+              ...systemSetup,
+              instantPrintSkipPreview: nextSkip,
             });
+          }}
+          onSaveSystemSetup={handleSaveSystemSetup}
+          orderPendingManagerRefund={orderPendingManagerRefund}
+          onCloseManagerRefund={() => setOrderPendingManagerRefund(null)}
+          onConfirmManagerRefund={handleConfirmManagerRefundOrder}
+          adminPin={adminPin}
+          managerPin={managerPin}
+          isReceiptSettingsOpen={isReceiptSettingsOpen}
+          onCloseReceiptSettings={() => setIsReceiptSettingsOpen(false)}
+          onSaveReceiptSettings={handleSaveReceiptSettings}
+          isLicenseModalOpen={isLicenseModalOpen}
+          onCloseLicense={() => setIsLicenseModalOpen(false)}
+          licenseState={licenseState}
+          onUpdateLicenseState={setLicenseState}
+          onSelectBusinessType={handleSelectBusinessType}
+          onOpenSaasPortal={() => setIsSaasPortalOpen(true)}
+          isSaasPortalOpen={isSaasPortalOpen}
+          onCloseSaasPortal={() => setIsSaasPortalOpen(false)}
+          isBarcodeOpen={isBarcodeOpen}
+          products={products}
+          onCloseBarcode={() => setIsBarcodeOpen(false)}
+          onScanSuccess={handleBarcodeScanned}
+          isShiftClosingOpen={isShiftClosingOpen}
+          onCloseShift={() => setIsShiftClosingOpen(false)}
+          orders={orders}
+          zReports={zReports}
+          activeBranch={activeBranch}
+          openingFloat={openingFloat}
+          effectiveDrawerPayoutsTotal={effectiveDrawerPayoutsTotal}
+          shiftDrawerExpenses={shiftDrawerExpenses}
+          shiftExpenses={shiftDrawerExpenses}
+          onEditDrawerPayout={handleEditExpense}
+          onDeleteDrawerPayout={handleDeleteExpense}
+          cashierName={cashierName}
+          permissions={permissions}
+          canPayoutDirectly={
+            userRole === 'admin' ||
+            (userRole === 'manager' && permissions?.manager?.canApproveExpenses !== false) ||
+            (userRole === 'cashier' && Boolean(permissions?.cashier?.allowManualDrawerOpen))
           }
-          pushDeviceStateToLocalBridge(true);
-        }}
-      />
+          onRequireActivatedLicense={requireActivatedLicenseForOperation}
+          onConfirmCloseShift={handleConfirmCloseShift}
+          onFinalCashierShiftLogout={handleFinalCashierShiftLogout}
+          isAdminPinModalOpen={isAdminPinModalOpen}
+          onCloseAdminPin={() => setIsAdminPinModalOpen(false)}
+          onAdminLoginSuccess={handleAdminLoginSuccess}
+          isCloudModalOpen={isCloudModalOpen}
+          onCloseCloud={() => setIsCloudModalOpen(false)}
+          cloudUser={cloudUser}
+          lastCloudSyncIso={lastCloudSyncIso}
+          lastCloudSyncError={lastCloudSyncError}
+          isSyncingCloud={isSyncingCloud}
+          onTriggerManualCloudSync={handleTriggerManualCloudSync}
+          onBulkUpdateProducts={(updatedProducts) => {
+            const mode = systemSetup.businessType || 'restaurant_cafe';
+            const stamped = updatedProducts.map((p) => ({
+              ...p,
+              activityMode: p.activityMode || mode,
+            }));
+            setProducts(stamped);
+            persistProductsSafely(stamped);
+          }}
+          pendingOutboxCount={pendingOutboxCount}
+          webSyncSession={webSyncSession}
+          webSyncConnected={webSyncConnected}
+          webConnectedDevices={webConnectedDevices}
+          onWebSyncSessionChange={setWebSyncSession}
+          onFactoryReset={(cfg) => {
+            const nextSetup: SystemSetupConfig = {
+              ...systemSetup,
+              businessType: cfg.businessType,
+            };
+            try {
+              localStorage.setItem('royal_system_setup', JSON.stringify(nextSetup));
+              localStorage.setItem('hisba_business_activity_mode', cfg.businessType);
+            } catch (_e) {}
+            const nextReceipt: ReceiptSettings = {
+              ...receiptSettings,
+              cafeName: cfg.storeName,
+              taxNumber: cfg.taxNumber,
+              commercialRecord: cfg.commercialRecord,
+            };
+            handleSaveReceiptSettings(nextReceipt);
+            // SECURITY (audit C-04): never fall back to a well-known PIN on a fresh store.
+            const cleanNewPin = String(cfg.newAdminPin || '').trim();
+            if (!/^\d{4,8}$/.test(cleanNewPin)) {
+              console.error('تصفير الديمو مرفوض: كود PIN للمدير العام غير صالح.');
+              return;
+            }
+            const encryptedPin = encryptPinForStorage(cleanNewPin);
+            setAdminPin(encryptedPin);
+            setRolePinHash('admin', encryptedPin);
+            void executeDemoDataReset({
+              salonGender: systemSetup.salonGenderMode,
+              resetScope: cfg.resetScope,
+              customStoreName: cfg.storeName,
+              reloadPage: true,
+            });
+          }}
+          isDevicesModalOpen={isDevicesModalOpen}
+          onCloseDevices={() => setIsDevicesModalOpen(false)}
+          dedicatedMode={dedicatedMode}
+          onChangeDedicatedMode={handleChangeDedicatedMode}
+          pairedDevices={pairedDevices}
+          onUpdatePairedDevices={handleUpdatePairedDevices}
+          branches={branches}
+          isQrMenuModalOpen={isQrMenuModalOpen}
+          onCloseQrMenu={() => setIsQrMenuModalOpen(false)}
+          qrMenuModalInitialTab={qrMenuModalInitialTab}
+          expenses={expenses}
+          recipes={recipes}
+          onSubmitCustomerQrOrder={(qrOrder) => {
+            const precheck = validateOrderStockAvailability({
+              products,
+              recipes,
+              items: qrOrder.items,
+            });
+            if (!precheck.ok) {
+              return { ok: false, errorMessage: precheck.errorMessage };
+            }
+            const sequentialQrOrder = buildCompletedInvoice({
+              existingInvoices: orders,
+              items: qrOrder.items,
+              branchName: qrOrder.branch || activeBranch.name,
+              taxNumber: activeBranch.taxNumber,
+              cashierName: qrOrder.cashierName || 'طلب ذاتي عبر QR Menu',
+              orderType: qrOrder.orderType,
+              paymentMethod: qrOrder.paymentMethod,
+              tableNumber: qrOrder.tableNumber,
+              customerName: qrOrder.customerName,
+              customerPhone: qrOrder.customerPhone,
+              taxRatePercent: systemSetup.taxRatePercent ?? 14,
+              receiptSettings,
+            });
+            return handleOrderCompleted(sequentialQrOrder);
+          }}
+          handleOrderCompleted={handleOrderCompleted}
+          isSetupWizardOpen={isSetupWizardOpen}
+          onCloseSetupWizard={() => setIsSetupWizardOpen(false)}
+          onCompleteSetup={({ activityMode, salonGenderMode, dedicatedMode: nextDedicated, customStoreName, nextLicenseState }) => {
+            if (customStoreName && customStoreName.trim()) {
+              setCustomStoreNameForActivity(activityMode, customStoreName.trim());
+            }
+            handleChangeDedicatedMode(nextDedicated);
+            handleSelectBusinessType(activityMode, salonGenderMode, false);
+            setLicenseState(nextLicenseState);
+            if (customStoreName && customStoreName.trim()) {
+              setReceiptSettings((prev) => {
+                const updated = { ...prev, cafeName: customStoreName.trim() };
+                try {
+                  localStorage.setItem('royal_receipt_settings', JSON.stringify(updated));
+                } catch (_e) {}
+                return updated;
+              });
+            }
+            pushDeviceStateToLocalBridge(true);
+          }}
+          onSaveReceiptSettingsFromSetup={handleSaveReceiptSettings}
+        />
+      </React.Suspense>
+
 
       {/* Global alerts (extracted: components/GlobalAlerts) */}
       <React.Suspense fallback={null}>
