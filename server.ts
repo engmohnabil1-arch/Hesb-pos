@@ -21,6 +21,7 @@ import {
   jsonBodyLimitForPath,
   requestIp,
 } from './server/httpGuards.ts';
+import { WhatsappQueueStore, normalizeE164, isValidE164, whatsappProviderConfigured } from './server/whatsappQueue.ts';
 import {
   AGENT_MAIL_WEBHOOK_PATH,
   createAgentMailWebhookRouter,
@@ -1656,6 +1657,52 @@ async function startServer() {
 
   app.post('/api/menu/parse-images', requireDeviceOrOwner, rateLimitMenuParse, handleMenuImagesParse);
   app.post('/api/vault/parse-menu', requireVerifiedOwner, rateLimitMenuParse, handleMenuImagesParse);
+
+  // =========================================================================
+  // 3.5 WHATSAPP OUTBOUND QUEUE (phase 5) — owner-gated, provider-optional
+  const whatsappQueue = new WhatsappQueueStore(HESBA_SYNC_DIR);
+  const rateLimitWhatsappSend = createSlidingWindowRateLimiter({
+    windowMs: 60 * 60 * 1000,
+    maxRequests: 60,
+    keyForRequest: (req) => requestIp(req),
+    errorMessage: 'تم تجاوز الحد المسموح لإرسال رسائل واتساب مؤقتاً. انتظر وحاول مجدداً.',
+  });
+
+  app.get('/api/whatsapp/health', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      providerConfigured: whatsappProviderConfigured(),
+      pending: whatsappQueue.list(500).filter((m) => m.status === 'queued' || m.status === 'awaiting_provider').length,
+    });
+  });
+
+  app.get('/api/whatsapp/queue', requireVerifiedOwner, (req: Request, res: Response) => {
+    const limit = Number(req.query.limit || 100);
+    res.json({ ok: true, messages: whatsappQueue.list(Number.isFinite(limit) ? limit : 100) });
+  });
+
+  app.post('/api/whatsapp/send', requireVerifiedOwner, rateLimitWhatsappSend, async (req: Request, res: Response) => {
+    const to = normalizeE164(String(req.body?.to || ''));
+    const body = String(req.body?.body || req.body?.message || '').trim();
+    const templateName = String(req.body?.templateName || '').trim().slice(0, 80) || undefined;
+    if (!isValidE164(to)) {
+      res.status(400).json({ ok: false, code: 'INVALID_PHONE', error: 'رقم الهاتف غير صالح (يجب أن يكون بصيغة دولية).' });
+      return;
+    }
+    if (!body && !templateName) {
+      res.status(400).json({ ok: false, code: 'EMPTY_MESSAGE', error: 'نص الرسالة فارغ.' });
+      return;
+    }
+    const msg = whatsappQueue.enqueue({ to, body, templateName });
+    const sent = await whatsappQueue.processPending().catch(() => 0);
+    res.json({
+      ok: true,
+      id: msg.id,
+      status: msg.status,
+      providerConfigured: whatsappProviderConfigured(),
+      attemptedNow: sent > 0,
+    });
+  });
 
   // =========================================================================
   // 3.4 AGENT MAILBOX (AgentMail) — agent inbox, outbound mail, signed replies
