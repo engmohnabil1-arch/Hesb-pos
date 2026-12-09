@@ -1051,6 +1051,15 @@ const repSrc49 = readFileSync(join(process.cwd(), 'src/components/ReportsView.ts
 expect(repSrc49.includes('useReportsEmail({ initialOwnerEmail })'), 'ReportsView calls email hook');
 expect(!repSrc49.includes("const [ownerEmail, setOwnerEmail]"), 'owner email state removed from ReportsView');
 
+// --- step 50: reports alert dispatch extracted into reports/useReportsDispatch hook (verbatim) ---
+const rdSrc = readFileSync(join(process.cwd(), 'src/components/reports/useReportsDispatch.ts'), 'utf8');
+expect(rdSrc.includes('export function useReportsDispatch'), 'dispatch hook exported');
+expect(rdSrc.includes('handleDispatchAlertEmail'), 'dispatch handler preserved in hook');
+expect(rdSrc.includes('formsubmit.co'), 'owner email endpoint preserved in hook');
+const repSrc50 = readFileSync(join(process.cwd(), 'src/components/ReportsView.tsx'), 'utf8');
+expect(repSrc50.includes('useReportsDispatch({'), 'ReportsView calls dispatch hook');
+expect(!repSrc50.includes('const handleDispatchAlertEmail = async'), 'inline dispatch removed from ReportsView');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
