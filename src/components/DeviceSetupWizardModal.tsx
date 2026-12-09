@@ -69,7 +69,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
   onCompleteSetup,
 }) => {
   const [selectedSector, setSelectedSector] = useState<BusinessActivityMode>(
-    currentBusinessType === 'general_commercial' ? 'gym_fitness' : currentBusinessType
+    currentBusinessType
   );
   const [salonGender, setSalonGender] = useState<'men_barber' | 'women_salon'>(
     currentSalonGender
@@ -100,10 +100,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
 
   useEffect(() => {
     if (isOpen) {
-      const normalized =
-        currentBusinessType === 'general_commercial'
-          ? 'gym_fitness'
-          : currentBusinessType;
+      const normalized = currentBusinessType;
       setSelectedSector(lockedActivity || normalized);
       setSalonGender(currentSalonGender || 'men_barber');
       setSelectedRole(currentDedicatedMode || 'full');

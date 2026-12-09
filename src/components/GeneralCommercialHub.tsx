@@ -361,6 +361,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
   salonGenderMode,
   userRole = 'cashier',
   canViewCustomerDatabase = false,
+  products,
   onAddQuickItemToCart,
 }) => {
   const isCashier = userRole === 'cashier';
@@ -376,6 +377,8 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       ? 'produce_market'
       : businessType === 'beauty_salon'
       ? 'beauty_salon'
+      : businessType === 'general_commercial'
+      ? 'general_commercial'
       : 'gym_fitness';
 
   const loadScopedMembers = (
@@ -1351,6 +1354,44 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
 
   return (
     <div className="mb-3 space-y-2.5" dir="rtl">
+      {/* =====================================================================
+          MODE 0: GENERAL COMMERCIAL RETAIL (Warranty / Pickup / Delivery panel)
+         ===================================================================== */}
+      {subMode === 'general_commercial' && (
+        <div className="md3-card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--md-sys-color-outline-variant)]">
+            <div className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)] flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
+                <ShieldAlert className="h-4 w-4" />
+              </div>
+              <span>تشغيل تجاري عام — الضمان والاستلام والتوصيل</span>
+            </div>
+            <span className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">
+              إضافة سريعة لأي صنف للسلة مع ملاحظة ضمان/استلام
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {products.slice(0, 6).map((prod) => (
+              <button
+                key={prod.id}
+                type="button"
+                onClick={() =>
+                  onAddQuickItemToCart({
+                    nameAr: prod.nameAr,
+                    price: prod.price,
+                    unit: prod.unit || 'قطعة',
+                    notes: 'شامل ضمان الوكيل سنة — معاينة واستلام بالمحل',
+                  })
+                }
+                className="px-3 py-2 rounded-xl text-xs font-bold border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] hover:border-[var(--md-sys-color-primary)] transition-colors cursor-pointer"
+              >
+                {prod.nameAr} — {prod.price} ج
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* =====================================================================
           MODE 1: GYM & FITNESS SMART GATE + WHATSAPP EXPIRY RADAR
          ===================================================================== */}

@@ -767,6 +767,7 @@ const ACTIVITY_SHORT_META: Record<
   perfumery: { code: 'PRF', labelAr: 'برفانات وعطور تركيب' },
   produce_market: { code: 'VEG', labelAr: 'محل خضار وفاكهة' },
   beauty_salon: { code: 'SLN', labelAr: 'صالون حلاقة وبيوتي سنتر' },
+  general_commercial: { code: 'GCM', labelAr: 'تجاري عام وتجزئة' },
 };
 
 /**
@@ -830,7 +831,7 @@ export async function buildStandaloneBundleHtmlString(
 
   // Resolve target activity
   let resolvedActivity = explicitActivity || '';
-  if (!resolvedActivity || resolvedActivity === 'general_commercial') {
+  if (!resolvedActivity) {
     resolvedActivity = 'restaurant_cafe';
   }
 
@@ -1233,10 +1234,7 @@ export async function downloadExternalPcTestKitZip(
     preloadedCoreHtml,
   };
 
-  const resolvedActivityForKit =
-    !explicitActivity || explicitActivity === 'general_commercial'
-      ? 'restaurant_cafe'
-      : explicitActivity;
+  const resolvedActivityForKit = !explicitActivity ? 'restaurant_cafe' : explicitActivity;
   const resolvedMeta =
     ACTIVITY_SHORT_META[resolvedActivityForKit] || ACTIVITY_SHORT_META.restaurant_cafe;
   const hasKds =

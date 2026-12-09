@@ -244,6 +244,12 @@ function getSectorSpecificAccountLabels(businessType: BusinessActivityMode = 're
         salesLabel: 'إيرادات الاشتراكات والتدريب والمكملات',
         cogsLabel: 'تكلفة المكملات والباقات',
       };
+    case 'general_commercial':
+      return {
+        inventoryLabel: 'مخزون الأجهزة والأدوات المنزلية والتجزئة العامة',
+        salesLabel: 'إيرادات مبيعات التجزئة العامة والأجهزة المنزلية',
+        cogsLabel: 'تكلفة الأجهزة والبضاعة العامة المباعة',
+      };
     case 'supermarket':
     case 'produce_market':
       return {

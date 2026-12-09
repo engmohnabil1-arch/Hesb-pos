@@ -38,7 +38,8 @@ export const getActivityPrefix = (mode: BusinessActivityMode): string => {
   if (mode === 'patisserie_sweets') return 'swt-';
   if (mode === 'coffee_mill_only') return 'mill-';
   if (mode === 'retail_fashion') return 'fash-';
-  if (mode === 'gym_fitness' || mode === 'general_commercial') return 'gym-';
+  if (mode === 'gym_fitness') return 'gym-';
+  if (mode === 'general_commercial') return 'gcm-';
   if (mode === 'electrical_hardware') return 'elec-';
   if (mode === 'bookstore_stationary') return 'book-';
   if (mode === 'perfumery') return 'perf-';
@@ -53,7 +54,8 @@ export const getActivitySkuPrefix = (mode: BusinessActivityMode): string => {
   if (mode === 'patisserie_sweets') return 'SWT-';
   if (mode === 'coffee_mill_only') return 'MILL-';
   if (mode === 'retail_fashion') return 'FASH-';
-  if (mode === 'gym_fitness' || mode === 'general_commercial') return 'GYM-';
+  if (mode === 'gym_fitness') return 'GYM-';
+  if (mode === 'general_commercial') return 'GCM-';
   if (mode === 'electrical_hardware') return 'ELEC-';
   if (mode === 'bookstore_stationary') return 'BOOK-';
   if (mode === 'perfumery') return 'PRF-';
@@ -70,6 +72,7 @@ const ALL_BUILTIN_PREFIXES = [
   'mill-',
   'fash-',
   'gym-',
+  'gcm-',
   'elec-',
   'book-',
   'perf-',
@@ -91,6 +94,7 @@ const ALL_BUILTIN_SKU_PREFIXES = [
   'FASH-',
   'FS-',
   'GYM-',
+  'GCM-',
   'GM-',
   'ELEC-',
   'EL-',
@@ -287,9 +291,7 @@ export const resolveBootActivityMode = (): BusinessActivityMode => {
     const savedSetupRaw = localStorage.getItem('royal_system_setup');
     if (savedSetupRaw) {
       const parsed = JSON.parse(savedSetupRaw);
-      if (parsed?.businessType === 'general_commercial') {
-        return 'gym_fitness';
-      }
+      // general_commercial stays its own sector; it no longer boots as the gym.
       if (isValidActivityMode(parsed?.businessType)) {
         return parsed.businessType;
       }

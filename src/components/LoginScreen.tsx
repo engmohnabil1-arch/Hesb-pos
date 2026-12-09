@@ -242,6 +242,14 @@ const ACTIVITY_LOGIN_META: Record<
     floatLabel: 'العهدة الافتتاحية:',
     defaultCashierDisplay: 'كاشير المعرض',
   },
+  general_commercial: {
+    cashierTitle: 'كاشير التجزئة العامة والأجهزة',
+    cashierSubtitle: 'الأجهزة المنزلية، أدوات المطبخ والعدد',
+    adminTitle: 'إدارة التجزئة العامة والمخازن',
+    adminSubtitle: 'المخزون، الضمان والربح الصافي',
+    floatLabel: 'العهدة الافتتاحية:',
+    defaultCashierDisplay: 'كاشير التجزئة',
+  },
 };
 
 // Keypad audio click synthesizer
@@ -301,10 +309,11 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   colorMode = 'light',
   onToggleColorMode,
 }) => {
-  const effectiveBusinessType: BusinessActivityMode =
-    businessType === 'general_commercial' ? 'gym_fitness' : businessType;
+  const effectiveBusinessType: BusinessActivityMode = businessType;
   const luxurySector = getLuxurySectorTheme(effectiveBusinessType);
   const loginMeta =
+    ACTIVITY_LOGIN_META[effectiveBusinessType] ||
+    ACTIVITY_LOGIN_META.restaurant_cafe;
     ACTIVITY_LOGIN_META[effectiveBusinessType] ||
     ACTIVITY_LOGIN_META.restaurant_cafe;
 

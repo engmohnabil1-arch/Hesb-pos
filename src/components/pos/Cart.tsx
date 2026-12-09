@@ -1419,7 +1419,38 @@ export const Cart: React.FC<CartProps> = ({
                             </div>
                           </div>
                         </>
-                      ) : businessType === 'gym_fitness' || businessType === 'general_commercial' ? (
+                      ) : businessType === 'general_commercial' ? (
+                        <div>
+                          <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
+                            تفاصيل التجزئة والضمان:
+                          </span>
+                          <div className="flex flex-wrap gap-1.5">
+                            {[
+                              'شامل ضمان الوكيل سنة',
+                              'معاينة واستلام بالمحل',
+                              'توصيل للمنزل بعد التأكيد',
+                              'فاتورة ضريبية مطبوعة',
+
+                            ].map((tag) => {
+                              const active = cartItem.notes?.includes(tag);
+                              return (
+                                <button
+                                  key={tag}
+                                  type="button"
+                                  onClick={() => onAppendNoteTag(lineKey, tag)}
+                                  className={`h-8 px-2.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
+                                    active
+                                      ? 'bg-[var(--md-sys-color-primary)] text-white'
+                                      : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)]'
+                                  }`}
+                                >
+                                  {tag}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ) : businessType === 'gym_fitness' ? (
                         <div>
                           <span className="text-xs text-[var(--md-sys-color-on-surface)] font-bold block mb-1.5">
                             تفاصيل العضوية / المكملات الرياضية:
@@ -1743,7 +1774,9 @@ export const Cart: React.FC<CartProps> = ({
                               ? 'ملاحظة على الفرز أو التقوير أو الوزن أو التعبئة...'
                               : businessType === 'beauty_salon'
                               ? 'ملاحظة على اسم الكوافير/المختص أو تفضيلات الجلسة...'
-                              : businessType === 'gym_fitness' || businessType === 'general_commercial'
+                              : businessType === 'general_commercial'
+                              ? 'ملاحظة على الضمان أو الاستلام أو التوصيل...'
+                              : businessType === 'gym_fitness'
                               ? 'ملاحظة على العضوية أو المدرب أو المكمل...'
                               : businessType === 'coffee_mill_only'
                               ? 'ملاحظة على التسخين بالفرن أو التقطيع أو التغليف...'

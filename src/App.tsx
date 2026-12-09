@@ -1351,7 +1351,7 @@ export default function App() {
     skipBridgePush?: boolean
   ) => {
     const businessType: BusinessActivityMode =
-      rawType === 'general_commercial' ? 'gym_fitness' : rawType;
+      rawType;
     const resolvedSalonGender: 'men_barber' | 'women_salon' =
       (salonGenderOverride || systemSetup.salonGenderMode) === 'women_salon'
         ? 'women_salon'

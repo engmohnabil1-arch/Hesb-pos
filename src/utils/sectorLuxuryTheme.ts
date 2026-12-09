@@ -24,7 +24,8 @@ export type LuxurySectorKey =
   | 'perfumery'
   | 'produce_market'
   | 'salon_men'
-  | 'salon_women';
+  | 'salon_women'
+  | 'general_commercial';
 
 export interface LuxurySectorTheme {
   key: LuxurySectorKey;
@@ -205,6 +206,28 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     icon: 'GYM',
     reasonAr: 'بوابة حضور واشتراكات وتدريب ومكملات',
   },
+  general_commercial: {
+    key: 'general_commercial',
+    activityMode: 'general_commercial',
+    code: 'GCM',
+    nameAr: 'تجاري عام وتجزئة',
+    shortAr: 'تجاري عام وتجزئة',
+    colorNameAr: 'نيلي تجزئة M3',
+    hex: '#4338CA',
+    onDarkHex: '#A5B4FC',
+    m3Primary: '#4338CA',
+    m3PrimaryContainer: '#E0E7FF',
+    m3OnPrimaryContainer: '#1E1B4B',
+    m3DarkPrimary: '#A5B4FC',
+    m3DarkPrimaryContainer: '#3730A3',
+    dot: '#4338CA',
+    bg: 'bg-indigo-700',
+    bgSoft: 'bg-indigo-50 dark:bg-indigo-950/35',
+    border: 'border-indigo-200 dark:border-indigo-800/60',
+    text: 'text-indigo-700 dark:text-indigo-300',
+    icon: 'GCM',
+    reasonAr: 'أجهزة منزلية وأدوات مطبخ وعدد وتجزئة عامة',
+  },
   electrical_hardware: {
     key: 'electrical_hardware',
     activityMode: 'electrical_hardware',
@@ -365,7 +388,7 @@ export function getLuxurySectorTheme(
     return sectorColors.restaurant_cafe;
   }
   if (mode === 'general_commercial') {
-    return sectorColors.gym_fitness;
+    return sectorColors.general_commercial;
   }
   if (mode === 'beauty_salon') {
     let effectiveGender = salonGender;

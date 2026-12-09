@@ -402,8 +402,9 @@ export const Header: React.FC<HeaderProps> = ({
       case 'retail_fashion':
         return <Shirt className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)] shrink-0" />;
       case 'gym_fitness':
-      case 'general_commercial':
         return <Dumbbell className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)] shrink-0" />;
+      case 'general_commercial':
+        return <Store className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)] shrink-0" />;
       case 'electrical_hardware':
         return <Zap className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)] shrink-0" />;
       case 'bookstore_stationary':

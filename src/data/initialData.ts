@@ -1075,7 +1075,262 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
   },
 ];
 
-export const INITIAL_GENERAL_COMMERCIAL_PRODUCTS: Product[] = INITIAL_GYM_PRODUCTS;
+/**
+ * General commercial & retail (تجاري عام / تجزئة عامة) seed catalog.
+ * This sector used to alias the gym catalog (`= INITIAL_GYM_PRODUCTS`), so a
+ * brand-new general-retail shop opened on membership cards and protein rounds.
+ * It now has its own mixed general-store catalog: home appliances, kitchenware,
+ * tools & hardware sundries, and everyday household goods — every item with a
+ * real cost so margins and COGS are honest from day one.
+ */
+export const INITIAL_GENERAL_COMMERCIAL_PRODUCTS: Product[] = [
+  // 1. Home appliances (specialty_beans)
+  {
+    id: 'gcm-1',
+    sku: 'GCM-AIRFRYER-5L',
+    barcode: '622800700101',
+    nameAr: 'مقلاة هوائية ديجيتال 5 لتر بشاشة لمس',
+    nameEg: 'مقلاة هوائية ديجيتال 5 لتر بشاشة لمس',
+    nameEn: 'Digital Air Fryer 5L Touch Screen',
+    category: 'specialty_beans',
+    price: 3250,
+    cost: 2450,
+    stock: 18,
+    unit: 'جهاز',
+    imageUrl:
+      posHeroBannerImg,
+    lowStockThreshold: 4,
+  },
+  {
+    id: 'gcm-2',
+    sku: 'GCM-BLENDER-600W',
+    barcode: '622800700102',
+    nameAr: 'خلاط كهربائي 600 وات مع مطحنة توابل',
+    nameEg: 'خلاط كهربائي 600 وات مع مطحنة توابل',
+    nameEn: 'Electric Blender 600W with Spice Grinder',
+    category: 'specialty_beans',
+    price: 890,
+    cost: 620,
+    stock: 35,
+    unit: 'جهاز',
+    lowStockThreshold: 6,
+    imageUrl: posHeroBannerImg,
+  },
+  {
+    id: 'gcm-3',
+    sku: 'GCM-IRON-2200W',
+    barcode: '622800700103',
+    nameAr: 'مكواة بخار 2200 وات بقاعدة سيراميك',
+    nameEg: 'مكواة بخار 2200 وات بقاعدة سيراميك',
+    nameEn: 'Steam Iron 2200W Ceramic Soleplate',
+    category: 'specialty_beans',
+    price: 720,
+    cost: 495,
+    stock: 28,
+    unit: 'جهاز',
+    lowStockThreshold: 5,
+    imageUrl: posHeroBannerImg,
+  },
+  {
+    id: 'gcm-4',
+    sku: 'GCM-FAN-16IN',
+    barcode: '622800700104',
+    nameAr: 'مروحة ستاند 16 بوصة بـ 3 سرعات وريموت',
+    nameEg: 'مروحة ستاند 16 بوصة بـ 3 سرعات وريموت',
+    nameEn: 'Stand Fan 16 inch 3 Speeds with Remote',
+    category: 'specialty_beans',
+    price: 1350,
+    cost: 980,
+    stock: 22,
+    unit: 'جهاز',
+    lowStockThreshold: 4,
+    imageUrl: posHeroBannerImg,
+  },
+  // 2. Kitchenware & cookware (espresso_drinks)
+  {
+    id: 'gcm-5',
+    sku: 'GCM-COOKSET-9PC',
+    barcode: '622800700105',
+    nameAr: 'طقم حلل جرانيت 9 قطع بأغطية زجاج',
+    nameEg: 'طقم حلل جرانيت 9 قطع بأغطية زجاج',
+    nameEn: 'Granite Cookware Set 9 Pieces',
+    category: 'espresso_drinks',
+    price: 2980,
+    cost: 2150,
+    stock: 15,
+    unit: 'طقم',
+    lowStockThreshold: 3,
+    imageUrl: posHeroBannerImg,
+  },
+  {
+    id: 'gcm-6',
+    sku: 'GCM-KNIFESET-6PC',
+    barcode: '622800700106',
+    nameAr: 'طقم سكاكين ستانلس 6 قطع بحامل خشبي',
+    nameEg: 'طقم سكاكين ستانلس 6 قطع بحامل خشبي',
+    nameEn: 'Stainless Knife Set 6 Pieces with Wooden Block',
+    category: 'espresso_drinks',
+    price: 540,
+    cost: 340,
+    stock: 40,
+    unit: 'طقم',
+    lowStockThreshold: 8,
+    imageUrl: posHeroBannerImg,
+  },
+  {
+    id: 'gcm-7',
+    sku: 'GCM-THERMOS-1L',
+    barcode: '622800700107',
+    nameAr: 'ترمس ستانلس حراري 1 لتر يحفظ 24 ساعة',
+    nameEg: 'ترمس ستانلس حراري 1 لتر يحفظ 24 ساعة',
+    nameEn: 'Stainless Vacuum Thermos 1L',
+    category: 'espresso_drinks',
+    price: 385,
+    cost: 240,
+    stock: 55,
+    unit: 'قطعة',
+    lowStockThreshold: 10,
+    imageUrl: posHeroBannerImg,
+  },
+  {
+    id: 'gcm-8',
+    sku: 'GCM-KETTLE-1_8L',
+    barcode: '622800700108',
+    nameAr: 'غلاية ماء كهربائية ستانلس 1.8 لتر',
+    nameEg: 'غلاية ماء كهربائية ستانلس 1.8 لتر',
+    nameEn: 'Electric Kettle Stainless 1.8L',
+    category: 'espresso_drinks',
+    price: 460,
+    cost: 295,
+    stock: 48,
+    unit: 'قطعة',
+    lowStockThreshold: 8,
+    imageUrl: posHeroBannerImg,
+  },
+  // 3. Tools & hardware sundries (pastries slot reused as tools/hardware label)
+  {
+    id: 'gcm-9',
+    sku: 'GCM-DRILL-12V',
+    barcode: '622800700109',
+    nameAr: 'مثقاب لاسلكي 12 فولت مع شنطة عدّة وبطارية',
+    nameEg: 'مثقاب لاسلكي 12 فولت مع شنطة عدّة وبطارية',
+    nameEn: 'Cordless Drill 12V with Tool Case & Battery',
+    category: 'pastries',
+    price: 1650,
+    cost: 1180,
+    stock: 20,
+    unit: 'جهاز',
+    lowStockThreshold: 4,
+    imageUrl: posHeroBannerImg,
+  },
+  {
+    id: 'gcm-10',
+    sku: 'GCM-TOOLKIT-128PC',
+    barcode: '622800700110',
+    nameAr: 'شنطة عدة متكاملة 128 قطعة كروم فاناديوم',
+    nameEg: 'شنطة عدة متكاملة 128 قطعة كروم فاناديوم',
+    nameEn: '128-Piece Chrome Vanadium Tool Kit',
+    category: 'pastries',
+    price: 1150,
+    cost: 780,
+    stock: 26,
+    unit: 'شنطة',
+    lowStockThreshold: 5,
+    imageUrl: posHeroBannerImg,
+  },
+  {
+    id: 'gcm-11',
+    sku: 'GCM-LADDER-3STEPS',
+    barcode: '622800700111',
+    nameAr: 'سلم ألومنيوم قابل للطي 3 درجات',
+    nameEg: 'سلم ألومنيوم قابل للطي 3 درجات',
+    nameEn: 'Aluminum Folding Ladder 3 Steps',
+    category: 'pastries',
+    price: 890,
+    cost: 610,
+    stock: 30,
+    unit: 'قطعة',
+    lowStockThreshold: 6,
+    imageUrl: posHeroBannerImg,
+  },
+  // 4. Household & personal care (cold_signature)
+  {
+    id: 'gcm-12',
+    sku: 'GCM-BATHSET-6PC',
+    barcode: '622800700112',
+    nameAr: 'طقم حمام سيراميك 6 قطع (فرش + صابون + كوب)',
+    nameEg: 'طقم حمام سيراميك 6 قطع (فرش + صابون + كوب)',
+    nameEn: 'Ceramic Bathroom Set 6 Pieces',
+    category: 'cold_signature',
+    price: 620,
+    cost: 390,
+    stock: 38,
+    unit: 'طقم',
+    lowStockThreshold: 7,
+    imageUrl: posHeroBannerImg,
+  },
+  {
+    id: 'gcm-13',
+    sku: 'GCM-CUTLERY-24PC',
+    barcode: '622800700113',
+    nameAr: 'طقم معالق وشوك ستانلس 24 قطعة لـ 6 أفراد',
+    nameEg: 'طقم معالق وشوك ستانلس 24 قطعة لـ 6 أفراد',
+    nameEn: 'Stainless Cutlery Set 24 Pieces for 6',
+    category: 'cold_signature',
+    price: 450,
+    cost: 280,
+    stock: 60,
+    unit: 'طقم',
+    lowStockThreshold: 10,
+    imageUrl: posHeroBannerImg,
+  },
+  {
+    id: 'gcm-14',
+    sku: 'GCM-ORGANIZER-4DR',
+    barcode: '622800700114',
+    nameAr: 'منظم أدراج بلاستيك 4 أدوار للمنزل والمكتب',
+    nameEg: 'منظم أدراج بلاستيك 4 أدوار للمنزل والمكتب',
+    nameEn: '4-Tier Plastic Drawer Organizer',
+    category: 'cold_signature',
+    price: 310,
+    cost: 185,
+    stock: 75,
+    unit: 'قطعة',
+    lowStockThreshold: 12,
+    imageUrl: posHeroBannerImg,
+  },
+  // 5. Small electrics & lighting sundries (gear)
+  {
+    id: 'gcm-15',
+    sku: 'GCM-LED-DESKLAMP',
+    barcode: '622800700115',
+    nameAr: 'أباجورة مكتب ليد قابلة للتعديل بذراع معدني',
+    nameEg: 'أباجورة مكتب ليد قابلة للتعديل بذراع معدني',
+    nameEn: 'Adjustable LED Desk Lamp Metal Arm',
+    category: 'gear',
+    price: 480,
+    cost: 295,
+    stock: 44,
+    unit: 'قطعة',
+    lowStockThreshold: 8,
+    imageUrl: posHeroBannerImg,
+  },
+  {
+    id: 'gcm-16',
+    sku: 'GCM-POWERSTRIP-5OUT',
+    barcode: '622800700116',
+    nameAr: 'مشترك كهرباء 5 مخارج بكابل 3 متر ومفتاح أمان',
+    nameEg: 'مشترك كهرباء 5 مخارج بكابل 3 متر ومفتاح أمان',
+    nameEn: 'Power Strip 5 Outlets 3m Cable with Switch',
+    category: 'gear',
+    price: 210,
+    cost: 125,
+    stock: 90,
+    unit: 'قطعة',
+    lowStockThreshold: 15,
+    imageUrl: posHeroBannerImg,
+  },
+];
 
 export const INITIAL_BATCHES: RoastingBatch[] = [];
 
@@ -2614,7 +2869,8 @@ export function getInitialProductsForActivity(
   if (mode === 'patisserie_sweets') return INITIAL_PATISSERIE_PRODUCTS;
   if (mode === 'coffee_mill_only') return INITIAL_COFFEE_MILL_PRODUCTS;
   if (mode === 'retail_fashion') return INITIAL_FASHION_PRODUCTS;
-  if (mode === 'gym_fitness' || mode === 'general_commercial') return INITIAL_GYM_PRODUCTS;
+  if (mode === 'gym_fitness') return INITIAL_GYM_PRODUCTS;
+  if (mode === 'general_commercial') return INITIAL_GENERAL_COMMERCIAL_PRODUCTS;
   if (mode === 'electrical_hardware') return INITIAL_ELECTRICAL_PRODUCTS;
   if (mode === 'bookstore_stationary') return INITIAL_BOOKSTORE_PRODUCTS;
   if (mode === 'perfumery') return INITIAL_PERFUMERY_PRODUCTS;
@@ -2638,7 +2894,70 @@ export function getInitialOrdersForActivity(
   const p2 = prods[2] || prods[0] || INITIAL_RESTAURANT_PRODUCTS[2];
   const p3 = prods[3] || prods[1] || INITIAL_RESTAURANT_PRODUCTS[3];
 
-  if (mode === 'gym_fitness' || mode === 'general_commercial') {
+  if (mode === 'general_commercial') {
+    return [
+      {
+        id: 'ord-1',
+        orderNumber: 'GCM-5041',
+        timestamp: 'اليوم 11:30 ص',
+        branch: 'الفرع الرئيسي - المعادي',
+        cashierName: 'كريم عاشور',
+        orderType: 'takeaway',
+        customerName: 'أ/ أحمد سامي عبد الرحمن',
+        customerPhone: '01012345678',
+        items: [
+          { product: p0, quantity: 1, notes: 'جهاز منزلي — ضمان الوكيل سنة' },
+          { product: prods[6] || p1, quantity: 2, notes: 'ترمس حراري ستانلس' },
+        ],
+        subtotal: p0.price + (prods[6]?.price || p1.price) * 2,
+        taxAmount: 0,
+        discountAmount: 0,
+        total: p0.price + (prods[6]?.price || p1.price) * 2,
+        paymentMethod: 'instapay',
+        status: 'completed',
+      },
+      {
+        id: 'ord-2',
+        orderNumber: 'GCM-5042',
+        timestamp: 'اليوم 02:15 م',
+        branch: 'الفرع الرئيسي - المعادي',
+        cashierName: 'كريم عاشور',
+        orderType: 'takeaway',
+        customerName: 'أ/ منى طارق مصطفى',
+        customerPhone: '01098765432',
+        items: [
+          { product: p1, quantity: 1, notes: 'خلاط + مطحنة توابل' },
+        ],
+        subtotal: p1.price,
+        taxAmount: 0,
+        discountAmount: 0,
+        total: p1.price,
+        paymentMethod: 'card',
+        status: 'completed',
+      },
+      {
+        id: 'ord-3',
+        orderNumber: 'GCM-5043',
+        timestamp: 'اليوم 05:40 م',
+        branch: 'الفرع الرئيسي - المعادي',
+        cashierName: 'كريم عاشور',
+        orderType: 'takeaway',
+        customerName: 'أ/ عمر خالد عبد العزيز',
+        customerPhone: '01234567890',
+        items: [
+          { product: p3, quantity: 1, notes: 'مروحة ستاند 16 بوصة' },
+        ],
+        subtotal: p3.price,
+        taxAmount: 0,
+        discountAmount: 0,
+        total: p3.price,
+        paymentMethod: 'cash',
+        status: 'completed',
+      },
+    ];
+  }
+
+  if (mode === 'gym_fitness') {
     return [
       {
         id: 'ord-1',
@@ -3236,7 +3555,34 @@ export function getInitialExpensesForActivity(mode?: BusinessActivityMode): Expe
     ];
   }
 
-  if (mode === 'gym_fitness' || mode === 'general_commercial') {
+    if (mode === 'general_commercial') {
+    return [
+      {
+        id: 'exp-1',
+        title: 'بضاعة تجزئة عامة: أجهزة منزلية وأدوات مطبخ للمعرض',
+        category: 'raw_materials',
+        amount: 48500,
+        date: '2026-09-22',
+        paidTo: 'شركة المستقبل للتجارة العامة والتوزيع',
+        receiptNumber: 'GCM-SUP-401',
+        approvedBy: 'أ/ سارة الجيار',
+        branch: 'الفرع الرئيسي - المعادي',
+      },
+      {
+        id: 'exp-2',
+        title: 'صيانة أرفف المعرض وصيانة ثلاجات العرض',
+        category: 'maintenance',
+        amount: 3800,
+        date: '2026-09-20',
+        paidTo: 'المركز الفني لصيانة التجزئة والتكييف',
+        receiptNumber: 'GCM-MNT-118',
+        approvedBy: 'أ/ سارة الجيار',
+        branch: 'الفرع الرئيسي - المعادي',
+      },
+    ];
+  }
+
+if (mode === 'gym_fitness') {
     return [
       {
         id: 'exp-1',
@@ -3565,7 +3911,38 @@ export function getInitialExpensesForActivity(mode?: BusinessActivityMode): Expe
 }
 
 export function getInitialSuppliersForActivity(mode?: BusinessActivityMode): Supplier[] {
-  if (mode === 'gym_fitness' || mode === 'general_commercial') {
+    if (mode === 'general_commercial') {
+    return [
+      {
+        id: 'sup-1',
+        name: 'شركة المستقبل للتجارة العامة والتوزيع (أجهزة ومستلزمات منزلية)',
+        contactPerson: 'الحاج عبد الرحمن السيد',
+        phone: '+20 100 123 9988',
+        email: 'orders@future-trading.eg',
+        originCountries: ['مستورد أصلي', 'محلي معتمد'],
+        rating: 4.8,
+        balanceDue: 28500,
+        totalPurchases: 520000,
+        lastDelivery: '2026-09-18',
+        status: 'active',
+      },
+      {
+        id: 'sup-2',
+        name: 'مجموعة النيل للأدوات المنزلية وأدوات المطبخ بالجملة',
+        contactPerson: 'أ/ هاني عثمان',
+        phone: '+20 112 441 5533',
+        email: 'wholesale@nile-houseware.eg',
+        originCountries: ['محلي', 'تركي'],
+        rating: 4.7,
+        balanceDue: 12400,
+        totalPurchases: 310000,
+        lastDelivery: '2026-09-15',
+        status: 'active',
+      },
+    ];
+  }
+
+if (mode === 'gym_fitness') {
     return [
       {
         id: 'sup-1',
@@ -3857,7 +4234,9 @@ export function getInitialEmployeesForActivity(mode?: BusinessActivityMode): Emp
     mode === 'beauty_salon' && resolveActiveSalonGenderMode() === 'women_salon';
 
   const firstRoleName =
-    mode === 'gym_fitness' || mode === 'general_commercial'
+    mode === 'general_commercial'
+      ? 'أ/ أحمد فؤاد الشناوي (مسؤول مبيعات التجزئة العامة)'
+      : mode === 'gym_fitness'
       ? 'كابتن أحمد فؤاد الشناوي (مدرب شخصي PT)'
       : mode === 'patisserie_sweets'
       ? 'الشيف أحمد فؤاد الشناوي (ماستر شيف حلواني شرقي وغربي)'
@@ -3882,7 +4261,9 @@ export function getInitialEmployeesForActivity(mode?: BusinessActivityMode): Emp
       : 'الشيف أحمد فؤاد الشناوي';
 
   const cashierDisplay =
-    mode === 'gym_fitness' || mode === 'general_commercial'
+    mode === 'general_commercial'
+      ? 'كريم عاشور (كاشير التجزئة العامة)'
+      : mode === 'gym_fitness'
       ? 'كريم عاشور (استقبال الجيم)'
       : mode === 'patisserie_sweets'
       ? 'كريم عاشور (كاشير وميزان الحلواني)'
@@ -4017,7 +4398,34 @@ export function getInitialWholesaleForActivity(mode?: BusinessActivityMode): Who
     ];
   }
 
-  if (mode === 'gym_fitness' || mode === 'general_commercial') {
+    if (mode === 'general_commercial') {
+    return [
+      {
+        id: 'ws-1',
+        businessName: 'مطعم دار الشرف للمأكولات الشرقية (توريد أدوات مطبخ وأجهزة)',
+        contactPerson: 'أ/ كريم المنصوري',
+        phone: '+20 100 882 1199',
+        address: 'القاهرة - المعادي',
+        balanceDue: 9500,
+        creditLimit: 40000,
+        discountRate: 10,
+        lastOrderDate: '2026-09-24',
+      },
+      {
+        id: 'ws-2',
+        businessName: 'فندق ليالي الشرق للأفراح (تجهيز أطقم ضيافة وحمام)',
+        contactPerson: 'أ/ رانيا حسن',
+        phone: '+20 112 449 8833',
+        address: 'القاهرة - الزمالك',
+        balanceDue: 0,
+        creditLimit: 60000,
+        discountRate: 5,
+        lastOrderDate: '2026-09-18',
+      },
+    ];
+  }
+
+if (mode === 'gym_fitness') {
     return [
       {
         id: 'ws-1',
@@ -4480,7 +4888,7 @@ export function getInitialTablesForActivity(
 }
 
 export function getInitialDriversForActivity(mode?: BusinessActivityMode): DeliveryDriver[] {
-  if (mode === 'gym_fitness' || mode === 'general_commercial' || mode === 'beauty_salon') {
+  if (mode === 'gym_fitness' || mode === 'beauty_salon') {
     return [];
   }
   if (!mode || mode === 'restaurant_cafe') {
@@ -4504,7 +4912,7 @@ export function getInitialDeliveryCustomersForActivity(
   if (!mode || mode === 'restaurant_cafe') {
     return INITIAL_DELIVERY_CUSTOMERS;
   }
-  if (mode === 'gym_fitness' || mode === 'general_commercial') {
+  if (mode === 'gym_fitness') {
     return [];
   }
   const prods = getInitialProductsForActivity(mode, salonGender);
@@ -4572,6 +4980,7 @@ export function getInitialZReportsForActivity(
   );
   const memoBySector: Record<string, string> = {
     gym_fitness: 'مصاريف مياه معدنية ومناديل تعقيم وأدوات نظافة للاستقبال',
+    general_commercial: 'مصاريف أكياس تغليف وبكر ريسيت وصيانة أرفف المعرض',
     electrical_hardware: 'مصاريف أكياس تغليف وشريط لحام وتوصيل طلبية سريعة',
     supermarket: 'مصاريف أكياس كاشير وبكر ريسيت ومستلزمات نظافة',
     retail_fashion: 'مصاريف أكياس براند و شماعات ومستلزمات تغليف',
@@ -4627,6 +5036,7 @@ export function getInitialAuditLogsForActivity(
 
   const expenseMemoBySector: Record<string, string> = {
     gym_fitness: 'شراء عبوات مطهر ومناديل تعقيم وأكواب مياه للاشتراكات',
+    general_commercial: 'شراء بكر ريسيت حراري وأكياس تغليف المبيعات',
     electrical_hardware: 'شراء بكر شريط لحام ومستلزمات تغليف شحنات المقاولين',
     supermarket: 'شراء بكر ريسيت حراري وأكياس كاشير سريعة',
     retail_fashion: 'شراء أكياس تغليف مطبوعة واستيكرات باركود',

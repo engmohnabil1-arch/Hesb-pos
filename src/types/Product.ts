@@ -21,7 +21,8 @@ export type GeneralSubActivityType =
   | 'perfumery'
   | 'produce_market'
   | 'beauty_salon'
-  | 'patisserie_sweets';
+  | 'patisserie_sweets'
+  | 'general_commercial';
 
 export type SalonGenderMode = 'men_barber' | 'women_salon' | 'both';
 

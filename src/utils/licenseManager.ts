@@ -296,7 +296,7 @@ export const ACTIVITY_ARABIC_NAMES: Record<BusinessActivityMode, string> = {
   perfumery: 'محل برفانات وعطور تركيب وبخور',
   produce_market: 'محل خضار وفاكهة وطازج وأوزان',
   beauty_salon: 'كوافير حريمي ورجالي وبيوتي سنتر',
-  general_commercial: 'جيم ونادي صحي واشتراكات',
+  general_commercial: 'تجاري عام وتجزئة عامة',
   both: 'مطعم ومشويات وتيك أواي',
 };
 
@@ -1028,11 +1028,7 @@ export function getSavedLicenseState(
   // back as a *restaurant* record: the activation looked successful and then the licence
   // silently vanished on next launch. It now resolves to the gym record it actually bills as.
   const normalizedTarget: BusinessActivityMode | undefined =
-    targetActivity === 'general_commercial'
-      ? 'gym_fitness'
-      : targetActivity === 'both'
-        ? 'restaurant_cafe'
-        : targetActivity;
+    targetActivity === 'both' ? 'restaurant_cafe' : targetActivity;
   // LICENSING (audit 2.8): `general_commercial` and `both` used to be signed with the gym/restaurant
   // codes, and this function folds them onto those sectors. They now have their own codes (GCM/BTH),
   // so both spellings must resolve to the same sector or a freshly issued licence would look like
@@ -1042,7 +1038,7 @@ export function getSavedLicenseState(
     if (!issued) return false;
     if (issued === wanted) return true;
     const fold = (a: BusinessActivityMode): BusinessActivityMode =>
-      a === 'general_commercial' ? 'gym_fitness' : a === 'both' ? 'restaurant_cafe' : a;
+      a === 'both' ? 'restaurant_cafe' : a;
     return fold(issued) === fold(wanted);
   };
 

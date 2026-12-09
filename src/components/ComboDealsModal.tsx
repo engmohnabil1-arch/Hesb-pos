@@ -152,7 +152,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
     const isPerfumery = businessType === 'perfumery';
     const isElectrical = businessType === 'electrical_hardware';
     const isBookstore = businessType === 'bookstore_stationary';
-    const isGym = businessType === 'gym_fitness' || businessType === 'general_commercial';
+    const isGym = businessType === 'gym_fitness';
+    const isGeneralCommercial = businessType === 'general_commercial';
     const isRoastery = businessType === 'coffee_mill_only';
 
     return [
@@ -172,6 +173,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           ? 'خصم خاص لتوريدات التشطيبات والكميات'
           : isBookstore
           ? 'خصم موسم الدراسة والكتب الخارجية'
+          : isGeneralCommercial
+          ? 'خصم موسمي على الأصناف المختارة'
           : isGym
           ? 'خصم الاشتراك الصباحي وتجديد العضويات'
           : isRoastery
@@ -199,6 +202,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           ? 'خصم نقدي خاص للمهندسين والمقاولين'
           : isBookstore
           ? 'خصم تصوير المذكرات والكميات للطلاب'
+          : isGeneralCommercial
+          ? 'عرض نهاية الأسبوع (خصم على أصناف مختارة)'
           : isGym
           ? 'عرض الصحاب (خصم باقات الـ VIP والـ PT)'
           : isRoastery
@@ -342,7 +347,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
     const isPerfumery = businessType === 'perfumery';
     const isElectrical = businessType === 'electrical_hardware';
     const isBookstore = businessType === 'bookstore_stationary';
-    const isGym = businessType === 'gym_fitness' || businessType === 'general_commercial';
+    const isGym = businessType === 'gym_fitness';
+    const isGeneralCommercial = businessType === 'general_commercial';
     const isRoastery = businessType === 'coffee_mill_only';
 
     const list = [
@@ -363,6 +369,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           ? 'باقة تأسيس الكهرباء والتشطيب (صنفين بخصم خاص)'
           : isBookstore
           ? 'باقة الدراسة والمكتبة المتكاملة'
+          : isGeneralCommercial
+          ? 'باقة الهدايا (صنفان بخصم خاص)'
           : isGym
           ? 'باقة البطل (اشتراك + مكمل / جلسة InBody)'
           : isRoastery
@@ -406,6 +414,8 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           ? 'باقة المقاول والتشطيب الشاملة (3 أصناف)'
           : isBookstore
           ? 'شنطة الأدوات المكتبية والمدرسية الشاملة (3 أصناف)'
+          : isGeneralCommercial
+          ? 'بوكس التوفير العائلي (3 أصناف)'
           : isGym
           ? 'باقة اللياقة الشاملة VIP (3 خدمات/منتجات)'
           : isRoastery

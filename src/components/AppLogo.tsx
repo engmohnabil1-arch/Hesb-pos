@@ -225,15 +225,23 @@ export const BUSINESS_ACTIVITY_MODES: BusinessModeOption[] = [
     borderHex: '#FBCFE8',
     textHex: '#BE185D',
   },
+  {
+    id: 'general_commercial',
+    titleAr: 'تجاري عام وتجزئة عامة',
+    shortTitleAr: 'تجاري عام وتجزئة',
+    subtitleAr: 'أجهزة منزلية وأدوات مطبخ وعدد ومستلزمات منزلية، بيع بالباركود وضمان وكيل',
+    badgeColor: 'indigo',
+    themeNameAr: 'تجاري عام وتجزئة عامة',
+    primaryHex: '#4338CA',
+    secondaryHex: '#4F46E5',
+    canvasHex: '#F4F4F2',
+    tintHex: '#EEF2FF',
+    borderHex: '#C7D2FE',
+    textHex: '#4338CA',
+  },
 ];
 
 export const getActivityThemeConfig = (mode?: BusinessActivityMode): BusinessModeOption => {
-  if (mode === 'general_commercial') {
-    return (
-      BUSINESS_ACTIVITY_MODES.find((m) => m.id === 'gym_fitness') ||
-      BUSINESS_ACTIVITY_MODES[0]
-    );
-  }
   return (
     BUSINESS_ACTIVITY_MODES.find((m) => m.id === mode) || BUSINESS_ACTIVITY_MODES[0]
   );

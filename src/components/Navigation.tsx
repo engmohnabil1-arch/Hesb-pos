@@ -118,13 +118,14 @@ export const Navigation: React.FC<NavigationProps> = ({
 
   const showDelivery =
     businessType !== 'gym_fitness' &&
-    businessType !== 'beauty_salon' &&
-    businessType !== 'general_commercial';
+    businessType !== 'beauty_salon';
 
   const posLabel = isEn
     ? 'Point of Sale'
-    : businessType === 'gym_fitness' || businessType === 'general_commercial'
+    : businessType === 'gym_fitness'
     ? 'نقطة البيع والاشتراكات'
+    : businessType === 'general_commercial'
+    ? 'كاشير التجزئة العامة'
     : businessType === 'patisserie_sweets'
     ? 'كاشير الحلواني والتوزين'
     : businessType === 'perfumery'
@@ -150,7 +151,7 @@ export const Navigation: React.FC<NavigationProps> = ({
 
   const inventoryLabel = isEn
     ? 'Inventory & Stock'
-    : businessType === 'gym_fitness' || businessType === 'general_commercial'
+    : businessType === 'gym_fitness'
     ? 'الباقات والمخزون'
     : businessType === 'patisserie_sweets'
     ? 'الأصناف والصواني والمخزون'

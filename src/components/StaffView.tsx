@@ -214,7 +214,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
   const [shift, setShift] = useState<any>('صباحي (7 ص - 3 م)');
 
   const roleTitles: Record<string, string> =
-    businessType === 'gym_fitness' || businessType === 'general_commercial'
+    businessType === 'general_commercial'
+      ? {
+          head_roaster: 'مشرف مبيعات التجزئة والأجهزة',
+          branch_manager: 'مدير معرض التجزئة العامة',
+          senior_barista: 'بائع ومستشار مبيعات',
+          cashier: 'كاشير التجزئة',
+          accountant: 'محاسب مالي',
+        }
+      : businessType === 'gym_fitness'
       ? {
           head_roaster: 'كابتن لياقة ومدرب شخصي (PT)',
           branch_manager: 'مدير الجيم والنادي الصحي',

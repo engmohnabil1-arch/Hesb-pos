@@ -173,7 +173,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
   const isPerfumery = businessType === 'perfumery';
   const isElectrical = businessType === 'electrical_hardware';
   const isBookstore = businessType === 'bookstore_stationary';
-  const isGym = businessType === 'gym_fitness' || businessType === 'general_commercial';
+  const isGym = businessType === 'gym_fitness';
+  const isGeneralCommercial = businessType === 'general_commercial';
   const isRoastery = businessType === 'coffee_mill_only';
   const isPatisserie = businessType === 'patisserie_sweets';
 
@@ -810,6 +811,8 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                         : '[ فاتورة مكتبة ومركز تصوير وطباعة ]'
                       : isGym
                       ? '[ إيصال اشتراك وخدمات جيم ونادي صحي ]'
+                      : isGeneralCommercial
+                      ? '[ فاتورة تجزئة عامة وأجهزة منزلية ]'
                       : isRoastery
                       ? order.orderType === 'delivery'
                         ? '[ طلب توصيل مخبوزات وفرن طازج ]'

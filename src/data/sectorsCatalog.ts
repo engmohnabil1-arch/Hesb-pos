@@ -29,6 +29,7 @@ export const ALL_12_SECTORS_CATALOG: SectorCatalogItem[] = [
   { id: 'perfumery', code: 'PRF', labelAr: 'برفانات وعطور تركيب', emoji: '🌸', hasKds: false },
   { id: 'produce_market', code: 'VEG', labelAr: 'محل خضار وفاكهة', emoji: '🥬', hasKds: false },
   { id: 'beauty_salon', code: 'SLN', labelAr: 'صالون حلاقة وبيوتي سنتر', emoji: '✂️', hasKds: false },
+  { id: 'general_commercial', code: 'GCM', labelAr: 'تجاري عام وتجزئة', emoji: '🏪', hasKds: false },
 ];
 
 export function getSectorCategoryLabels(
@@ -36,8 +37,15 @@ export function getSectorCategoryLabels(
   salonGenderMode: string = 'men_barber'
 ): Record<CategorySlug, string> {
   switch (businessType) {
-    case 'gym_fitness':
     case 'general_commercial':
+      return {
+        specialty_beans: 'أجهزة منزلية وكهربائية صغيرة',
+        espresso_drinks: 'أدوات مطبخ وحلل وأطقم',
+        cold_signature: 'مستلزمات حمام وتنظيم منزلي',
+        pastries: 'عدد وشنط عدة وأدوات صيانة',
+        gear: 'إضاءة ومشتركات ومستلزمات عامة',
+      };
+    case 'gym_fitness':
       return {
         specialty_beans: 'باقات واشتراكات الجيم',
         espresso_drinks: 'تدريب شخصي PT وتأهيل',
