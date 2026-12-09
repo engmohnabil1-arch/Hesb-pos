@@ -162,26 +162,57 @@ html, body {
     --md-sys-color-on-secondary-container: #F6DDD0;
   }
 
+  /* «دفتر تاجر» — ورق فاتورة (#F6EFE3) + كاراميل (#B46A2B) + زيتوني (#5B6236) + ختم أحمر (#A63D2A) */
   .activity-patisserie_sweets,
   [data-sector="patisserie_sweets"] {
-    --md-sys-color-primary: #A61B46;
+    --md-sys-color-surface: #F6EFE3;
+    --md-sys-color-surface-dim: #EFE3CF;
+    --md-sys-color-surface-container-lowest: #FFFBF2;
+    --md-sys-color-surface-container-low: #F9F2E4;
+    --md-sys-color-surface-container: #F2E8D2;
+    --md-sys-color-surface-container-high: #EADBBE;
+    --md-sys-color-surface-container-highest: #DEC9A4;
+    --md-sys-color-on-surface: #2E2113;
+    --md-sys-color-on-surface-variant: #6E5A3E;
+    --md-sys-color-outline: #B09A73;
+    --md-sys-color-outline-variant: #E4D5B8;
+    --md-sys-color-primary: #B46A2B;
     --md-sys-color-on-primary: #FFFFFF;
-    --md-sys-color-primary-container: #FFD9E2;
-    --md-sys-color-on-primary-container: #3E0017;
-    --md-sys-color-secondary-container: #F7DFE6;
-    --md-sys-color-on-secondary-container: #34131E;
-    --hesba-accent: #BE123C;
-    --hesba-accent-hover: #9F1239;
-    --hesba-accent-on-dark: #FDA4AF;
+    --md-sys-color-primary-container: #F0DFC4;
+    --md-sys-color-on-primary-container: #3A2410;
+    --md-sys-color-secondary-container: #E4E7D2;
+    --md-sys-color-on-secondary-container: #2E3319;
+    --md-sys-color-tertiary-container: #F6DCD2;
+    --md-sys-color-on-tertiary-container: #5A2415;
+    --md-sys-color-error: #A63D2A;
+    --hesba-accent: #B46A2B;
+    --hesba-accent-hover: #8A4E1B;
+    --hesba-accent-on-dark: #E8B04B;
+    --hesba-bean: #5B6236;
+    --hesba-warn: #8A4E1B;
   }
   .dark .activity-patisserie_sweets,
   .dark [data-sector="patisserie_sweets"] {
-    --md-sys-color-primary: #FDA4AF;
-    --md-sys-color-on-primary: #520922;
-    --md-sys-color-primary-container: #741033;
-    --md-sys-color-on-primary-container: #FFD9E2;
-    --md-sys-color-secondary-container: #3D212B;
-    --md-sys-color-on-secondary-container: #FCE0E7;
+    --md-sys-color-surface: #1E1912;
+    --md-sys-color-surface-dim: #171410;
+    --md-sys-color-surface-container-lowest: #262019;
+    --md-sys-color-surface-container-low: #2C251C;
+    --md-sys-color-surface-container: #332B21;
+    --md-sys-color-surface-container-high: #3D3428;
+    --md-sys-color-surface-container-highest: #4A3E2E;
+    --md-sys-color-on-surface: #F1E7D3;
+    --md-sys-color-on-surface-variant: #C9B593;
+    --md-sys-color-outline: #8A7350;
+    --md-sys-color-outline-variant: #3D3428;
+    --md-sys-color-primary: #E8B04B;
+    --md-sys-color-on-primary: #2E1F08;
+    --md-sys-color-primary-container: #4A2E12;
+    --md-sys-color-on-primary-container: #F6EFE3;
+    --md-sys-color-secondary-container: #2E3319;
+    --md-sys-color-on-secondary-container: #DCE3BC;
+    --hesba-accent: #E8B04B;
+    --hesba-accent-hover: #F2C877;
+    --hesba-accent-on-dark: #E8B04B;
   }
 
   .activity-coffee_mill_only,

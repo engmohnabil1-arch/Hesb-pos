@@ -26,6 +26,7 @@ import {
   AppDedicatedMode,
 } from '../types';
 import { normalizeLang } from '../utils/i18n';
+import { getVisibleTabsForRole } from '../utils/tabVisibility';
 import { RealTableIcon } from './DiningTableGraphic';
 import { ModalShell } from './ui/SaasPrimitives';
 
@@ -282,7 +283,7 @@ export const Navigation: React.FC<NavigationProps> = ({
         label: 'حضور الموظفين',
         shortLabel: isEn ? 'Staff' : 'الموظفين',
         icon: Users,
-        show: true,
+        show: Boolean(permissions?.manager?.canViewNetProfits),
         group: 'system',
       },
       {
@@ -290,7 +291,7 @@ export const Navigation: React.FC<NavigationProps> = ({
         label: 'التقارير اليومية',
         shortLabel: isEn ? 'Reports' : 'التقارير',
         icon: BarChart3,
-        show: true,
+        show: Boolean(permissions?.manager?.canViewNetProfits),
         group: 'overview',
       },
     ];
@@ -396,8 +397,19 @@ export const Navigation: React.FC<NavigationProps> = ({
     ];
   }
 
+  const allowedTabs = getVisibleTabsForRole(userRole, {
+    showTables,
+    showDelivery,
+    showKds,
+    cashierCanEditPrices: Boolean(permissions?.cashier?.canEditPrices),
+    managerCanApproveExpenses: permissions?.manager?.canApproveExpenses !== false,
+    managerCanViewNetProfits: Boolean(permissions?.manager?.canViewNetProfits),
+    managerCanEditMenu: Boolean(permissions?.manager?.canEditMenu),
+  });
+
   const visibleTabs = roleTabs.filter((tab) => {
     if (!tab.show) return false;
+    if (!allowedTabs.includes(tab.id)) return false;
     if (dedicatedMode === 'kds') return tab.id === 'kds';
     if (dedicatedMode === 'pos') {
       return (

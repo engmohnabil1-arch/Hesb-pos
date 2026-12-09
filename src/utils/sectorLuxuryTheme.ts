@@ -49,6 +49,8 @@ export interface LuxurySectorTheme {
   text: string;
   icon: string;
   reasonAr: string;
+  /** Optional sector stamp accent (phase 6 Daftar Tager red seal). */
+  stampHex?: string;
 }
 
 export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
@@ -102,19 +104,20 @@ export const sectorColors: Record<LuxurySectorKey, LuxurySectorTheme> = {
     code: 'SWT',
     nameAr: 'حلواني وباتيسري وتورت',
     shortAr: 'حلواني وباتيسري',
-    colorNameAr: 'ياقوتي M3',
-    hex: '#A61B46',
-    onDarkHex: '#FDA4AF',
-    m3Primary: '#A61B46',
-    m3PrimaryContainer: '#FFD9E2',
-    m3OnPrimaryContainer: '#3E0017',
-    m3DarkPrimary: '#FDA4AF',
-    m3DarkPrimaryContainer: '#741033',
-    dot: '#A61B46',
-    bg: 'bg-rose-700',
-    bgSoft: 'bg-rose-50 dark:bg-rose-950/35',
-    border: 'border-rose-200 dark:border-rose-800/60',
-    text: 'text-rose-700 dark:text-rose-300',
+    colorNameAr: 'دفتر تاجر — ورق وكاراميل وزيتوني',
+    hex: '#B46A2B',
+    onDarkHex: '#E8B04B',
+    m3Primary: '#B46A2B',
+    m3PrimaryContainer: '#F6EFE3',
+    m3OnPrimaryContainer: '#3A2410',
+    m3DarkPrimary: '#E8B04B',
+    m3DarkPrimaryContainer: '#4A2E12',
+    stampHex: '#A63D2A',
+    dot: '#B46A2B',
+    bg: 'bg-[#B46A2B]',
+    bgSoft: 'bg-[#F6EFE3] dark:bg-[#2A2118]',
+    border: 'border-[#D9C7A7] dark:border-[#5B6236]/60',
+    text: 'text-[#8A4E1B] dark:text-[#E8B04B]',
     icon: 'SWT',
     reasonAr: 'حلواني شرقي وغربي وتورت وخصم الفارغ',
   },
