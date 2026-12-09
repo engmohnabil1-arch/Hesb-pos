@@ -336,6 +336,22 @@ expect(!posViewSrc.includes('interface PosViewProps'), 'PosViewProps removed fro
 expect(posViewSrc.includes("from './pos/posViewTypes'"), 'PosView imports extracted types');
 expect(posViewSrc.includes('export const PosView'), 'PosView component still exported from PosView.tsx');
 
+
+// --- POS scan wiring extraction fidelity (hook shape + verbatim lookup order) ---
+import { usePosScanWiring } from '../src/components/pos/usePosScanWiring.ts';
+expect(typeof usePosScanWiring === 'function', 'usePosScanWiring is a function');
+const wiringSrc = readFileSync(join(process.cwd(), 'src/components/pos/usePosScanWiring.ts'), 'utf8');
+expect(wiringSrc.includes('const handleSearchKeyDown'), 'search Enter handler lives in the hook');
+expect(wiringSrc.includes('useBarcodeScanner({'), 'hardware scanner wiring lives in the hook');
+expect(wiringSrc.includes('parseScaleBarcodeEan13Fast(rawCode, products, barcodeIndex)'), 'scale-barcode path stays first in Enter handler');
+expect(wiringSrc.includes('findProductByBarcodeOrSku(rawCode, products, barcodeIndex)'), 'exact lookup stays second in Enter handler');
+expect(wiringSrc.indexOf('parseScaleBarcodeEan13Fast(rawCode') < wiringSrc.indexOf('findProductByBarcodeOrSku(rawCode'), 'lookup order preserved (scale before exact)');
+expect(wiringSrc.includes('return { handleSearchKeyDown };'), 'hook returns the Enter handler');
+const posViewAfterScan = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(!posViewAfterScan.includes('const handleSearchKeyDown'), 'Enter handler removed from PosView.tsx');
+expect(posViewAfterScan.includes('usePosScanWiring({'), 'PosView calls the wiring hook');
+expect(posViewAfterScan.includes("from './pos/usePosScanWiring'"), 'PosView imports the wiring hook');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
