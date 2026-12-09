@@ -1,0 +1,10 @@
+const fs = require('fs');
+const v = fs.readFileSync('dist/assets/react-vendor-4QyXaBFt.js', 'utf8');
+console.log('vendor CI assigns:', (v.match(/__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE=/g) || []).length);
+console.log('.useState defs:', (v.match(/\.useState=/g) || []).length);
+console.log('Error 321 refs:', (v.match(/321/g) || []).length);
+const i = v.indexOf('.useState=');
+console.log(JSON.stringify(v.slice(Math.max(0, i - 200), i + 120)));
+const j = v.indexOf('throwInvalidHookError');
+console.log('throwInvalid at', j);
+if (j >= 0) console.log(JSON.stringify(v.slice(j - 100, j + 200)));

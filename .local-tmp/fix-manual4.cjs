@@ -1,0 +1,11 @@
+const fs = require('fs');
+let c = fs.readFileSync('vite.config.ts', 'utf8');
+const start = c.indexOf('manualChunks(');
+const end = c.indexOf('server: {');
+const seg = c.slice(start, end);
+console.log('BAD SEG:', JSON.stringify(seg));
+const fixed = "manualChunks(id: string) {\n            if (id.includes('react')) return 'react-vendor';\n            return undefined;\n          },\n        },\n      },\n    },\n    ";
+c = c.slice(0, start) + fixed + c.slice(end);
+fs.writeFileSync('vite.config.ts', c);
+console.log('fixed');
+console.log(c.slice(c.indexOf('output:'), c.indexOf('output:') + 420));

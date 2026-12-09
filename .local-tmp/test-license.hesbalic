@@ -1,0 +1,8 @@
+{
+  "format": "HESBA_SIGNED_LICENSE_V2",
+  "token": "HSB2.eyJ2IjoyLCJpZCI6IkxJQy0yMDI2MTIwOS0yU1hNIiwic2VyIjoiSFNCLVRFU1QtMDAwMSIsImFjdCI6IlJTVCIsImV4cCI6IjIwMjctMTItMDkiLCJpYXQiOiIyMDI2LTEyLTA5IiwibmFtZSI6IlRlc3QgU3RvcmUifQ.RKDd8PsHF6sTvPCDAkKteqofeV7lahNyX6RfdnSRDkz3-G6g3-e3hxZyw2S_xetZygb8lmIic2hrRvP_mogVCw",
+  "deviceSerial": "HSB-TEST-0001",
+  "activityCode": "RST",
+  "expiresAt": "2027-12-09",
+  "issuedAt": "2026-12-09"
+}

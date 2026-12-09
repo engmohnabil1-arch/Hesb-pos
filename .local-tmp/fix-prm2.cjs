@@ -1,0 +1,18 @@
+const fs = require('fs');
+const f = 'src/components/pos/PartialRefundModal.tsx';
+let s = fs.readFileSync(f, 'utf8');
+const startMarker = 'const [refundQuantities, setRefundQuantities]';
+const a = s.indexOf(startMarker);
+const b = s.indexOf('export function PartialRefundModal');
+console.log('markers', a, b, b - a);
+const block = s.slice(a, b);
+console.log(JSON.stringify(block.slice(0, 200)));
+console.log(JSON.stringify(block.slice(-200)));
+const indented = block.split('\n').map(function(l){ return l.length ? '  ' + l : l; }).join('\n');
+s = s.slice(0, a) + s.slice(b);
+const anchorLine = 'const setActiveComboBadge = props.onActiveComboBadge;';
+const ai = s.indexOf(anchorLine);
+const lineEnd = s.indexOf('\n', ai);
+s = s.slice(0, lineEnd + 1) + '\n  // Partial Refund & Instant Exchange State\n' + indented + s.slice(lineEnd + 1);
+fs.writeFileSync(f, s);
+console.log('done');

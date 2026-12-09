@@ -1,0 +1,13 @@
+const fs = require('fs');
+const pos = fs.readFileSync('dist/assets/PosViewHost-Dx_1SOM-.js', 'utf8');
+const i = pos.indexOf('باسورد المدير لفتح شاشة المرتجع');
+const seg = pos.slice(Math.max(0, i - 1200), i);
+let m;
+const re = /[,;{]([A-Za-z_$][\w$]*) ?= ?\(/g;
+const names = [];
+while ((m = re.exec(seg)) !== null) names.push(m[1]);
+console.log('handler-ish names near:', names.join(', '));
+const j = pos.indexOf('Ji=');
+console.log('Ji def:', j >= 0 ? JSON.stringify(pos.slice(j, j + 200)) : 'not = form');
+const k = pos.indexOf('function Ji');
+console.log('Ji fn:', k >= 0 ? JSON.stringify(pos.slice(k, k + 300)) : 'none');
