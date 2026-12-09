@@ -68,6 +68,7 @@ const OperationsViewsLazy = React.lazy(() => import('./components/OperationsView
 const ManagementViewsLazy = React.lazy(() => import('./components/ManagementViews').then((m) => ({ default: m.ManagementViews })));
 const FinanceViewsLazy = React.lazy(() => import('./components/FinanceViews').then((m) => ({ default: m.FinanceViews })));
 const AdminViewsLazy = React.lazy(() => import('./components/AdminViews').then((m) => ({ default: m.AdminViews })));
+const AppTopBarLazy = React.lazy(() => import('./components/AppTopBar').then((m) => ({ default: m.AppTopBar })));
 import { useAppAuditLog } from './hooks/useAppAuditLog';
 import { useAppPairedDevices } from './hooks/useAppPairedDevices';
 import { useAppBranches } from './hooks/useAppBranches';
@@ -6803,116 +6804,56 @@ export default function App() {
           onSwitchAccount={handleLogoutToLoginScreen}
         />
       )}
-
-      {/* Unified Top Sticky Bar */}
-      <div className="shrink-0 bg-[var(--md-sys-color-surface-container-lowest)] z-40">
-        {!licenseState.isActivated && (
-          <div className="bg-amber-50/90 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold border-b border-amber-200 dark:border-amber-800/60">
-            <div className="flex items-center gap-2">
-              <span className="md3-status-pip pending shrink-0" />
-              <span>
-                وضع العرض والمعاينة فقط: يمكنك استكشاف الواجهات بحرية، ولكن إصدار الفواتير وتقفيل الورديات والحفظ الفعلي يتطلب كود تفعيل رسمي من المطور (م. محمد نبيل: 01151586158).
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsLicenseModalOpen(true)}
-              className="px-3.5 py-1 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-[11px] transition cursor-pointer whitespace-nowrap shrink-0"
-            >
-              إدخال كود التفعيل
-            </button>
-          </div>
-        )}
-        <Header
-          branches={branches}
-          activeBranch={activeBranch}
-          onSelectBranch={setActiveBranch}
-          dialect={dialect}
-          onChangeDialect={setDialect}
-          currency={currency}
-          onChangeCurrency={setCurrency}
-          userRole={userRole}
-          cashierName={cashierName}
-          onRequestSwitchRole={(targetRole) => {
-            if (targetRole === 'admin') {
-              handleOpenAdminLogin();
-            } else {
-              handleSwitchToCashier();
-            }
-          }}
-          onLogout={handleLogoutToLoginScreen}
-          onTakeBreakLock={handleTemporaryBreakLock}
-          onOpenShiftClosing={() => {
-            if (!requireActivatedLicenseForOperation()) return;
-            setIsShiftClosingOpen(true);
-          }}
-          onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
-          onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
-          onOpenCloudModal={() => setIsCloudModalOpen(true)}
-          isCloudConnected={Boolean(cloudUser) || Boolean(webSyncSession && webSyncConnected)}
-          isSyncingCloud={isSyncingCloud}
-          licenseTrialDaysLeft={
-            licenseState.isActivated
-              ? licenseState.licenseDaysLeft
-              : licenseState.trialDaysLeft
-          }
-          isLicenseActivated={licenseState.isActivated}
-          isLicenseLifetime={
-            licenseState.isActivated &&
-            licenseState.expiresAt === null &&
-            licenseState.licenseDaysLeft === null
-          }
-          licenseExpiresAt={licenseState.expiresAt}
-          cafeName={receiptSettings.cafeName}
-          businessType={systemSetup.businessType}
-          onSelectBusinessType={handleSelectBusinessType}
-          softwareBrandId={systemSetup.softwareBrandId}
-          dedicatedMode={dedicatedMode}
-          onOpenDevicesModal={() => setIsDevicesModalOpen(true)}
-          onSyncNow={handleTriggerManualCloudSync}
-          isOnline={isOnline}
-          offlineQueueCount={pendingOutboxCount > 0 ? pendingOutboxCount : !isOnline ? orders.length : 0}
-          onOpenQrMenuModal={(tab) => {
-            setQrMenuModalInitialTab(tab || 'qr_menu');
-            setIsQrMenuModalOpen(true);
-          }}
-          lowStockCount={lowStockCount}
-          activeKdsCount={activeKdsCount}
-          occupiedTablesCount={occupiedTablesCount}
-          activeDeliveriesCount={activeDeliveriesCount}
-          creditCustomersDueCount={
-            wholesaleCustomers.filter((c) => c.balanceDue > 0).length
-          }
-          suppliersDueCount={suppliers.filter((s) => s.balanceDue > 0).length}
-          activeTab={activeTab}
-          onNavigateTab={(tab) => setActiveTab(tab)}
-          colorMode={colorMode}
-          onToggleColorMode={toggleColorMode}
-        />
-
-        {/* Top Navigation Rail (Shown always on POS/Cashier, or on Mobile/Tablet for Back-Office) */}
-        <div className={useManagementSidebar ? 'lg:hidden' : ''}>
-          <Navigation
-            variant="topbar"
-            activeTab={resolvedNavTab}
-            onSelectTab={handleNavTabSelect}
-            dialect={dialect}
-            lowStockCount={lowStockCount}
-            kdsCount={activeKdsCount}
-            userRole={userRole}
-            dedicatedMode={dedicatedMode}
-            occupiedTablesCount={occupiedTablesCount}
-            activeDeliveriesCount={activeDeliveriesCount}
-            kitchenWorkflow={systemSetup.kitchenWorkflow}
-            businessType={systemSetup.businessType}
-            permissions={permissions}
-            onOpenShiftClosing={() => {
-              if (!requireActivatedLicenseForOperation()) return;
-              setIsShiftClosingOpen(true);
-            }}
-          />
-        </div>
-      </div>
+      <AppTopBarLazy
+        licenseState={licenseState}
+        onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
+        branches={branches}
+        activeBranch={activeBranch}
+        onSelectBranch={setActiveBranch}
+        dialect={dialect}
+        onChangeDialect={setDialect}
+        currency={currency}
+        onChangeCurrency={setCurrency}
+        userRole={userRole}
+        onOpenAdminLogin={() => handleOpenAdminLogin()}
+        onSwitchToCashier={() => handleSwitchToCashier()}
+        onLogout={handleLogoutToLoginScreen}
+        onTakeBreakLock={handleTemporaryBreakLock}
+        onRequireActivatedLicense={requireActivatedLicenseForOperation}
+        onOpenShiftClosing={() => setIsShiftClosingOpen(true)}
+        onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
+        onOpenCloudModal={() => setIsCloudModalOpen(true)}
+        colorMode={colorMode}
+        toggleColorMode={toggleColorMode}
+        cashierName={cashierName}
+        receiptSettings={receiptSettings}
+        systemSetup={systemSetup}
+        onSelectBusinessType={handleSelectBusinessType}
+        onOpenDevicesModal={() => setIsDevicesModalOpen(true)}
+        onSyncNow={handleTriggerManualCloudSync}
+        isOnline={isOnline}
+        isSyncingCloud={isSyncingCloud}
+        cloudUser={cloudUser}
+        webSyncSession={webSyncSession}
+        webSyncConnected={webSyncConnected}
+        suppliers={suppliers}
+        wholesaleCustomers={wholesaleCustomers}
+        orders={orders}
+        pendingOutboxCount={pendingOutboxCount}
+        onOpenQrMenuModal={(tab) => setQrMenuModalInitialTab(tab || 'qr_menu')}
+        onOpenQrMenuModalDone={() => setIsQrMenuModalOpen(true)}
+        lowStockCount={lowStockCount}
+        activeKdsCount={activeKdsCount}
+        occupiedTablesCount={occupiedTablesCount}
+        activeDeliveriesCount={activeDeliveriesCount}
+        activeTab={activeTab}
+        resolvedNavTab={resolvedNavTab}
+        dedicatedMode={dedicatedMode}
+        permissions={permissions}
+        useManagementSidebar={useManagementSidebar}
+        onSelectTab={handleNavTabSelect}
+        onNavigateTab={(tab) => setActiveTab(tab)}
+      />
 
       {/* Workspace Body: Enterprise Sidebar (lg+ Back-Office) + Main Viewport */}
       <div className={`flex-1 flex min-h-0 ${activeTab === 'pos' ? 'overflow-hidden' : ''}`}>

@@ -991,6 +991,17 @@ expect(!appSrc43.includes('<ReportsView'), 'reports JSX removed from App');
 expect(!appSrc43.includes('<PermissionsView'), 'permissions JSX removed from App');
 expect(!appSrc43.includes('<AboutSoftwareView'), 'about JSX removed from App');
 
+// --- step 44: app top bar (trial banner + header + mobile nav) extracted into components/AppTopBar (verbatim) ---
+const tbSrc = readFileSync(join(process.cwd(), 'src/components/AppTopBar.tsx'), 'utf8');
+expect(tbSrc.includes('export function AppTopBar'), 'top bar exported');
+expect(tbSrc.includes('<Header'), 'header wired in module');
+expect(tbSrc.includes('<Navigation'), 'navigation wired in module');
+expect(tbSrc.includes('Unified Top Sticky Bar'), 'sticky bar comment preserved');
+const appSrc44 = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(appSrc44.includes("React.lazy(() => import('./components/AppTopBar')"), 'top bar lazy-loaded');
+expect(appSrc44.includes('<AppTopBarLazy'), 'App renders top bar');
+expect(!appSrc44.includes('<Header'), 'header JSX removed from App');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
