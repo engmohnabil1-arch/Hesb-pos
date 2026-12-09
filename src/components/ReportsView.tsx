@@ -51,6 +51,7 @@ import {
 } from '../types';
 import { useReportsEmail } from './reports/useReportsEmail';
 import { useReportsDispatch } from './reports/useReportsDispatch';
+import { useReportsExport } from './reports/useReportsExport';
 import { formatCurrency } from '../utils/formatters';
 import { downloadCsvFile } from '../utils/csv';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
@@ -798,54 +799,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     setEmailSentToast,
   });
 
-  // Export Comprehensive CSV / Excel (Enterprise Standard)
-  const exportToExcel = () => {
-    const headers = [
-      'رقم البون',
-      'نوع الطلب (القناة)',
-      'الحالة',
-      'الوقت والتاريخ',
-      'الفرع',
-      'الكاشير',
-      'طريقة الدفع',
-      'المجموع قبل الضريبة',
-      'ضريبة القيمة المضافة 14%',
-      'رسوم التوصيل',
-      'الخصم',
-      'الإجمالي الصافي بالجنيه',
-    ];
-
-    const rows = filteredOrders.map((o) => {
-      const channelName =
-        o.orderType === 'dine_in'
-          ? 'صالة (Dine-In)'
-          : o.orderType === 'delivery'
-          ? 'دليفري (Delivery)'
-          : 'تيك أواي (Takeaway)';
-      const effectiveTotal =
-        o.status === 'refunded' ? o.total : getEffectiveOrderTotal(o);
-      return [
-        o.orderNumber,
-        channelName,
-        o.status === 'refunded' ? 'ملغي/مسترجع' : 'مكتمل',
-        o.timestamp,
-        o.branch,
-        o.cashierName,
-        o.paymentMethod,
-        o.subtotal.toFixed(2),
-        getEffectiveOrderTax(o).toFixed(2),
-        (o.deliveryDetails?.deliveryFee || 0).toFixed(2),
-        o.discountAmount.toFixed(2),
-        effectiveTotal.toFixed(2),
-      ];
-    });
-
-    downloadCsvFile(
-      `royal_pos_report_${new Date().toISOString().split('T')[0]}.csv`,
-      headers,
-      rows
-    );
-  };
+  const { exportToExcel } = useReportsExport({ filteredOrders });
 
   return (
     <div className="space-y-4">

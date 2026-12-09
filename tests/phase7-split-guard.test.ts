@@ -1060,6 +1060,15 @@ const repSrc50 = readFileSync(join(process.cwd(), 'src/components/ReportsView.ts
 expect(repSrc50.includes('useReportsDispatch({'), 'ReportsView calls dispatch hook');
 expect(!repSrc50.includes('const handleDispatchAlertEmail = async'), 'inline dispatch removed from ReportsView');
 
+// --- step 51: reports CSV export extracted into reports/useReportsExport hook (verbatim) ---
+const rxSrc = readFileSync(join(process.cwd(), 'src/components/reports/useReportsExport.ts'), 'utf8');
+expect(rxSrc.includes('export function useReportsExport'), 'export hook exported');
+expect(rxSrc.includes('exportToExcel'), 'export handler preserved in hook');
+expect(rxSrc.includes('downloadCsvFile'), 'csv download preserved in hook');
+const repSrc51 = readFileSync(join(process.cwd(), 'src/components/ReportsView.tsx'), 'utf8');
+expect(repSrc51.includes('useReportsExport({ filteredOrders })'), 'ReportsView calls export hook');
+expect(!repSrc51.includes('const exportToExcel = () => {'), 'inline export removed from ReportsView');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
