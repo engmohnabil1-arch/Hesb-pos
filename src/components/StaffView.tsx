@@ -20,6 +20,7 @@ import {
 import { Employee, Currency, Dialect, BusinessActivityMode } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { downloadCsvFile } from '../utils/csv';
+import { computeEgyptianInsurance } from '../utils/egyptianInsurance';
 import {
   BiometricParsedRecord,
   generateSampleZktecoDatContent,
@@ -378,7 +379,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
       'عمولة الطلبات',
       'المكافآت',
       'السلف المسحوبة',
-      'الخصومات والتأمين',
+      'الجزاءات',
+      'التأمينات (حصة العامل 11%)',
+      'حصة صاحب العمل (18.75%)',
       'صافي المستحق للصرف',
       'حالة الصرف',
     ];
@@ -393,7 +396,9 @@ export const StaffView: React.FC<StaffViewProps> = ({
         p.ordersCommission,
         p.totalBonuses,
         p.totalAdvances,
-        p.totalPenalties + p.socialInsurance,
+        p.totalPenalties,
+        p.socialInsurance,
+        p.employerInsuranceShare,
         p.netPayable,
         isPaid,
       ];
@@ -420,7 +425,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
 
     // Performance commission: 2 EGP per handled order
     const ordersCommission = Math.round((emp.monthlyOrdersHandled || 0) * 2);
-    const socialInsurance = Math.round(emp.baseSalary * 0.05);
+    const insurance = computeEgyptianInsurance(emp.baseSalary);
+    const socialInsurance = insurance.employeeShare;
     const netPayable = Math.max(
       0,
       emp.baseSalary +
@@ -437,6 +443,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
       totalPenalties,
       ordersCommission,
       socialInsurance,
+      employerInsuranceShare: insurance.employerShare,
+      insurableWage: insurance.insurableWage,
       netPayable,
       empAdjs,
     };
@@ -1424,9 +1432,15 @@ export const StaffView: React.FC<StaffViewProps> = ({
                     </span>
                   </div>
                   <div className="flex justify-between text-[var(--md-sys-color-on-error-container)] dark:text-[var(--md-sys-color-on-error-container)] font-semibold">
-                    <span>الجزاءات + التأمينات (5%)</span>
+                    <span>الجزاءات + التأمينات (حصة العامل 11% من الأجر التأميني)</span>
                     <span className="font-mono tabular-nums font-bold">
                       -{formatCurrency(p.totalPenalties + p.socialInsurance, currency, dialect)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-[var(--md-sys-color-on-surface-variant)] text-xs">
+                    <span>حصة صاحب العمل في التأمينات (18.75% — مصروف على المنشأة، لا يُخصم من المرتب)</span>
+                    <span className="font-mono tabular-nums">
+                      (الأجر التأميني {formatCurrency(p.insurableWage, currency, dialect)} ← {formatCurrency(p.employerInsuranceShare, currency, dialect)})
                     </span>
                   </div>
                   <div className="flex justify-between font-extrabold text-[var(--md-sys-color-on-surface)] text-sm pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
