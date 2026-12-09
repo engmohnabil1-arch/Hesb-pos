@@ -561,6 +561,49 @@ expect(!serverAfterMenu.includes('const handleMenuImagesParse = async'), 'handle
 expect(serverAfterMenu.includes("from './server/menuImagesParse.ts'"), 'server imports the handler');
 expect(serverAfterMenu.includes('rateLimitMenuParse, handleMenuImagesParse'), 'routes still use the handler');
 
+
+// --- E-invoice routes extraction fidelity (health shape + validation rejects) ---
+import { registerEinvoiceRoutes } from '../server/einvoiceRoutes.ts';
+expect(typeof registerEinvoiceRoutes === 'function', 'registerEinvoiceRoutes is a function');
+type CapturedRoute = { method: string; path: string; handler: (req: never, res: never) => unknown };
+const capturedEinvoice: CapturedRoute[] = [];
+const fakeEinvoiceApp = {
+  get(path: string, handler: CapturedRoute['handler']) { capturedEinvoice.push({ method: 'GET', path, handler }); },
+  post(path: string, handler: CapturedRoute['handler']) { capturedEinvoice.push({ method: 'POST', path, handler }); },
+} as never;
+registerEinvoiceRoutes(fakeEinvoiceApp);
+expect(capturedEinvoice.length === 3, 'three einvoice routes registered');
+expect(capturedEinvoice.map(r => r.method + ' ' + r.path).join('|') === 'GET /api/einvoice/health|POST /api/einvoice/zatca/submit|POST /api/einvoice/eta/submit', 'route paths/order preserved');
+type EinvRes = { statusCode: number; body: Record<string, unknown> | null; headers: Record<string, string>; status: (c: number) => EinvRes; json: (b: never) => EinvRes; setHeader: (k: string, v: string) => void };
+const makeEinvRes = (): EinvRes => { const r: EinvRes = { statusCode: 0, body: null, headers: {}, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b as never; return this; }, setHeader(k, v) { this.headers[k] = v; } }; return r; };
+const healthRes = makeEinvRes();
+await capturedEinvoice[0].handler({} as never, healthRes as never);
+expect(healthRes.body?.ok === true && typeof healthRes.body?.zatcaEnv === 'string' && typeof healthRes.body?.etaEnv === 'string', 'health reports envs');
+expect(healthRes.headers['Cache-Control'] === 'no-store', 'health is no-store');
+const zatcaEmptyRes = makeEinvRes();
+await capturedEinvoice[1].handler({ body: {} } as never, zatcaEmptyRes as never);
+expect(zatcaEmptyRes.statusCode === 400 && zatcaEmptyRes.body?.status === 'rejected', 'zatca missing fields rejected 400');
+const zatcaNoCsidRes = makeEinvRes();
+await capturedEinvoice[1].handler({ body: { uuid: 'u1', invoiceHashBase64: 'aGFzaA==', xmlBase64: 'PHhtbD4=' } } as never, zatcaNoCsidRes as never);
+expect(zatcaNoCsidRes.statusCode === 412 && zatcaNoCsidRes.body?.code === 'ZATCA_CSID_MISSING', 'zatca missing CSID -> 412 retry');
+const etaEmptyRes = makeEinvRes();
+await capturedEinvoice[2].handler({ body: {} } as never, etaEmptyRes as never);
+expect(etaEmptyRes.statusCode === 412 && etaEmptyRes.body?.code === 'ETA_CREDENTIALS_MISSING', 'eta missing credentials -> 412 retry (checked before payload)');
+// With credentials planted (fake values, no network reached before signature check): missing USB signature still fails closed.
+const savedEtaId = process.env.ETA_CLIENT_ID; const savedEtaSecret = process.env.ETA_CLIENT_SECRET;
+process.env.ETA_CLIENT_ID = 'test-id'; process.env.ETA_CLIENT_SECRET = 'test-secret';
+const etaNoSigRes = makeEinvRes();
+await capturedEinvoice[2].handler({ body: { receiptPayload: { id: 'r1' } } } as never, etaNoSigRes as never);
+expect(etaNoSigRes.body?.code === 'ETA_USB_SIGNATURE_MISSING', 'eta missing USB signature fails closed');
+if (savedEtaId !== undefined) process.env.ETA_CLIENT_ID = savedEtaId; else delete process.env.ETA_CLIENT_ID;
+if (savedEtaSecret !== undefined) process.env.ETA_CLIENT_SECRET = savedEtaSecret; else delete process.env.ETA_CLIENT_SECRET;
+const einvSrc = readFileSync(join(process.cwd(), 'server/einvoiceRoutes.ts'), 'utf8');
+expect(einvSrc.includes('export function registerEinvoiceRoutes'), 'register fn exported');
+const serverAfterEinv = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterEinv.includes("app.post('/api/einvoice/zatca/submit'"), 'zatca route removed from server.ts');
+expect(serverAfterEinv.includes('registerEinvoiceRoutes(app);'), 'server registers einvoice module');
+expect(serverAfterEinv.includes("from './server/einvoiceRoutes.ts'"), 'server imports einvoice module');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
