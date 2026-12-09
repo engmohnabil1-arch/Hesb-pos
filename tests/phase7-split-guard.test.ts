@@ -882,6 +882,25 @@ expect(posSrc36.includes('onRestoreHeldOrder={handleRestoreHeldOrder}'), 'restor
 expect(posSrc36.includes('const [isMoreToolsOpen, setIsMoreToolsOpen]'), 'tools open state stays in PosView');
 expect(posSrc36.includes('const [showHeldOrdersModal, setShowHeldOrdersModal]'), 'held open state stays in PosView');
 
+// --- step 37: sector hub panel + salon stylist strip extracted into pos/SectorHubPanel (verbatim) ---
+const hubSrc37 = readFileSync(join(process.cwd(), 'src/components/pos/SectorHubPanel.tsx'), 'utf8');
+expect(hubSrc37.includes('export function SectorHubPanel'), 'sector hub panel exported');
+expect(hubSrc37.includes('export function SalonStylistStrip'), 'salon strip exported');
+expect(hubSrc37.includes('لوحة خدمات وأدوات النشاط التخصصي'), 'hub header preserved');
+expect(hubSrc37.includes('حجوزات العرسان والعربون'), 'salon bookings label preserved');
+expect(hubSrc37.includes('عمولات الكراسي'), 'commission button preserved');
+expect(hubSrc37.includes('if (!isSpecialHubOpen || !hasSpecialSectorHub) return null;'), 'hub closed renders nothing');
+expect(hubSrc37.includes('if (!isVisible) return null;'), 'strip hidden renders nothing');
+const posSrc37 = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(!posSrc37.includes('لوحة خدمات وأدوات النشاط التخصصي'), 'hub JSX removed from PosView');
+expect(!posSrc37.includes("businessType === 'beauty_salon' && (() => {"), 'salon IIFE removed from PosView');
+expect(posSrc37.includes("React.lazy(() => import('./pos/SectorHubPanel')"), 'hub module lazy-loaded');
+expect(posSrc37.includes('<SectorHubPanelLazy'), 'PosView renders hub panel');
+expect(posSrc37.includes('<SalonStylistStripLazy'), 'PosView renders salon strip');
+expect(posSrc37.includes('const handleAddQuickItemToCart = (params: {'), 'quick-item handler stays in PosView');
+expect(posSrc37.includes('costEstimated: true'), 'unknown-cost flag preserved in quick item');
+expect(posSrc37.includes('onOpenBookings={() => setIsSalonBookingsModalOpen(true)}'), 'bookings opener wired through');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);

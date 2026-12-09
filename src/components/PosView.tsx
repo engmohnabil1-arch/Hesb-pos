@@ -96,6 +96,8 @@ const SalonCommissionModalLazy = React.lazy(() => import('./pos/SalonCommissionM
 const VariantPickerModalLazy = React.lazy(() => import('./pos/VariantPickerModal').then((m) => ({ default: m.VariantPickerModal })));
 const CashierToolsMenuLazy = React.lazy(() => import('./pos/CashierToolsModals').then((m) => ({ default: m.CashierToolsMenu })));
 const HeldOrdersModalLazy = React.lazy(() => import('./pos/CashierToolsModals').then((m) => ({ default: m.HeldOrdersModal })));
+const SectorHubPanelLazy = React.lazy(() => import('./pos/SectorHubPanel').then((m) => ({ default: m.SectorHubPanel })));
+const SalonStylistStripLazy = React.lazy(() => import('./pos/SectorHubPanel').then((m) => ({ default: m.SalonStylistStrip })));
 const PartialRefundModalLazy = React.lazy(() => import('./pos/PartialRefundModal').then((m) => ({ default: m.PartialRefundModal })));
 import { Cart } from './pos/Cart';
 import { Payment } from './pos/Payment';
@@ -1226,6 +1228,47 @@ export const PosView: React.FC<PosViewProps> = ({
       return;
     }
     addToCart(product, customQty);
+  };
+
+  // Quick custom item (patisserie/gym/... hubs): builds a throwaway product
+  // with an explicitly unknown cost — never a silently guessed fake margin.
+  const handleAddQuickItemToCart = (params: {
+    nameAr: string;
+    price: number;
+    unit?: string;
+    notes?: string;
+    customerName?: string;
+    customerPhone?: string;
+  }) => {
+    const { nameAr, price, unit, notes, customerName: cName, customerPhone: cPhone } = params;
+    const customProd: Product = {
+      id: shortId('swt-custom'),
+      sku: codeId('SWT'),
+      barcode: `22${Date.now().toString().slice(-10)}`,
+      nameAr,
+      nameEg: nameAr,
+      nameEn: nameAr,
+      price,
+      unit: unit || 'قطعة',
+      category: 'specialty_beans',
+      cost: 0, // تكلفة غير محسوبة بعد — لا تخمين صامت
+      costEstimated: true,
+      costSource: 'quick_item',
+      stock: 999,
+      imageUrl: '',
+      lowStockThreshold: 1,
+    };
+    setCart((prev) => [
+      ...prev,
+      {
+        product: customProd,
+        quantity: 1,
+        price,
+        notes,
+      },
+    ]);
+    if (cName) setCustomerName(cName);
+    if (cPhone) setCustomerPhone(cPhone);
   };
 
   const handleConfirmVariantPicker = () => {
@@ -2530,201 +2573,43 @@ export const PosView: React.FC<PosViewProps> = ({
 
       {/* LEFT SIDE (RTL Col 2): Products Catalog & Categories Workspace (7-8 cols) */}
       <div className={`lg:order-1 lg:col-span-7 xl:col-span-8 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${mobilePosTab === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
-        {isSpecialHubOpen &&
-          hasSpecialSectorHub && (
-          <div className="shrink-0 max-h-[45%] overflow-y-auto">
-            <div className="flex items-center justify-between px-4 py-2.5 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] text-xs font-bold border border-[var(--md-sys-color-outline-variant)] mb-2">
-              <div className="flex items-center gap-2">
-                <SlidersHorizontal className="h-4 w-4 text-[var(--md-sys-color-primary)]" />
-                <span>لوحة خدمات وأدوات النشاط التخصصي</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsSpecialHubOpen(false)}
-                className="text-xs font-bold text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)] hover:opacity-90 px-3 py-1.5 rounded-full hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error-container)]/40 cursor-pointer flex items-center gap-1 transition-colors"
-              >
-                <X className="h-3.5 w-3.5" />
-                <span>إغلاق اللوحة</span>
-              </button>
-            </div>
+        {/* Sector special hub panel (extracted: pos/SectorHubPanel) */}
+        <React.Suspense fallback={null}>
+          <SectorHubPanelLazy
+            isOpen={isSpecialHubOpen}
+            hasSpecialSectorHub={hasSpecialSectorHub}
+            onClose={() => setIsSpecialHubOpen(false)}
+            businessType={businessType}
+            currentBranch={currentBranch}
+            products={products}
+            salonGenderMode={salonGenderMode}
+            userRole={userRole}
+            canViewProfits={userRole !== 'cashier' || Boolean(permissions?.cashier?.canViewProfits)}
+            canViewCustomerDatabase={canCashierViewCustomerDb}
+            onAddQuickItemToCart={handleAddQuickItemToCart}
+            onApplyBakeryHappyHourDiscount={(discPct) => {
+              setDiscountPercent(discPct);
+              grantManagerDiscountUnlock();
+              setActiveComboBadge(`خصم المخبوزات المسائي التلقائي (-${discPct}%)`);
+            }}
+          />
+        </React.Suspense>
 
-            <div className="mt-2 space-y-3">
-              {businessType === 'patisserie_sweets' && (
-                <PatisserieStudioHub
-                  storeName={currentBranch.name}
-                  products={products}
-                  businessType={businessType}
-                  salonGenderMode={salonGenderMode}
-                  canViewProfits={
-                    userRole !== 'cashier' || Boolean(permissions?.cashier?.canViewProfits)
-                  }
-                  onAddQuickItemToCart={({
-                    nameAr,
-                    price,
-                    unit,
-                    notes,
-                    customerName: cName,
-                    customerPhone: cPhone,
-                  }) => {
-                    const customProd: Product = {
-                      id: shortId('swt-custom'),
-                      sku: codeId('SWT'),
-                      barcode: `22${Date.now().toString().slice(-10)}`,
-                      nameAr,
-                      nameEg: nameAr,
-                      nameEn: nameAr,
-                      category: 'specialty_beans',
-                      price,
-                      cost: 0, // تكلفة غير محسوبة بعد — لا تخمين صامت
-                      costEstimated: true,
-                      costSource: 'quick_item',
-                      stock: 999,
-                      unit,
-                      imageUrl: '',
-                      lowStockThreshold: 1,
-                    };
-                    setCart((prev) => [
-                      ...prev,
-                      {
-                        product: customProd,
-                        quantity: 1,
-                        notes,
-                      },
-                    ]);
-                    if (cName) setCustomerName(cName);
-                    if (cPhone) setCustomerPhone(cPhone);
-                  }}
-                  onApplyBakeryHappyHourDiscount={(discPct) => {
-                    setDiscountPercent(discPct);
-                    grantManagerDiscountUnlock();
-                    setActiveComboBadge(`خصم المخبوزات المسائي التلقائي (-${discPct}%)`);
-                  }}
-                />
-              )}
 
-              {(businessType === 'gym_fitness' ||
-                businessType === 'electrical_hardware' ||
-                businessType === 'bookstore_stationary' ||
-                businessType === 'perfumery' ||
-                businessType === 'general_commercial') && (
-                <GeneralCommercialHub
-                  storeName={currentBranch.name}
-                  products={products}
-                  businessType={businessType}
-                  salonGenderMode={salonGenderMode}
-                  userRole={userRole}
-                  canViewCustomerDatabase={canCashierViewCustomerDb}
-                  onAddQuickItemToCart={({
-                    nameAr,
-                    price,
-                    unit,
-                    notes,
-                    customerName: cName,
-                    customerPhone: cPhone,
-                  }) => {
-                    const customProd: Product = {
-                      id: `gen-custom-${Date.now()}`,
-                      sku: `GEN-${Math.floor(1000 + Math.random() * 9000)}`,
-                      barcode: `${Date.now()}`.slice(-8),
-                      nameAr,
-                      nameEg: nameAr,
-                      nameEn: nameAr,
-                      category: 'specialty_beans',
-                      price,
-                      cost: 0, // تكلفة غير محسوبة بعد — لا تخمين صامت
-                      costEstimated: true,
-                      costSource: 'quick_item',
-                      stock: 999,
-                      unit,
-                      imageUrl: '',
-                      lowStockThreshold: 1,
-                    };
-                    setCart((prev) => [
-                      ...prev,
-                      {
-                        product: customProd,
-                        quantity: 1,
-                        notes,
-                      },
-                    ]);
-                    if (cName) setCustomerName(cName);
-                    if (cPhone) setCustomerPhone(cPhone);
-                  }}
-                />
-              )}
-            </div>
-          </div>
-        )}
+        {/* Beauty salon stylist strip (extracted: pos/SectorHubPanel) */}
+        <SalonStylistStripLazy
+          isVisible={businessType === 'beauty_salon'}
+          salonGenderMode={salonGenderMode}
+          womenStylistChairs={womenStylistChairs}
+          menBarberChairs={menBarberChairs}
+          activeSalonStylist={activeSalonStylist}
+          onSelectStylist={setActiveSalonStylist}
+          salonAppointments={salonAppointments}
+          userRole={userRole}
+          onOpenBookings={() => setIsSalonBookingsModalOpen(true)}
+          onOpenCommission={() => setIsSalonCommissionModalOpen(true)}
+        />
 
-        {businessType === 'beauty_salon' && (() => {
-          const isEffectiveWomen = salonGenderMode === 'women_salon';
-          const chairsList = isEffectiveWomen ? womenStylistChairs : menBarberChairs;
-          const pendingBookingsCount = salonAppointments.filter((b) => {
-            if (b.status === 'completed') return false;
-            return b.genderSection === salonGenderMode;
-          }).length;
-
-          return (
-            <div className="shrink-0 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-2.5 flex flex-col gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                  <span className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)] shrink-0 ml-1 flex items-center gap-1.5">
-                    <Scissors className={`h-4 w-4 ${isEffectiveWomen ? 'text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)]' : 'text-[var(--md-sys-color-primary)]'}`} />
-                    <span>{isEffectiveWomen ? 'المختصة:' : 'الكرسي:'}</span>
-                  </span>
-                  {chairsList.map((chair) => {
-                    const isSelected = activeSalonStylist === chair.id;
-                    return (
-                      <button
-                        key={chair.id}
-                        type="button"
-                        onClick={() => setActiveSalonStylist(chair.id)}
-                        className={`h-9 px-3.5 rounded-full text-xs font-bold transition-colors shrink-0 flex items-center gap-1.5 cursor-pointer border whitespace-nowrap ${
-                          isSelected
-                            ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-[var(--md-sys-color-primary)]/40'
-                            : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
-                        }`}
-                      >
-                        <span>{chair.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setIsSalonBookingsModalOpen(true)}
-                    className="h-9 px-3.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-95"
-                  >
-                    <Calendar className="h-4 w-4" />
-                    <span>
-                      {salonGenderMode === 'men_barber'
-                        ? 'حجوزات العرسان والعربون'
-                        : 'حجوزات العرايس والعربون'}
-                    </span>
-                    {pendingBookingsCount > 0 && (
-                      <span className="px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[11px] font-mono tabular-nums font-bold">
-                        {pendingBookingsCount}
-                      </span>
-                    )}
-                  </button>
-
-                  {userRole === 'admin' && (
-                    <button
-                      type="button"
-                      onClick={() => setIsSalonCommissionModalOpen(true)}
-                      className="h-9 px-3.5 rounded-full text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] whitespace-nowrap"
-                    >
-                      <Coins className="h-4 w-4 text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]" />
-                      <span>عمولات الكراسي</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          );
-        })()}
 
         <ProductGrid
           products={filteredProducts}
