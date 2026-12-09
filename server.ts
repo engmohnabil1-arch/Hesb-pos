@@ -22,6 +22,11 @@ import {
   requestIp,
 } from './server/httpGuards.ts';
 import { WhatsappQueueStore, normalizeE164, isValidE164, whatsappProviderConfigured } from './server/whatsappQueue.ts';
+import {
+  VALID_ISSUE_ACTIVITIES,
+  normalizeIssueActivityCode,
+  toB64Url,
+} from './server/licenseTokenHelpers.ts';
 import { isOwnerEmail } from './server/ownerAllowlist.ts';
 import { isPrivateRfc1918Ipv4, validateHardwareLanTarget } from './server/hardwareLanTarget.ts';
 import { SAAS_PLANS } from './server/saasPlans.ts';
@@ -819,27 +824,7 @@ async function startServer() {
     );
   });
 
-  const toB64Url = (bytes: Uint8Array): string =>
-    Buffer.from(bytes)
-      .toString('base64')
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
-
-  const VALID_ISSUE_ACTIVITIES = new Set([
-    'RST', 'CAF', 'SWT', 'MIL', 'MKT', 'FAS',
-    'GYM', 'ELC', 'BKS', 'PRF', 'VEG',
-    'SLN', 'SAL-MEN', 'SAL-WOMEN',
-  ]);
-
-  const normalizeIssueActivityCode = (rawCode: string): string => {
-    const clean = String(rawCode || 'RST').trim().toUpperCase();
-    if (clean === 'REST') return 'RST';
-    if (clean === 'SAL') return 'SLN';
-    if (clean === 'SLN-MEN') return 'SAL-MEN';
-    if (clean === 'SLN-WOMEN' || clean === 'SLN-WOM') return 'SAL-WOMEN';
-    return clean;
-  };
+  // License-token helpers live in server/licenseTokenHelpers.ts (Phase 7 extraction).
 
   app.post('/api/vault/issue-license', requireVerifiedOwner, (req: Request, res: Response) => {
     if (IS_PROD) {

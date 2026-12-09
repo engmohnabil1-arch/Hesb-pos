@@ -88,6 +88,30 @@ expect(!isOwnerEmail(null), 'null email must be rejected');
 expect(!isOwnerEmail('engmohnabil1@gmail.com.evil.com'), 'suffix trick must be rejected');
 expect(OWNER_ALLOWED_EMAILS.has('engmohnabil1@gmail.com'), 'allowlist set missing bootstrap');
 
+
+// --- License-token helpers extraction fidelity ---
+import {
+  VALID_ISSUE_ACTIVITIES,
+  normalizeIssueActivityCode,
+  toB64Url,
+} from '../server/licenseTokenHelpers.ts';
+expect(toB64Url(new TextEncoder().encode('hello')) === 'aGVsbG8', 'b64url hello');
+expect(toB64Url(new Uint8Array([251, 255, 254])) === '-__-', 'b64url must map +/ to -_');
+expect(toB64Url(new Uint8Array(0)) === '', 'b64url empty');
+expect(!toB64Url(new TextEncoder().encode('pad me please')).includes('='), 'b64url must strip padding');
+expect(normalizeIssueActivityCode('RST') === 'RST', 'RST passthrough');
+expect(normalizeIssueActivityCode('rest') === 'RST', 'REST alias -> RST');
+expect(normalizeIssueActivityCode(' sal ') === 'SLN', 'SAL alias -> SLN with trim');
+expect(normalizeIssueActivityCode('SLN-MEN') === 'SAL-MEN', 'SLN-MEN alias');
+expect(normalizeIssueActivityCode('sln-women') === 'SAL-WOMEN', 'SLN-WOMEN alias');
+expect(normalizeIssueActivityCode('SLN-WOM') === 'SAL-WOMEN', 'SLN-WOM alias');
+expect(normalizeIssueActivityCode('') === 'RST', 'empty defaults to RST');
+expect(normalizeIssueActivityCode('gym') === 'GYM', 'gym uppercases');
+expect(normalizeIssueActivityCode('UNKNOWN') === 'UNKNOWN', 'unknown passes through for caller validation');
+expect(VALID_ISSUE_ACTIVITIES.size === 14, 'valid activities count changed');
+expect(VALID_ISSUE_ACTIVITIES.has('SAL-MEN') && VALID_ISSUE_ACTIVITIES.has('SAL-WOMEN'), 'salon variants kept');
+expect(!VALID_ISSUE_ACTIVITIES.has('REST') && !VALID_ISSUE_ACTIVITIES.has('SAL'), 'aliases must not be in valid set');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
