@@ -66,6 +66,7 @@ const FactoryPinGateLazy = React.lazy(() => import('./components/GlobalAlerts').
 const AppModalsLazy = React.lazy(() => import('./components/AppModals').then((m) => ({ default: m.AppModals })));
 const OperationsViewsLazy = React.lazy(() => import('./components/OperationsViews').then((m) => ({ default: m.OperationsViews })));
 const ManagementViewsLazy = React.lazy(() => import('./components/ManagementViews').then((m) => ({ default: m.ManagementViews })));
+const FinanceViewsLazy = React.lazy(() => import('./components/FinanceViews').then((m) => ({ default: m.FinanceViews })));
 import { useAppAuditLog } from './hooks/useAppAuditLog';
 import { useAppPairedDevices } from './hooks/useAppPairedDevices';
 import { useAppBranches } from './hooks/useAppBranches';
@@ -7196,68 +7197,36 @@ export default function App() {
           onAddBatchLot={handleAddManualBatchLot}
         />
 
-        {(userRole === 'admin' ||
-          (userRole === 'manager' && permissions.manager.canApproveExpenses !== false)) &&
-          activeTab === 'wholesale' && (
-          <WholesaleView
-            key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
-            customers={wholesaleCustomers}
-            products={products}
-            currency={currency}
-            dialect={dialect}
-            businessType={systemSetup.businessType}
-            salonGenderMode={systemSetup.salonGenderMode}
-            taxRatePercent={systemSetup.taxRatePercent ?? 14}
-            taxPricingMode={receiptSettings.taxPricingMode}
-            storeName={receiptSettings.cafeName}
-            onAddCustomer={handleAddWholesaleCustomer}
-            onRecordWholesaleSale={handleRecordWholesaleSale}
-            onCollectPayment={handleCollectWholesalePayment}
-            onRequireActivatedLicense={requireActivatedLicenseForOperation}
-          />
-        )}
-
-        {(userRole === 'admin' ||
-          (userRole === 'manager' && permissions.manager.canReceiveSupplies !== false)) &&
-          activeTab === 'suppliers' && (
-          <SuppliersView
-            key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
-            suppliers={suppliers}
-            products={products}
-            currency={currency}
-            dialect={dialect}
-            businessType={systemSetup.businessType}
-            salonGenderMode={systemSetup.salonGenderMode}
-            storeName={receiptSettings.cafeName}
-            onAddSupplier={handleAddSupplier}
-            onPaySupplier={handlePaySupplier}
-            onReturnSupplierPurchase={handleReturnSupplierPurchase}
-            onReturnPurchaseOrder={handleReturnPurchaseOrder}
-            onReceivePurchaseOrder={handleReceivePurchaseOrder}
-          />
-        )}
-
-        {(userRole === 'admin' ||
-          (userRole === 'manager' && permissions.manager.canApproveExpenses !== false)) &&
-          activeTab === 'expenses' && (
-          <ExpensesView
-            key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
-            expenses={expenses}
-            orders={orders}
-            zReports={zReports}
-            branches={branches}
-            currentBranch={activeBranch}
-            currency={currency}
-            dialect={dialect}
-            businessType={systemSetup.businessType}
-            salonGenderMode={systemSetup.salonGenderMode}
-            openingFloat={openingFloat}
-            onAddExpense={handleAddExpense}
-            onEditExpense={handleEditExpense}
-            onDeleteExpense={handleDeleteExpense}
-            onRequireActivatedLicense={requireActivatedLicenseForOperation}
-          />
-        )}
+        <FinanceViewsLazy
+          activeTab={activeTab}
+          userRole={userRole}
+          permissions={permissions}
+          systemSetup={systemSetup}
+          receiptSettings={receiptSettings}
+          wholesaleCustomers={wholesaleCustomers}
+          products={products}
+          currency={currency}
+          dialect={dialect}
+          onAddCustomer={handleAddWholesaleCustomer}
+          onRecordWholesaleSale={handleRecordWholesaleSale}
+          onCollectPayment={handleCollectWholesalePayment}
+          onRequireActivatedLicense={requireActivatedLicenseForOperation}
+          suppliers={suppliers}
+          onAddSupplier={handleAddSupplier}
+          onPaySupplier={handlePaySupplier}
+          onReturnSupplierPurchase={handleReturnSupplierPurchase}
+          onReturnPurchaseOrder={handleReturnPurchaseOrder}
+          onReceivePurchaseOrder={handleReceivePurchaseOrder}
+          expenses={expenses}
+          orders={orders}
+          zReports={zReports}
+          branches={branches}
+          activeBranch={activeBranch}
+          openingFloat={openingFloat}
+          onAddExpense={handleAddExpense}
+          onEditExpense={handleEditExpense}
+          onDeleteExpense={handleDeleteExpense}
+        />
 
         {(userRole === 'admin' ||
           (userRole === 'manager' && permissions.manager.canReceiveSupplies !== false)) &&

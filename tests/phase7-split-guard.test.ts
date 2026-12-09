@@ -963,6 +963,19 @@ expect(appSrc41.includes('<ManagementViewsLazy'), 'App renders management views'
 expect(!appSrc41.includes('<DashboardView'), 'dashboard JSX removed from App');
 expect(!appSrc41.includes('<InventoryView'), 'inventory JSX removed from App');
 
+// --- step 42: finance views (wholesale/suppliers/expenses) extracted into components/FinanceViews (verbatim) ---
+const fvSrc = readFileSync(join(process.cwd(), 'src/components/FinanceViews.tsx'), 'utf8');
+expect(fvSrc.includes('export function FinanceViews'), 'finance views exported');
+expect(fvSrc.includes('<WholesaleView'), 'wholesale wired in module');
+expect(fvSrc.includes('<SuppliersView'), 'suppliers wired in module');
+expect(fvSrc.includes('<ExpensesView'), 'expenses wired in module');
+const appSrc42 = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(appSrc42.includes("React.lazy(() => import('./components/FinanceViews')"), 'finance views lazy-loaded');
+expect(appSrc42.includes('<FinanceViewsLazy'), 'App renders finance views');
+expect(!appSrc42.includes('<WholesaleView'), 'wholesale JSX removed from App');
+expect(!appSrc42.includes('<SuppliersView'), 'suppliers JSX removed from App');
+expect(!appSrc42.includes('<ExpensesView'), 'expenses JSX removed from App');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
