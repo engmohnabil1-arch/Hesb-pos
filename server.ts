@@ -22,6 +22,7 @@ import {
   requestIp,
 } from './server/httpGuards.ts';
 import { WhatsappQueueStore, normalizeE164, isValidE164, whatsappProviderConfigured } from './server/whatsappQueue.ts';
+import { isOwnerEmail } from './server/ownerAllowlist.ts';
 import { isPrivateRfc1918Ipv4, validateHardwareLanTarget } from './server/hardwareLanTarget.ts';
 import { SAAS_PLANS } from './server/saasPlans.ts';
 import type { SaasDeviceRecord, SaasOrderRecord, SaasPlanDef, SaasPortalStore } from './server/saasPlans.ts';
@@ -49,33 +50,7 @@ function parseCliFlag(flagName: string): string | undefined {
   return undefined;
 }
 
-// Owner accounts must match isBootstrappedOwner() in firestore.rules: an account that
-// passes the database rules but is rejected here can sync writes yet lose every vault API.
-// The two hardcoded bootstrap accounts are always present (firestore.rules whitelists them);
-// HESBA_OWNER_EMAILS / HESBA_OWNER_EMAIL ADD further accounts here without a rebuild.
-// Adding one is only half the change: the rules must whitelist it too, which is why the
-// environment list is additive and never silently replaces the bootstrap accounts.
-const BOOTSTRAP_OWNER_EMAILS = [
-  'engmohnabil1@gmail.com',
-  'mohamedgapir19850921@gmail.com',
-] as const;
-const EXTRA_OWNER_EMAILS = (process.env.HESBA_OWNER_EMAILS || process.env.HESBA_OWNER_EMAIL || '')
-  .split(',')
-  .map((email) => email.trim().toLowerCase())
-  .filter(Boolean);
-const OWNER_ALLOWED_EMAILS: ReadonlySet<string> = new Set<string>([
-  ...BOOTSTRAP_OWNER_EMAILS,
-  ...EXTRA_OWNER_EMAILS,
-]);
-if (EXTRA_OWNER_EMAILS.length > 0) {
-  console.warn(
-    '[security] extra owner account(s) from the environment are not listed in firestore.rules.',
-    'They can read the vault APIs but must be whitelisted in isBootstrappedOwner() to write.',
-  );
-}
-function isOwnerEmail(email: string | undefined | null): boolean {
-  return OWNER_ALLOWED_EMAILS.has(String(email ?? '').trim().toLowerCase());
-}
+// Owner allowlist lives in server/ownerAllowlist.ts (Phase 7 extraction).
 const IS_PROD = process.env.NODE_ENV === 'production';
 const cliPort = Number(parseCliFlag('--port'));
 const envPort = Number(process.env.PORT);

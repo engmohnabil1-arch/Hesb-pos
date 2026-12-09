@@ -73,6 +73,21 @@ expect(SAAS_PLANS[3].priceEgp === 5900 && SAAS_PLANS[3].days === null, 'lifetime
 const totalDays = SAAS_PLANS.reduce((s, p) => s + (p.days ?? 0), 0);
 expect(totalDays === 485, 'plan days total changed: ' + totalDays);
 
+
+// --- Owner allowlist extraction fidelity ---
+import { BOOTSTRAP_OWNER_EMAILS, OWNER_ALLOWED_EMAILS, isOwnerEmail } from '../server/ownerAllowlist.ts';
+expect(BOOTSTRAP_OWNER_EMAILS.length === 2, 'bootstrap owners must stay 2');
+expect(BOOTSTRAP_OWNER_EMAILS[0] === 'engmohnabil1@gmail.com', 'bootstrap owner 1 changed');
+expect(BOOTSTRAP_OWNER_EMAILS[1] === 'mohamedgapir19850921@gmail.com', 'bootstrap owner 2 changed');
+expect(isOwnerEmail('engmohnabil1@gmail.com'), 'bootstrap owner 1 must be allowed');
+expect(isOwnerEmail('  MohamedGapir19850921@Gmail.com '), 'owner match must trim + lowercase');
+expect(!isOwnerEmail('nobody@example.com'), 'stranger must be rejected');
+expect(!isOwnerEmail(''), 'empty email must be rejected');
+expect(!isOwnerEmail(undefined), 'undefined email must be rejected');
+expect(!isOwnerEmail(null), 'null email must be rejected');
+expect(!isOwnerEmail('engmohnabil1@gmail.com.evil.com'), 'suffix trick must be rejected');
+expect(OWNER_ALLOWED_EMAILS.has('engmohnabil1@gmail.com'), 'allowlist set missing bootstrap');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
