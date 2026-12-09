@@ -151,6 +151,64 @@ expect(!verifySessionToken('wrong', [tokHash]), 'session token rejected');
 expect(!verifySessionToken('session-token-1', []), 'session token empty list rejected');
 expect(!verifySessionToken('session-token-1', ['garbage']), 'session token garbage entry rejected');
 
+
+// --- StoreSyncRoomStore extraction fidelity (temp dir round-trip) ---
+import { StoreSyncRoomStore, mergeByIdArray, parseRecordRecencyMs, reconcileProductStock } from '../server/storeSyncRoomStore.ts';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+const tmpRoomDir = mkdtempSync(join(tmpdir(), 'hesb-roomstore-'));
+const roomStoreT = new StoreSyncRoomStore(tmpRoomDir);
+const roomFixtures: Record<string, unknown> = { storeCode: 'STORE1', sectorKey: 'restaurant_cafe', storeName: 'Test', businessType: 'restaurant_cafe', pinSalt: 's', pinHash: 'h', sessionTokenHashes: [], syncVersion: 1, updatedAtIso: '2026-01-01T00:00:00.000Z', connectedDevices: {}, data: { orders: [] } };
+roomStoreT.writeSyncRoomAtomic(roomFixtures as never);
+const readBack = roomStoreT.readSyncRoom('STORE1', 'restaurant_cafe');
+expect(readBack !== null && readBack.storeCode === 'STORE1', 'room round-trip write/read');
+expect(readBack !== null && readBack.syncVersion === 1, 'room syncVersion preserved');
+expect(roomStoreT.readSyncRoom('NOPE', 'restaurant_cafe') === null, 'missing room reads null');
+roomStoreT.writeSyncRoomAtomic(roomFixtures as never);
+// .bak fallback: corrupt the primary, the backup must rescue the room
+const roomPathT = join(tmpRoomDir, 'STORE1__restaurant_cafe.json');
+writeFileSync(roomPathT, '{corrupt json', 'utf8');
+const rescued = roomStoreT.readSyncRoom('STORE1', 'restaurant_cafe');
+expect(rescued !== null && rescued.storeCode === 'STORE1', 'corrupt primary falls back to .bak');
+expect(existsSync(roomPathT + '.bak'), 'backup file exists after second write');
+// stale device pruning
+const pruneRoom: Record<string, unknown> = { ...roomFixtures, connectedDevices: { fresh: { deviceId: 'fresh', deviceName: 'F', deviceRole: 'pos', branchName: 'B', lastSeenIso: new Date().toISOString() }, stale: { deviceId: 'stale', deviceName: 'S', deviceRole: 'pos', branchName: 'B', lastSeenIso: '2000-01-01T00:00:00.000Z' }, nodate: { deviceId: 'nodate', deviceName: 'N', deviceRole: 'pos', branchName: 'B' } } };
+roomStoreT.pruneStaleRoomDevices(pruneRoom as never);
+expect(Object.keys((pruneRoom.connectedDevices as Record<string, unknown>)).join(',') === 'fresh', 'prune keeps only fresh devices');
+// mutation queue: sequential read-modify-write never lost-updates
+const mut1 = await roomStoreT.mutateSyncRoom('STORE1', 'restaurant_cafe', (cur) => ({ result: 'a', nextRoom: cur ? { ...cur, syncVersion: cur.syncVersion + 1 } : null }));
+const mut2 = await roomStoreT.mutateSyncRoom('STORE1', 'restaurant_cafe', (cur) => ({ result: 'b', nextRoom: cur ? { ...cur, syncVersion: cur.syncVersion + 1 } : null }));
+expect(mut1 === 'a' && mut2 === 'b', 'mutation queue returns results in order');
+const afterMut = roomStoreT.readSyncRoom('STORE1', 'restaurant_cafe');
+expect(afterMut !== null && afterMut.syncVersion === 3, 'mutation queue persisted both increments (got ' + (afterMut && afterMut.syncVersion) + ')');
+// concurrent mutations on the same room serialize without lost updates
+await Promise.all([0, 1, 2, 3, 4].map(() => roomStoreT.mutateSyncRoom('STORE1', 'restaurant_cafe', (cur) => ({ result: 0, nextRoom: cur ? { ...cur, syncVersion: cur.syncVersion + 1 } : null }))));
+const afterConc = roomStoreT.readSyncRoom('STORE1', 'restaurant_cafe');
+expect(afterConc !== null && afterConc.syncVersion === 8, 'concurrent mutations all persisted (got ' + (afterConc && afterConc.syncVersion) + ')');
+// recency + merge rules
+expect(parseRecordRecencyMs({ updatedAtIso: '2026-01-02T00:00:00.000Z' }) === Date.parse('2026-01-02T00:00:00.000Z'), 'recency parses updatedAtIso');
+expect(parseRecordRecencyMs({ createdAt: '2026-01-03T00:00:00.000Z' }) === Date.parse('2026-01-03T00:00:00.000Z'), 'recency falls back to createdAt');
+expect(parseRecordRecencyMs({}) === 0, 'recency empty is 0');
+const mergedNewer = mergeByIdArray([{ id: '1', v: 'old', updatedAtIso: '2026-01-01T00:00:00.000Z' }], [{ id: '1', v: 'new', updatedAtIso: '2026-01-02T00:00:00.000Z' }], 10);
+expect(mergedNewer.length === 1 && mergedNewer[0].v === 'new', 'merge keeps newest revision');
+const mergedTie = mergeByIdArray([{ id: '1', v: 'existing' }], [{ id: '1', v: 'pushed' }], 10);
+expect(mergedTie[0].v === 'pushed', 'merge tie stays with pushed copy');
+const mergedUnion = mergeByIdArray([{ id: '1' }, { id: '2' }], [{ id: '2' }, { id: '3' }], 10);
+expect(mergedUnion.length === 3, 'merge unions ids');
+const mergedNull = mergeByIdArray(null as never, undefined as never, 10);
+expect(Array.isArray(mergedNull) && mergedNull.length === 0, 'merge tolerates null inputs');
+  // Plain numeric stocks WITHOUT ledger movements cannot be reconciled safely;
+  // the shared ledger returns null and the caller falls back to newest-wins.
+  expect(reconcileProductStock({ stock: 5 }, { stock: 3 }) === null, 'plain stocks without movements stay newest-wins');
+  // With a shared base + movements the ledgers merge by adding movements.
+  const ledgerA = { stock: 8, stockBases: { '*': 10 }, stockMovements: [{ txKey: 't1', slot: '*', delta: -2, atMs: 1 }] };
+  const ledgerB = { stock: 7, stockBases: { '*': 10 }, stockMovements: [{ txKey: 't2', slot: '*', delta: -3, atMs: 2 }] };
+  const stockReconciled = reconcileProductStock(ledgerA, ledgerB);
+  expect(stockReconciled !== null && stockReconciled.stock === 5, 'ledger stocks merge by adding movements (10-2-3=5), got ' + (stockReconciled && stockReconciled.stock));
+expect(reconcileProductStock({ stock: '5' }, { stock: 3 }) === null, 'stock reconcile rejects non-numeric');
+rmSync(tmpRoomDir, { recursive: true, force: true });
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
