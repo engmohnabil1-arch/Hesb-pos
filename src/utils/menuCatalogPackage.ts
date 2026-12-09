@@ -98,8 +98,9 @@ function sanitizeVariants(raw: unknown, fallbackCostPct: number, skuPrefix: stri
     const label = String(obj.label || '').trim();
     const price = Number(obj.price);
     if (!label || !Number.isFinite(price) || price < 0) return;
+    const hasOwnCost = typeof obj.cost === 'number' && Number.isFinite(obj.cost);
     const cost =
-      typeof obj.cost === 'number' && Number.isFinite(obj.cost)
+      hasOwnCost && typeof obj.cost === 'number'
         ? Number(obj.cost.toFixed(2))
         : Number((price * (fallbackCostPct / 100)).toFixed(2));
     out.push({
@@ -107,6 +108,7 @@ function sanitizeVariants(raw: unknown, fallbackCostPct: number, skuPrefix: stri
       label,
       price: Number(price.toFixed(2)),
       cost,
+      ...(hasOwnCost ? {} : { costEstimated: true }),
       sku: String(obj.sku || `${skuPrefix}-V${idx + 1}`),
       barcode: obj.barcode ? String(obj.barcode) : undefined,
     });
@@ -198,6 +200,7 @@ export function parseHesbaMenuPackage(
         const variants = sanitizeVariants(p.variants, 45, sku);
         const rawPrice = Number(p.price ?? variants?.[0]?.price ?? 0);
         const safePrice = Number.isFinite(rawPrice) && rawPrice >= 0 ? Number(rawPrice.toFixed(2)) : 0;
+        const hasOwnCost = typeof p.cost === 'number' && Number.isFinite(p.cost);
         const rawCost = Number(p.cost ?? safePrice * 0.45);
         const safeCost = Number.isFinite(rawCost) && rawCost >= 0 ? Number(rawCost.toFixed(2)) : 0;
         const rawId = String(p.id || `prod-menu-${Date.now()}-${idx}`);
@@ -218,6 +221,7 @@ export function parseHesbaMenuPackage(
           description: p.description ? String(p.description).trim() : undefined,
           price: safePrice,
           cost: safeCost,
+          ...(hasOwnCost ? { costSource: 'entered' as const } : { costEstimated: true, costSource: 'menu_import_default' as const }),
           stock: typeof p.stock === 'number' && Number.isFinite(p.stock) ? p.stock : 100,
           unit: String(p.unit || 'طلب'),
           variants,

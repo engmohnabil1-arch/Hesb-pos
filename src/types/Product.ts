@@ -31,6 +31,8 @@ export interface ProductVariant {
   label: string;
   price: number;
   cost?: number;
+  /** True when variant cost was system-estimated (menu-import default), not owner-entered. */
+  costEstimated?: boolean;
   sku?: string;
   barcode?: string;
 }
@@ -120,6 +122,10 @@ export interface Product {
   description?: string;
   price: number;
   cost: number;
+  /** True when cost was system-estimated (quick item / menu-import default), not owner-entered. */
+  costEstimated?: boolean;
+  /** Where the cost came from, for display/audit. */
+  costSource?: 'entered' | 'quick_item' | 'menu_import_default';
   stock: number;
   unit: string;
   variants?: ProductVariant[];

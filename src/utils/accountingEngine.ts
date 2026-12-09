@@ -33,6 +33,18 @@ export function getOrderItemUnitCost(item: CartItem): number {
   return roundMoney(Math.max(0, item.product.cost || 0));
 }
 
+/** True when any line has no real cost yet (quick item with cost 0, or an estimated import cost). */
+export function hasUnknownOrderCost(order: Invoice): boolean {
+  return (order.items || []).some((item) => {
+    if (item.product?.costEstimated) return true;
+    const matchedVariant = item.selectedVariantId
+      ? item.product?.variants?.find((v) => v.id === item.selectedVariantId)
+      : undefined;
+    if (matchedVariant?.costEstimated) return true;
+    return getOrderItemUnitCost(item) <= 0;
+  });
+}
+
 export function getOrderCOGS(order: Invoice): number {
   const rawCogs = sumMoney(
     order.items.map((item) => multiplyMoney(getOrderItemUnitCost(item), item.quantity))

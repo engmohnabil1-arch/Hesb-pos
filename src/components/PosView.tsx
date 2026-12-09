@@ -3055,7 +3055,9 @@ export const PosView: React.FC<PosViewProps> = ({
                       nameEn: nameAr,
                       category: 'specialty_beans',
                       price,
-                      cost: Math.max(0, Math.round(price * 0.52)),
+                      cost: 0, // تكلفة غير محسوبة بعد — لا تخمين صامت
+                      costEstimated: true,
+                      costSource: 'quick_item',
                       stock: 999,
                       unit,
                       imageUrl: '',
@@ -3109,7 +3111,9 @@ export const PosView: React.FC<PosViewProps> = ({
                       nameEn: nameAr,
                       category: 'specialty_beans',
                       price,
-                      cost: Math.round(price * 0.5),
+                      cost: 0, // تكلفة غير محسوبة بعد — لا تخمين صامت
+                      costEstimated: true,
+                      costSource: 'quick_item',
                       stock: 999,
                       unit,
                       imageUrl: '',
