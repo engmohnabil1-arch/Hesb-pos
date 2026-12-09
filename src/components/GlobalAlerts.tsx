@@ -152,6 +152,9 @@ export interface FactoryPinGateProps {
   managerPin: string;
   cashierPin: string;
   onSubmitPinSetup: (form: { p1: string; p2: string }) => void;
+  /** SECURITY (audit M-14): the gate hardens every role that still runs a shipped code, not just the owner. */
+  onSubmitManagerPin?: (digest: string) => void;
+  onSubmitCashierPin?: (digest: string) => void;
   onHardened: () => void;
 }
 
@@ -161,10 +164,18 @@ export interface FactoryPinGateProps {
 export function FactoryPinGate(props: FactoryPinGateProps) {
   const [forcePinSetupInput, setForcePinSetupInput] = useState<string>('');
   const [forcePinSetupConfirm, setForcePinSetupConfirm] = useState<string>('');
+  const [forceManagerPinInput, setForceManagerPinInput] = useState<string>('');
+  const [forceCashierPinInput, setForceCashierPinInput] = useState<string>('');
   const [forcePinSetupError, setForcePinSetupError] = useState<string>('');
   const { adminPin, managerPin, cashierPin } = props;
 
   if (!props.isVisible) return null;
+
+  const needsAdmin = isUsingFactoryDefaultPin(adminPin, 'admin');
+  const needsManager = isUsingFactoryDefaultPin(managerPin, 'manager');
+  const needsCashier = isUsingFactoryDefaultPin(cashierPin, 'cashier');
+  const isValidNewPin = (value: string) =>
+    /^\d{4,8}$/.test(value) && value !== '1234' && value !== '0000' && value !== '2222';
 
   return (
     <div
@@ -196,74 +207,121 @@ export function FactoryPinGate(props: FactoryPinGateProps) {
             e.preventDefault();
             const p1 = forcePinSetupInput.trim();
             const p2 = forcePinSetupConfirm.trim();
-            if (!/^\d{4,8}$/.test(p1)) {
-              setForcePinSetupError('يجب أن يتكون الرمز الجديد من 4 إلى 8 أرقام.');
+            if (needsAdmin) {
+              if (!isValidNewPin(p1)) {
+                setForcePinSetupError('يجب أن يتكون رمز المالك من 4 إلى 8 أرقام، وغير مطابق للرموز الافتراضية.');
+                return;
+              }
+              if (p1 !== p2) {
+                setForcePinSetupError('رمزا المالك غير متطابقين.');
+                return;
+              }
+            }
+            const nextManagerPin = forceManagerPinInput.trim();
+            if (needsManager && !isValidNewPin(nextManagerPin)) {
+              setForcePinSetupError('يجب أن يتكون رمز المدير من 4 إلى 8 أرقام، وغير مطابق للرموز الافتراضية.');
               return;
             }
-            if (p1 === '1234' || p1 === '0000' || p1 === '2222') {
-              setForcePinSetupError('يرجى اختيار رمز غير الرموز الافتراضية.');
+            const nextCashierPin = forceCashierPinInput.trim();
+            if (needsCashier && !isValidNewPin(nextCashierPin)) {
+              setForcePinSetupError('يجب أن يتكون رمز الكاشير من 4 إلى 8 أرقام، وغير مطابق للرموز الافتراضية.');
               return;
             }
-            if (p1 !== p2) {
-              setForcePinSetupError('الرمزان غير متطابقين.');
-              return;
+            // OWNER DECISION (factory PINs, audit M-14): the gate is not dismissible and it now
+            // personalises EVERY role that is still on a shipped code, so a store can no longer
+            // stay on "cashier = 0000" forever just because the owner closed a banner.
+            if (needsAdmin) {
+              const encryptedAdminPin = encryptPinForStorage(p1);
+              props.onSubmitPinSetup({ p1, p2 });
+              setRolePinHash('admin', encryptedAdminPin);
             }
-            // OWNER DECISION (factory PINs): the operator may only dismiss this gate once NO
-            // role is still running a shipped code. Every role must be personalised here, so
-            // the banner cannot markInitialPinHardened while the cashier is still 0000.
-            const stillFactoryRoles: string[] = [];
-            if (isUsingFactoryDefaultPin(managerPin, 'manager')) stillFactoryRoles.push('المدير');
-            if (isUsingFactoryDefaultPin(cashierPin, 'cashier')) stillFactoryRoles.push('الكاشير');
-            const encryptedPin = encryptPinForStorage(p1);
-            props.onSubmitPinSetup({ p1, p2 });
-            setRolePinHash('admin', encryptedPin);
-            if (stillFactoryRoles.length > 0) {
-              setForcePinSetupError(
-                `تم تأمين رمز الأونر. باقي تأمين: ${stillFactoryRoles.join(' و ')} — من إعدادات الصلاحيات.`
-              );
-              setForcePinSetupInput('');
-              setForcePinSetupConfirm('');
-              return;
+            if (needsManager) {
+              props.onSubmitManagerPin?.(encryptPinForStorage(nextManagerPin));
+              setRolePinHash('manager', encryptPinForStorage(nextManagerPin));
             }
+            if (needsCashier) {
+              props.onSubmitCashierPin?.(encryptPinForStorage(nextCashierPin));
+              setRolePinHash('cashier', encryptPinForStorage(nextCashierPin));
+            }
+            setForcePinSetupInput('');
+            setForcePinSetupConfirm('');
+            setForceManagerPinInput('');
+            setForceCashierPinInput('');
             props.onHardened();
             setForcePinSetupError('');
           }}
           className="space-y-3 text-xs"
         >
-          <div>
-            <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
-              رمز الأونر الجديد (4-8 أرقام):
-            </label>
-            <input
-              type="password"
-              inputMode="numeric"
-              value={forcePinSetupInput}
-              onChange={(e) => setForcePinSetupInput(e.target.value)}
-              placeholder="أدخل رمزاً سرياً جديداً"
-              className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 font-mono text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
-              required
-            />
-          </div>
-          <div>
-            <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
-              تأكيد الرمز الجديد:
-            </label>
-            <input
-              type="password"
-              inputMode="numeric"
-              value={forcePinSetupConfirm}
-              onChange={(e) => setForcePinSetupConfirm(e.target.value)}
-              placeholder="أعد إدخال الرمز الجديد"
-              className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 font-mono text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
-              required
-            />
-          </div>
+          {needsAdmin && (
+            <>
+              <div>
+                <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
+                  رمز الأونر الجديد (4-8 أرقام):
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  value={forcePinSetupInput}
+                  onChange={(e) => setForcePinSetupInput(e.target.value)}
+                  placeholder="أدخل رمزاً سرياً جديداً"
+                  className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 font-mono text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
+                  تأكيد الرمز الجديد:
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  value={forcePinSetupConfirm}
+                  onChange={(e) => setForcePinSetupConfirm(e.target.value)}
+                  placeholder="أعد إدخال الرمز الجديد"
+                  className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 font-mono text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                  required
+                />
+              </div>
+            </>
+          )}
+          {needsManager && (
+            <div>
+              <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
+                رمز المدير الجديد (4-8 أرقام):
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                value={forceManagerPinInput}
+                onChange={(e) => setForceManagerPinInput(e.target.value)}
+                placeholder="أدخل رمزاً سرياً للمدير"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 font-mono text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                required
+              />
+            </div>
+          )}
+          {needsCashier && (
+            <div>
+              <label className="block font-bold text-[var(--md-sys-color-on-surface)] mb-1">
+                رمز الكاشير الجديد (4-8 أرقام):
+              </label>
+              <input
+                type="password"
+                inputMode="numeric"
+                value={forceCashierPinInput}
+                onChange={(e) => setForceCashierPinInput(e.target.value)}
+                placeholder="أدخل رمزاً سرياً للكاشير"
+                className="w-full h-11 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 font-mono text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                required
+              />
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="submit"
               className="w-full h-11 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold cursor-pointer transition"
             >
-              حفظ وتأمين رمز المالك
+              حفظ وتأمين الرموز
             </button>
           </div>
         </form>

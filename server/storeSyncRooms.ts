@@ -16,10 +16,19 @@ export function sanitizeRoomCode(raw: unknown): string {
     .slice(0, 24);
 }
 
+// SECURITY (audit H-03): this value is concatenated into a filesystem path
+// (`<syncDir>/<STORE>__<sector>.json`). It used to only lowercase and truncate, so a caller
+// could send `../../../../tmp/pwn` and make an unauthenticated pairing write a .json file
+// outside the sync directory (and read arbitrary .json via the public menu endpoints).
+// Sector keys are one of the fixed BusinessActivityMode values: anything that is not
+// [a-z0-9_-]{1,40} falls back to the default instead of being partially cleaned, so a crafted
+// key can never collide with a legitimate room.
+const SECTOR_KEY_PATTERN = /^[a-z0-9_-]{1,40}$/;
+
 export function sanitizeSectorKey(raw: unknown): string {
-  return String(raw || 'restaurant_cafe')
-    .toLowerCase()
-    .slice(0, 40) || 'restaurant_cafe';
+  const normalized = String(raw || '').trim().toLowerCase();
+  if (!normalized) return 'restaurant_cafe';
+  return SECTOR_KEY_PATTERN.test(normalized) ? normalized : 'restaurant_cafe';
 }
 
 export function getRoomKey(storeCode: string, sectorKey: string): string {

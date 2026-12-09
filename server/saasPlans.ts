@@ -29,6 +29,10 @@ export interface SaasOrderRecord {
   status: 'pending_payment' | 'awaiting_verification' | 'paid' | 'failed';
   transferReference?: string;
   externalTransactionId?: string;
+  // SECURITY (audit H-04): the Paymob order id created at checkout. The signed webhook does NOT
+  // cover merchant_order_id, so binding the callback to the order id we created is what stops a
+  // paid cheap order from being re-pointed at an expensive pending one.
+  paymobOrderId?: string;
   signedToken?: string;
   claimTokenHash?: string;
   // Set once the customer says the transfer was sent. Only an order still waiting for

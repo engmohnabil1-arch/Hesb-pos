@@ -11,7 +11,19 @@ import {
   RECOVERY_ENVELOPE_PREFIX,
   openBackupWithRecoveryKey,
   sealBackupWithRecoveryKey,
+  sha256HexUtf8,
 } from './securityEngine';
+
+// SECURITY (audit L-17): a backup file is an unsigned JSON blob that the operator is asked to
+// import. A digest cannot stop a determined attacker who rewrites both the payload and the
+// digest, but it does make silent corruption and casual tampering (a swapped key, an edited
+// PIN, a truncated download) impossible to miss, and it gives the restore path something
+// concrete to refuse. Sealed (.hsbrec) files are additionally authenticated by AES-GCM.
+const BACKUP_INTEGRITY_KEY = '__integrity';
+
+function computeBackupDigest(dataWithoutSeal: Record<string, unknown>): string {
+  return sha256HexUtf8(JSON.stringify(dataWithoutSeal));
+}
 
 /**
  * Generates a UTF-8 BOM CSV string of all products so Microsoft Excel opens Arabic text cleanly.
@@ -621,6 +633,12 @@ export function downloadFullSystemBackup(
     storage: storageObj,
     rawStorage: rawStorageObj,
   };
+  // The seal is computed over everything EXCEPT itself and appended last, so a restored file
+  // can be verified by deleting the field and re-hashing the same object.
+  backupData[BACKUP_INTEGRITY_KEY] = {
+    algo: 'SHA-256',
+    digest: computeBackupDigest(backupData),
+  };
 
   const actTag =
     extraMeta && typeof extraMeta.businessType === 'string'
@@ -698,6 +716,40 @@ export function restoreFullSystemBackupFromJson(
       key.startsWith('bunni_') ||
       key.startsWith('roastery_');
 
+    // SECURITY (audit L-17): verify the export seal BEFORE touching a single key.
+    const seal = (parsed as Record<string, unknown>)[BACKUP_INTEGRITY_KEY];
+    if (seal && typeof seal === 'object') {
+      const claimed = String((seal as { digest?: unknown }).digest || '').toUpperCase();
+      const unsigned: Record<string, unknown> = { ...(parsed as Record<string, unknown>) };
+      delete unsigned[BACKUP_INTEGRITY_KEY];
+      if (!claimed || claimed !== computeBackupDigest(unsigned)) {
+        return {
+          ok: false,
+          keysRestored: 0,
+          message:
+            'ملف النسخة الاحتياطية تلف أو تم تعديله بعد التصدير (فشل التحقق من البصمة). لم يتم تعديل أي بيانات.',
+        };
+      }
+    }
+
+    // OPS (audit L-17): keep a rollback copy of the live store before overwriting it, so a wrong
+    // file (or a foreign store's backup) can be undone from this device.
+    try {
+      const snapshot: Record<string, string> = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key || !isAllowedKey(key)) continue;
+        const value = localStorage.getItem(key);
+        if (value !== null) snapshot[key] = value;
+      }
+      localStorage.setItem(
+        'hisba_pre_restore_snapshot_v1',
+        JSON.stringify({ savedAt: new Date().toISOString(), data: snapshot })
+      );
+    } catch {
+      // ignore quota/private-mode failures — the restore itself must still proceed
+    }
+
     let keysRestored = 0;
     const restoredHubKeys: string[] = [];
 
@@ -738,7 +790,8 @@ export function restoreFullSystemBackupFromJson(
           key === 'bunni_manager_pin_v1' ||
           key === 'bunni_cashier_pin_v1'
         ) {
-          localStorage.setItem(key, JSON.stringify(String(val)));
+          // AUDIT L-17: restore the credential as a bare string, never JSON-quoted.
+          localStorage.setItem(key, String(val));
         } else if (RAW_PLAIN_STRING_KEYS.has(key)) {
           localStorage.setItem(key, String(val));
         } else {
@@ -770,27 +823,35 @@ export function restoreFullSystemBackupFromJson(
       } catch {}
     }
 
-    // Ensure Admin PIN, Manager PIN, and Cashier PIN are always valid JSON strings after restore
+    // SECURITY/OPS (audit L-17): role PINs are stored as BARE strings (an AES blob or an S3
+    // digest). This block used to JSON-encode them on every restore, which turned the credential
+    // into "HSB$..." — unreadable by the verifier, i.e. a locked-out owner after a restore.
+    // It now only removes that legacy quoting and never adds any.
     for (const pinKey of [
       'bunni_admin_pin_v1',
       'bunni_manager_pin_v1',
       'bunni_cashier_pin_v1',
     ]) {
       const cur = localStorage.getItem(pinKey);
-      if (cur !== null) {
+      if (cur === null) continue;
+      let bare = cur.trim();
+      if (bare.startsWith('"') && bare.endsWith('"')) {
         try {
-          const parsedPin = JSON.parse(cur);
-          localStorage.setItem(pinKey, JSON.stringify(String(parsedPin)));
+          const parsedPin = JSON.parse(bare);
+          if (typeof parsedPin === 'string') bare = parsedPin.trim();
         } catch {
-          localStorage.setItem(pinKey, JSON.stringify(String(cur)));
+          // leave as-is: a non-JSON value is already bare
         }
       }
+      if (bare !== cur) localStorage.setItem(pinKey, bare);
     }
 
     return {
       ok: true,
       keysRestored,
-      message: `تمت استعادة ${keysRestored} سجل وملف بيانات بنجاح! سيتم تحديث النظام الآن.`,
+      message: seal
+        ? `تمت استعادة ${keysRestored} سجل وملف بيانات بنجاح (البصمة مطابقة) — وحُفظت نسخة أمان من الحالة السابقة على الجهاز. سيتم تحديث النظام الآن.`
+        : `تمت استعادة ${keysRestored} سجل وملف بيانات. تنبيه: هذه نسخة قديمة بلا بصمة تحقق — تأكد من مصدرها. سيتم تحديث النظام الآن.`,
     };
   } catch (err) {
     return {

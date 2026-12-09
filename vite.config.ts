@@ -205,7 +205,19 @@ export default defineConfig(() => {
     server: {
       host: '0.0.0.0',
       port: 3000,
-      allowedHosts: true as const,
+      // SECURITY (audit L-18): `allowedHosts: true` switched Vite's Host-header check off
+      // completely, which is exactly what a DNS-rebinding attack needs while the dev server
+      // listens on 0.0.0.0. localhost and IP literals stay allowed (phones on the LAN keep
+      // working); add extra names via HESBA_DEV_ALLOWED_HOSTS, or set it to '*' to opt out.
+      allowedHosts: ((): true | string[] => {
+        const configured = String(process.env.HESBA_DEV_ALLOWED_HOSTS || '').trim();
+        if (configured === '*') return true;
+        const hosts = configured
+          .split(',')
+          .map((entry) => entry.trim())
+          .filter(Boolean);
+        return hosts.length > 0 ? hosts : ['.localhost'];
+      })(),
       hmr: false,
       ws: false as const,
       watch:

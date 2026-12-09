@@ -51,6 +51,29 @@ export function registerStoreSyncRoutes(app: Express, deps: StoreSyncRoutesDeps)
 const syncPinFailures = new Map<string, { count: number; lockUntilMs: number }>();
 const SYNC_PIN_MAX_FAILURES = 5;
 const SYNC_PIN_LOCKOUT_MS = 15 * 60 * 1000;
+// SECURITY (audit M-09): pairing a brand-new storeCode is unauthenticated by design (that is
+// how a shop bootstraps), so it needs a ceiling — otherwise anyone can create unlimited rooms
+// and fill the disk. 20 new rooms per hour per IP is far above any real deployment.
+const roomCreationsByIp = new Map<string, number[]>();
+const ROOM_CREATION_WINDOW_MS = 60 * 60 * 1000;
+const ROOM_CREATION_MAX_PER_WINDOW = 20;
+
+const allowRoomCreation = (ip: string): boolean => {
+  const now = Date.now();
+  const recent = (roomCreationsByIp.get(ip) || []).filter((ts) => now - ts < ROOM_CREATION_WINDOW_MS);
+  if (recent.length >= ROOM_CREATION_MAX_PER_WINDOW) {
+    roomCreationsByIp.set(ip, recent);
+    return false;
+  }
+  recent.push(now);
+  roomCreationsByIp.set(ip, recent);
+  if (roomCreationsByIp.size > 5000) {
+    for (const [key, stamps] of roomCreationsByIp) {
+      if (!stamps.some((ts) => now - ts < ROOM_CREATION_WINDOW_MS)) roomCreationsByIp.delete(key);
+    }
+  }
+  return true;
+};
 
 app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
   try {
@@ -105,6 +128,14 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
           count: nextCount,
           lockUntilMs: nextCount >= SYNC_PIN_MAX_FAILURES ? Date.now() + SYNC_PIN_LOCKOUT_MS : 0,
         });
+        // SECURITY (audit M-08): failed pairings were invisible to the operator.
+        console.warn(
+          '[Hesba Sync] Wrong sync PIN for',
+          storeCode,
+          'from',
+          clientIp,
+          `(attempt ${nextCount}/${SYNC_PIN_MAX_FAILURES})`
+        );
         res.status(403).json({
           ok: false,
           error: 'رمز الأمان (PIN) غير صحيح لهذا الكود.',
@@ -116,8 +147,13 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
       // (it holds a live session token). Without this, knowing the 4-digit sync PIN was enough
       // for anyone to inject themselves into the room as a "full" admin device — the PIN is
       // short, and the code of a store is printed on its QR menu.
-      if (deviceRole !== 'admin' && action !== 'create') {
-        // A device that already belongs to this store re-pairs with the long token it holds.
+      //
+      // SECURITY (audit H-05): this proof used to be SKIPPED whenever the caller claimed
+      // deviceRole:'admin' or action:'create'. Both values are chosen by the caller, so the
+      // check was decorative: the PIN alone was enough again. The proof is now unconditional
+      // for an existing room. HESBA_ALLOW_PIN_ONLY_PAIRING=1 restores PIN-only pairing for
+      // fully offline LAN deployments that have no Firebase project at all.
+      if (process.env.HESBA_ALLOW_PIN_ONLY_PAIRING !== '1') {
         const presentedToken = String(req.body?.sessionToken || '').trim();
         const knownTokens = Array.isArray(room.sessionTokenHashes)
           ? room.sessionTokenHashes
@@ -128,6 +164,13 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
         // full PIN — i.e. the owner really opened this door.
         const ownerAccept = await hasVerifiedOwnerToken(req.get('authorization') || '');
         if (!tokenAccepted && !ownerAccept) {
+          console.warn(
+            '[Hesba Sync] Rejected pairing for',
+            storeCode,
+            'from',
+            clientIp,
+            '— device not previously paired and no owner session.'
+          );
           res.status(403).json({
             ok: false,
             error:
@@ -137,6 +180,17 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
         }
       }
       room.sessionTokenHashes = [tokenHash, ...(room.sessionTokenHashes || [])].slice(0, 40);
+      // Bind this token to the role it was paired with, and drop bindings for tokens that have
+      // been rotated out of sessionTokenHashes.
+      const nextRoles: Record<string, 'pos' | 'admin' | 'kds' | 'full'> = {
+        ...(room.sessionTokenRoles || {}),
+        [tokenHash]: deviceRole,
+      };
+      const prunedRoles: Record<string, 'pos' | 'admin' | 'kds' | 'full'> = {};
+      for (const hash of room.sessionTokenHashes) {
+        if (nextRoles[hash]) prunedRoles[hash] = nextRoles[hash];
+      }
+      room.sessionTokenRoles = prunedRoles;
       room.connectedDevices[deviceId] = {
         deviceId,
         deviceName,
@@ -157,6 +211,13 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
         });
         return;
       }
+      if (!allowRoomCreation(clientIp)) {
+        res.status(429).json({
+          ok: false,
+          error: 'تم إنشاء عدد كبير من المتاجر من هذا الجهاز مؤقتاً. انتظر ساعة ثم حاول مرة أخرى.',
+        });
+        return;
+      }
       const pinSalt = crypto.randomBytes(16).toString('hex');
       room = {
         storeCode,
@@ -166,6 +227,7 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
         pinSalt,
         pinHash: hashSyncPin(syncPin, pinSalt),
         sessionTokenHashes: [tokenHash],
+        sessionTokenRoles: { [tokenHash]: deviceRole },
         syncVersion: 1,
         updatedAtIso: nowIso,
         updatedByDeviceId: deviceId,
@@ -193,12 +255,22 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
       syncVersion: room.syncVersion,
     });
   } catch (err: unknown) {
+    // SECURITY (audit M-11): fs/JSON errors carry absolute paths — log them, never echo them.
+    console.error('[Hesba Sync] Pairing failed:', err);
     res.status(500).json({
       ok: false,
-      error: err instanceof Error ? err.message : 'تعذر إنشاء أو ربط المتجر أونلاين.',
+      error: 'تعذر إنشاء أو ربط المتجر أونلاين. راجع سجل الخادم أو أعد المحاولة.',
     });
   }
 });
+
+// SECURITY (audit H-05): the raw session token is needed to look up the role it was paired
+// with; the body's deviceRole is client-supplied and cannot be trusted to grant a role.
+const getPresentedSyncToken = (req: Request): string => {
+  const authHeader = String(req.headers.authorization || '');
+  const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+  return String(bearerMatch?.[1] || req.headers['x-hesba-sync-token'] || '').trim();
+};
 
 const authenticateStoreRequest = (
   req: Request,
@@ -287,14 +359,60 @@ app.post('/api/store-sync/push', rateLimitStoreSyncPush, async (req: Request, re
     const deviceId = String(req.body?.deviceId || 'DEV-WEB').trim().slice(0, 64);
     const deviceName = String(req.body?.deviceName || 'جهاز ويب').trim().slice(0, 80);
     const rawRole = String(req.body?.deviceRole || 'full');
-    const deviceRole: 'pos' | 'admin' | 'kds' | 'full' =
+    const requestedRole: 'pos' | 'admin' | 'kds' | 'full' =
       rawRole === 'pos' || rawRole === 'admin' || rawRole === 'kds' ? rawRole : 'full';
+    // SECURITY (audit H-05): the role in the body is a claim, not a credential. A token is
+    // bound to the role it was paired with at /pair; a token paired as 'kds' can no longer
+    // present itself as 'admin' here.
+    const presentedSyncToken = getPresentedSyncToken(req);
+    const boundRole = presentedSyncToken
+      ? room.sessionTokenRoles?.[sha256Hex(presentedSyncToken)]
+      : undefined;
+    if (boundRole && requestedRole !== boundRole) {
+      console.warn(
+        '[Hesba Sync] Ignoring role claim',
+        requestedRole,
+        'from a token paired as',
+        boundRole,
+        'in',
+        room.storeCode
+      );
+    }
+    const deviceRole: 'pos' | 'admin' | 'kds' | 'full' = boundRole || requestedRole;
     const branchName = String(req.body?.branchName || 'الفرع الرئيسي').trim().slice(0, 80);
     const cashierName = String(req.body?.cashierName || '').trim().slice(0, 80);
     const storeName = String(req.body?.storeName || '').trim().slice(0, 120);
     const replaceKeys = new Set<string>(
       Array.isArray(req.body?.replaceKeys) ? req.body.replaceKeys.map(String) : []
     );
+    // SECURITY (audit H-05): a KDS screen never owns staff, pricing policy, expenses or
+    // payment reports. Routine KDS sync only merges deltas, so blocking the destructive
+    // whole-collection `replaceKeys` path costs nothing in normal operation while denying a
+    // kitchen token the ability to wipe staff or financial records.
+    if (deviceRole === 'kds') {
+      const privilegedReplace = [
+        'employees',
+        'receiptSettings',
+        'suppliers',
+        'wholesaleCustomers',
+        'drivers',
+        'expenses',
+        'zReports',
+      ].filter((key) => replaceKeys.has(key));
+      if (privilegedReplace.length > 0) {
+        console.warn(
+          '[Hesba Sync] Blocked privileged replace from a kds token in',
+          room.storeCode,
+          privilegedReplace.join(',')
+        );
+        res.status(403).json({
+          ok: false,
+          code: 'DEVICE_ROLE_FORBIDDEN',
+          error: 'هذه الشاشة غير مصرح لها باستبدال بيانات الموظفين أو الإعدادات المالية.',
+        });
+        return;
+      }
+    }
     const incomingData =
       req.body?.data && typeof req.body.data === 'object'
         ? (req.body.data as Record<string, unknown>)
@@ -512,9 +630,10 @@ app.post('/api/store-sync/push', rateLimitStoreSyncPush, async (req: Request, re
       connectedDevices: outcome.connectedDevices,
     });
   } catch (err: unknown) {
+    console.error('[Hesba Sync] Push failed:', err);
     res.status(500).json({
       ok: false,
-      error: err instanceof Error ? err.message : 'فشل حفظ المزامنة السحابية على الخادم.',
+      error: 'فشل حفظ المزامنة السحابية على الخادم. أعد المحاولة بعد لحظات.',
     });
   }
 });
@@ -709,6 +828,39 @@ app.post('/api/store-sync/qr-order', async (req: Request, res: Response) => {
   const existingList = Array.isArray(existingHubs[hubKey])
     ? (existingHubs[hubKey] as Array<Record<string, unknown>>)
     : [];
+
+  // SECURITY (audit M-10): an order id is visible in the guest's tracking URL and is not an
+  // authorization token. Reusing an existing id used to let any caller overwrite another
+  // guest's order (items, totals, customer name/phone). Replacing an existing id now requires
+  // the tracking token that was issued for it.
+  const requestedOrderId = String((order as Record<string, unknown>)?.id || '');
+  if (requestedOrderId) {
+    const existingSameId = existingList.find(
+      (prev) => prev && String(prev.id || '') === requestedOrderId
+    );
+    if (existingSameId) {
+      const presentedToken = String(
+        (order as Record<string, unknown>).trackingToken || ''
+      ).trim().toLowerCase();
+      const expectedToken = String(existingSameId.trackingToken || '').trim().toLowerCase();
+      const sameToken =
+        presentedToken.length > 0 &&
+        presentedToken.length === expectedToken.length &&
+        crypto.timingSafeEqual(Buffer.from(presentedToken, 'utf8'), Buffer.from(expectedToken, 'utf8'));
+      if (!sameToken) {
+        return {
+          result: {
+            ok: false,
+            status: 409,
+            body: {
+              ok: false,
+              error: 'هذا الطلب موجود بالفعل ولا يمكن تعديله من هذه الجلسة. أنشئ طلباً جديداً.',
+            },
+          },
+        };
+      }
+    }
+  }
 
   const roomProducts = Array.isArray(room.data?.products)
     ? (room.data.products as Array<Record<string, unknown>>)

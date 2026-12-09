@@ -132,7 +132,13 @@ expect(sanitizeRoomCode('x'.repeat(40)).length === 24, 'room code capped at 24')
 expect(sanitizeSectorKey('Restaurant_Cafe') === 'restaurant_cafe', 'sector lowercases');
 expect(sanitizeSectorKey('') === 'restaurant_cafe', 'sector empty defaults');
 expect(sanitizeSectorKey(null) === 'restaurant_cafe', 'sector null defaults');
-expect(sanitizeSectorKey('y'.repeat(60)).length === 40, 'sector capped at 40');
+expect(sanitizeSectorKey('y'.repeat(40)) === 'y'.repeat(40), 'sector accepts a 40-char key');
+expect(sanitizeSectorKey('y'.repeat(60)) === 'restaurant_cafe', 'over-long sector falls back');
+// SECURITY (audit H-03): the sector key is concatenated into a filesystem path.
+expect(sanitizeSectorKey('../../etc/passwd') === 'restaurant_cafe', 'sector path traversal blocked');
+expect(sanitizeSectorKey('..\\..\\windows') === 'restaurant_cafe', 'sector backslash traversal blocked');
+expect(sanitizeSectorKey('restaurant.cafe') === 'restaurant_cafe', 'sector dots rejected');
+expect(!getRoomFilePath('/sync', 'STORE1', sanitizeSectorKey('../../pwn')).includes('..'), 'room path stays inside the sync dir');
 expect(getRoomKey('STORE1', 'restaurant_cafe') === 'STORE1__restaurant_cafe', 'room key joins with __');
 expect(getRoomFilePath('/sync', 'STORE1', 'restaurant_cafe').endsWith('STORE1__restaurant_cafe.json'), 'room file path suffix');
 expect(sha256Hex('') === 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'sha256 empty vector');
@@ -503,27 +509,44 @@ expect(corsOk('http://127.0.0.1:5173', fakeCorsReq('shop.example.com')) === true
 expect(corsOk('capacitor://localhost', fakeCorsReq('shop.example.com')) === true, 'capacitor origin allowed');
 expect(corsOk('https://ais-dev-abc123.europe-west3.run.app', fakeCorsReq('shop.example.com')) === true, 'ais dev preview allowed');
 expect(corsOk('https://ais-prod-abc123.europe-west3.run.app', fakeCorsReq('shop.example.com')) === false, 'ais non-dev preview denied');
-// Device gate: valid bridge-token shape passes; owner fallback; otherwise 401 DEVICE_TOKEN_REQUIRED.
+// Device gate: a token is only accepted when it matches a secret THIS server issued.
+// SECURITY (audit C-01): the old test asserted that any 32-char shape passed — that was the
+// vulnerability. The cases below pin the fixed behaviour instead.
 type GateRes = { statusCode: number; body: { code?: string } | null; status: (c: number) => GateRes; json: (b: never) => GateRes };
 const makeGateRes = (): GateRes => { const r: GateRes = { statusCode: 0, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b as never; return this; } }; return r; };
-const gateReq = (token: string, auth = '') => ({ get: (h: string) => (h.toLowerCase() === 'x-hesba-bridge-token' ? token : undefined), headers: { authorization: auth } } as never);
-const gateNoOwner = makeGate(async () => false);
-const gateWithOwner = makeGate(async (h: string) => h === 'Bearer good-owner-token');
+const gateReq = (token: string, auth = '', hwToken = '') => ({ get: (h: string) => {
+  const name = h.toLowerCase();
+  if (name === 'x-hesba-bridge-token') return token;
+  if (name === 'x-hesba-hw-token') return hwToken;
+  return undefined;
+}, headers: { authorization: auth } } as never);
+const ISSUED_SECRET = 's'.repeat(48);
+const gateNoOwner = makeGate(async () => false, [ISSUED_SECRET]);
+const gateNoSecrets = makeGate(async () => false, []);
+const gateWithOwner = makeGate(async (h: string) => h === 'Bearer good-owner-token', []);
 let gatePasses = 0;
 const gateNextFn = () => { gatePasses++; };
-await gateNoOwner(gateReq('A'.repeat(32)), makeGateRes() as never, gateNextFn as never);
-expect(gatePasses === 1, 'valid bridge token shape passes');
+const shapeOnlyRes = makeGateRes();
+await gateNoOwner(gateReq('A'.repeat(32)), shapeOnlyRes as never, gateNextFn as never);
+expect(shapeOnlyRes.statusCode === 401 && shapeOnlyRes.body?.code === 'DEVICE_TOKEN_REQUIRED' && gatePasses === 0, 'shape-only bridge token rejected');
+await gateNoOwner(gateReq(ISSUED_SECRET), makeGateRes() as never, gateNextFn as never);
+expect(gatePasses === 1, 'server-issued bridge secret passes');
+await gateNoOwner(gateReq('', '', ISSUED_SECRET), makeGateRes() as never, gateNextFn as never);
+expect(gatePasses === 2, 'server-issued hardware token passes');
 const shortRes = makeGateRes();
 await gateNoOwner(gateReq('short'), shortRes as never, gateNextFn as never);
-expect(shortRes.statusCode === 401 && shortRes.body?.code === 'DEVICE_TOKEN_REQUIRED' && gatePasses === 1, 'short token 401 without next');
+expect(shortRes.statusCode === 401 && shortRes.body?.code === 'DEVICE_TOKEN_REQUIRED' && gatePasses === 2, 'short token 401 without next');
 const tooLongRes = makeGateRes();
 await gateNoOwner(gateReq('A'.repeat(129)), tooLongRes as never, gateNextFn as never);
 expect(tooLongRes.statusCode === 401, 'over-long token 401');
+const noSecretRes = makeGateRes();
+await gateNoSecrets(gateReq('A'.repeat(48)), noSecretRes as never, gateNextFn as never);
+expect(noSecretRes.statusCode === 401 && gatePasses === 2, 'gate fails closed with no configured secret');
 await gateWithOwner(gateReq('', 'Bearer good-owner-token'), makeGateRes() as never, gateNextFn as never);
-expect(gatePasses === 2, 'verified owner fallback passes');
+expect(gatePasses === 3, 'verified owner fallback passes');
 const badOwnerRes = makeGateRes();
 await gateWithOwner(gateReq('', 'Bearer wrong'), badOwnerRes as never, gateNextFn as never);
-expect(badOwnerRes.statusCode === 401 && gatePasses === 2, 'unverified owner 401');
+expect(badOwnerRes.statusCode === 401 && gatePasses === 3, 'unverified owner 401');
 const corsGateSrc = readFileSync(join(process.cwd(), 'server/corsAndDeviceGate.ts'), 'utf8');
 expect(corsGateSrc.includes('export const isAllowedAppCorsOrigin'), 'cors fn exported');
 expect(corsGateSrc.includes('export function createRequireDeviceOrOwner'), 'gate factory exported');
@@ -652,6 +675,15 @@ expect(serverAfterWaMail.includes('const roomStore = new StoreSyncRoomStore'), '
 
 // --- step 24: hardware routes module (verbatim guard block + route registration shape) ---
 const hwSrc = readFileSync(join(process.cwd(), 'server/hardwareRoutes.ts'), 'utf8');
+import { isPrivateOrLoopbackAddress } from '../server/hardwareRoutes.ts';
+expect(isPrivateOrLoopbackAddress('127.0.0.1'), 'loopback allowed');
+expect(isPrivateOrLoopbackAddress('::1'), 'IPv6 loopback allowed');
+expect(isPrivateOrLoopbackAddress('::ffff:192.168.1.9'), 'mapped LAN address allowed');
+expect(isPrivateOrLoopbackAddress('10.1.2.3'), '10/8 allowed');
+expect(isPrivateOrLoopbackAddress('172.16.4.4'), '172.16/12 allowed');
+expect(!isPrivateOrLoopbackAddress('172.32.4.4'), '172.32 is public');
+expect(!isPrivateOrLoopbackAddress('8.8.8.8'), 'public address denied');
+expect(!isPrivateOrLoopbackAddress(''), 'empty address denied');
 expect(hwSrc.includes('export function registerHardwareRoutes'), 'hw registrar exported');
 expect(hwSrc.includes('Hardware session token missing or invalid'), 'hw token guard message preserved');
 expect(hwSrc.includes('Cross-site hardware request denied'), 'hw cross-site guard preserved');
@@ -909,8 +941,11 @@ expect(gaSrc.includes('إغلاق تنبيه التخزين'), 'storage alert la
 expect(gaSrc.includes('تعذر تحديث المزامنة السحابية'), 'sync alert text preserved');
 expect(gaSrc.includes('طباعة بون المطبخ'), 'kitchen reprint button preserved');
 expect(gaSrc.includes('تأمين رموز الدخول الافتراضية'), 'pin gate title preserved');
-expect(gaSrc.includes('حفظ وتأمين رمز المالك'), 'pin gate submit preserved');
-expect(gaSrc.includes('stillFactoryRoles'), 'owner-decision guard preserved');
+// AUDIT M-14: the gate now personalises every role that still ships a factory code, so the
+// submit label and the "nothing may stay on a shipped code" guard changed shape but not intent.
+expect(gaSrc.includes('حفظ وتأمين الرموز'), 'pin gate submit preserved');
+expect(gaSrc.includes('needsManager') && gaSrc.includes('needsCashier'), 'owner-decision guard preserved');
+expect(gaSrc.includes('onSubmitManagerPin'), 'manager PIN is hardened by the gate');
 const appSrc38 = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
 expect(!appSrc38.includes('إغلاق تنبيه التخزين'), 'alerts JSX removed from App');
 expect(!appSrc38.includes('تأمين رموز الدخول الافتراضية'), 'pin gate JSX removed from App');

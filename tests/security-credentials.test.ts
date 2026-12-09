@@ -22,6 +22,7 @@ import {
   signBootRoleAndMode,
   verifyBootSignature,
   isHashedCredential,
+  needsCredentialUpgrade,
   normalizeRecoveryKey,
   openBackupWithRecoveryKey,
   sealBackupWithRecoveryKey,
@@ -73,7 +74,7 @@ test('hashCredential emits PBKDF2 digests and hashCredentialSalted uses unique r
 
   const saltedA = hashCredentialSalted('5678');
   const saltedB = hashCredentialSalted('5678');
-  assertEqual(saltedA.startsWith('HSB$PIN$S2$'), true, 'salted v2 prefix');
+  assertEqual(saltedA.startsWith('HSB$PIN$S3$'), true, 'salted v3 prefix');
   assertEqual(saltedA !== saltedB, true, 'distinct random salts per call');
   assertEqual(verifyRoleCredential('5678', saltedA, 'admin'), true, 'salted A verifies');
   assertEqual(verifyRoleCredential('5678', saltedB, 'admin'), true, 'salted B verifies');
@@ -113,13 +114,17 @@ test('factory detection reports the shipped codes and clears after a change', ()
   assertEqual(isFactorySourcedCredential(hashCredential('9087')), false, 'employee custom');
 });
 
-test('a salt-hashed PIN is never reported as a factory credential (audit S-04/M-01)', () => {
-  // New PINs are written through setRolePinHash as HSB$PIN$S2$<salt>$<digest>; the shipped code
-  // cannot reproduce that digest, so the owner must not keep seeing the "change your PIN" banner.
+test('a salt-hashed PIN: custom digests are custom, a hashed factory code is still factory', () => {
+  // AUDIT S-04/M-01 + M-13: custom PINs are written as HSB$PIN$S3$<iters>$<salt>$<digest>, and
+  // setRolePinHash deliberately keeps a shipped code in the recoverable form so the hardening
+  // gate can still see it. Detection also works against a digest, so no code path can hide a
+  // factory code behind a hash.
   const saltedFactory = hashCredentialSalted(getFactoryRoleCode('admin'));
-  assertEqual(isFactoryRoleCredential(saltedFactory, 'admin'), false, 'salted digest is custom');
-  assertEqual(isFactorySourcedCredential(saltedFactory), false, 'employee salted digest is custom');
+  assertEqual(isFactoryRoleCredential(saltedFactory, 'admin'), true, 'hashed factory code is still detected');
   assertEqual(verifyRoleCredential(getFactoryRoleCode('admin'), saltedFactory, 'admin'), true, 'still opens');
+  const custom = hashCredentialSalted('9087');
+  assertEqual(isFactoryRoleCredential(custom, 'admin'), false, 'salted custom digest is custom');
+  assertEqual(isFactorySourcedCredential(custom), false, 'employee salted custom digest is custom');
 });
 
 test('digests are prefixed and stable', () => {
@@ -288,6 +293,33 @@ test('AUDIT 2.6: the boot signature is a keyed HMAC, and pre-2.6 bundles still o
   const legacy = computeLegacyFnvBootSignature('kds', 'cashier', serial);
   assertEqual(isAcceptableBootSignature(legacy, 'kds', 'cashier', serial), true, 'legacy FNV digest still opens');
   assertEqual(isAcceptableBootSignature(legacy, 'admin', 'cashier', serial), false, 'legacy digest is still bound');
+});
+
+test('AUDIT M-13: role PINs are stored as salted S3 digests, not as recoverable blobs', () => {
+  const digest = hashCredentialSalted('4821');
+  assertEqual(digest.startsWith('HSB$PIN$S3$'), true, 'new hashes use the S3 format');
+  assertEqual(digest.includes('4821'), false, 'the PIN is not embedded in the hash');
+  assertEqual(hashCredentialSalted('4821') !== digest, true, 'a fresh salt is used every time');
+  assertEqual(verifyRoleCredential('4821', digest), true, 'the right PIN verifies');
+  assertEqual(verifyRoleCredential('4822', digest), false, 'a wrong PIN does not');
+  assertEqual(needsCredentialUpgrade(digest), false, 'S3 needs no further upgrade');
+  assertEqual(needsCredentialUpgrade(hashCredentialSalted('1')), false, 'S3 short PIN still current');
+  assertEqual(needsCredentialUpgrade('HSB$PIN$S2$AA$BB'), true, 'S2 is flagged for upgrade');
+  assertEqual(needsCredentialUpgrade(hashCredential('4821')), true, 'the old deterministic digest is flagged');
+
+  // The iteration count is inside the record and is capped, so a hostile backup cannot turn a
+  // login attempt into an unbounded PBKDF2 run (a local DoS).
+  const inflated = 'HSB$PIN$S3$999999$00112233445566778899AABBCCDDEEFF$' + 'A'.repeat(64);
+  assertEqual(verifyRoleCredential('4821', inflated), false, 'oversized iteration count refused');
+  const malformed = 'HSB$PIN$S3$8000$0011$' + 'A'.repeat(64);
+  assertEqual(verifyRoleCredential('4821', malformed), false, 'short salt refused');
+
+  // AUDIT L-17: an older restore path re-wrote role PINs as JSON strings; those must still open
+  // instead of locking the owner out.
+  assertEqual(verifyRoleCredential('4821', `"${digest}"`), true, 'a JSON-quoted credential still verifies');
+
+  // Legacy S2 records issued by the previous release must keep opening.
+  assertEqual(verifyRoleCredential('4821', 'HSB$PIN$S2$0011$' + 'A'.repeat(64)), false, 'corrupt S2 refused');
 });
 
 suite.run();

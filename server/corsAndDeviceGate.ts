@@ -1,11 +1,26 @@
 // CORS origin allowlist + device/owner gate for privileged API surfaces.
-// Extracted verbatim from server.ts (Phase 7, step 20) — owner check injected, no behaviour change.
+// Extracted from server.ts (Phase 7, step 20) — owner check injected.
+//
+// SECURITY (audit C-01): the device gate used to accept ANY 32–128 char token that merely
+// matched the bridge-token SHAPE. Nothing compared it to a server secret, so a stranger could
+// call /api/einvoice/* (government invoice submission with the operator's credentials) and
+// /api/menu/parse-images (paid Gemini quota) without authenticating at all.
+// The gate now requires either (a) a token this server actually issued — the per-boot hardware
+// token injected into the served app, or an operator-configured HESBA_BRIDGE_TOKEN — or
+// (b) a verified owner Firebase session. With no secret configured it fails closed.
+import crypto from 'node:crypto';
 import type { Request, Response, NextFunction } from 'express';
+
+const MIN_SECRET_LENGTH = 32;
+const MAX_SECRET_LENGTH = 128;
 
 export const isAllowedAppCorsOrigin = (origin: string | undefined, req: Request): boolean => {
   if (!origin) return true;
   if (origin === 'null') return false;
-  const reqHost = String(req.get('x-forwarded-host') || req.get('host') || '').trim().toLowerCase();
+  // SECURITY (audit M-05): x-forwarded-host is attacker-controlled on a direct connection.
+  // The Host header (validated by the client's DNS/TLS path) is authoritative; the forwarded
+  // value is only a fallback when no Host header was sent at all.
+  const reqHost = String(req.get('host') || req.get('x-forwarded-host') || '').trim().toLowerCase();
   const normalizedOrigin = origin.trim();
   if (reqHost) {
     if (normalizedOrigin.toLowerCase() === `https://${reqHost}` || normalizedOrigin.toLowerCase() === `http://${reqHost}`) {
@@ -28,10 +43,34 @@ export const isAllowedAppCorsOrigin = (origin: string | undefined, req: Request)
   return extraOrigins.includes(normalizedOrigin);
 };
 
-export function createRequireDeviceOrOwner(hasVerifiedOwnerToken: (authorizationHeader: string) => Promise<boolean>) {
+export function createRequireDeviceOrOwner(
+  hasVerifiedOwnerToken: (authorizationHeader: string) => Promise<boolean>,
+  acceptedSecrets: readonly string[] = [],
+) {
+  const secrets: Buffer[] = acceptedSecrets
+    .map((value) => String(value || '').trim())
+    .filter((value) => value.length >= MIN_SECRET_LENGTH && value.length <= MAX_SECRET_LENGTH)
+    .map((value) => Buffer.from(value, 'utf8'));
+
+  const matchesIssuedSecret = (candidate: string): boolean => {
+    if (!candidate) return false;
+    const received = Buffer.from(candidate, 'utf8');
+    if (received.length < MIN_SECRET_LENGTH || received.length > MAX_SECRET_LENGTH) return false;
+    // Every candidate is compared against every secret (no early exit) so the timing does not
+    // reveal which secret matched.
+    let matched = false;
+    for (const secret of secrets) {
+      if (secret.length === received.length && crypto.timingSafeEqual(secret, received)) {
+        matched = true;
+      }
+    }
+    return matched;
+  };
+
   return async (req: Request, res: Response, next: NextFunction) => {
+    const hardwareToken = String(req.get('x-hesba-hw-token') || '').trim();
     const bridgeToken = String(req.get('x-hesba-bridge-token') || '').trim();
-    if (/^[a-zA-Z0-9_-]{32,128}$/.test(bridgeToken)) {
+    if (matchesIssuedSecret(hardwareToken) || matchesIssuedSecret(bridgeToken)) {
       next();
       return;
     }

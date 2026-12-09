@@ -72,8 +72,21 @@ export function setLocalBridgeToken(rawToken: string): string {
 }
 
 export function getLocalBridgeAuthHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {};
   const token = getOrCreateLocalBridgeToken();
-  return token ? { [BRIDGE_AUTH_HEADER]: token } : {};
+  if (token) headers[BRIDGE_AUTH_HEADER] = token;
+  // SECURITY (audit C-01): the server no longer accepts a bridge token by SHAPE alone — it must
+  // be a secret the server itself issued. Served pages carry the per-boot hardware token, which
+  // this header presents to /api/einvoice/* and /api/menu/parse-images. The locally minted
+  // bridge token above still authenticates the separate local print bridge on port 19100.
+  const hwToken =
+    typeof window === 'undefined'
+      ? undefined
+      : (window as unknown as { __HESBA_HW_TOKEN__?: string }).__HESBA_HW_TOKEN__;
+  if (typeof hwToken === 'string' && hwToken.trim()) {
+    headers['X-Hesba-HW-Token'] = hwToken.trim();
+  }
+  return headers;
 }
 
 export function isBridgeAuthErrorDetected(): boolean {

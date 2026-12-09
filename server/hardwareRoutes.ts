@@ -6,6 +6,27 @@ import crypto from 'crypto';
 import net from 'net';
 import { validateHardwareLanTarget } from './hardwareLanTarget.ts';
 
+// SECURITY (audit H-02): the per-boot hardware token is readable by anyone who loads the app,
+// so the token alone is not an access control. Hardware proxying is a LAN-only capability:
+// requests that arrive from a public address are rejected before the token is even compared.
+// Set HESBA_ALLOW_REMOTE_HARDWARE=1 only for a deployment that is intentionally internet-facing
+// (e.g. a reverse tunnel for a single shop) and understands that the token is public.
+export function isPrivateOrLoopbackAddress(raw: string | undefined | null): boolean {
+  let addr = String(raw || '').trim().toLowerCase();
+  if (!addr) return false;
+  if (addr.startsWith('::ffff:')) addr = addr.slice('::ffff:'.length);
+  if (addr === '::1' || addr.startsWith('127.')) return true;
+  if (addr.startsWith('10.') || addr.startsWith('192.168.')) return true;
+  if (addr.startsWith('169.254.')) return true;
+  const m = /^172\.(\d{1,3})\./.exec(addr);
+  if (m) {
+    const second = Number(m[1]);
+    if (second >= 16 && second <= 31) return true;
+  }
+  if (addr.startsWith('fe80:') || addr.startsWith('fc') || addr.startsWith('fd')) return true;
+  return false;
+}
+
 export function registerHardwareRoutes(
   app: Express,
   deps: {
@@ -29,6 +50,13 @@ export function registerHardwareRoutes(
     }
     if (req.method === 'OPTIONS') {
       next();
+      return;
+    }
+    if (
+      process.env.HESBA_ALLOW_REMOTE_HARDWARE !== '1' &&
+      !isPrivateOrLoopbackAddress(req.socket?.remoteAddress)
+    ) {
+      res.status(403).json({ ok: false, error: 'Hardware access is restricted to the local network' });
       return;
     }
     const hwToken = String(req.get('x-hesba-hw-token') || '').trim();

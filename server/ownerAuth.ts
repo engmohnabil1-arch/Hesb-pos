@@ -56,12 +56,24 @@ async function verifyOwnerFirebaseIdToken(idToken: string): Promise<VerifiedOwne
         email?: string;
         emailVerified?: boolean;
         disabled?: boolean;
+        /** Present when at least one second factor is enrolled on the account. */
+        mfaInfo?: Array<{ mfaEnrollmentId?: string }>;
       }>;
     };
     const u = data.users?.[0];
     if (!u || !u.email || u.disabled === true) return null;
     if (!isOwnerEmail(u.email)) return null;
     if (u.emailVerified !== true) return null;
+    // SECURITY (audit L-19): an owner account protected only by a password is one phish away
+    // from full control of the vault/licence/sync endpoints. Opt-in MFA enforcement, checked
+    // against the authoritative user record rather than a client claim.
+    if (process.env.HESBA_REQUIRE_OWNER_MFA === '1') {
+      const enrolled = Array.isArray(u.mfaInfo) && u.mfaInfo.length > 0;
+      if (!enrolled) {
+        console.warn('[Hesba Auth] Owner MFA required but not enrolled for', u.email);
+        return null;
+      }
+    }
 
     return {
       uid: u.localId || '',

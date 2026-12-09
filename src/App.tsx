@@ -7444,8 +7444,9 @@ export default function App() {
           isVisible={
             isAuthenticated &&
             licenseState.isActivated &&
-            !pinHardenedDismissed &&
             userRole === 'admin' &&
+            // SECURITY (audit M-14): no dismissal flag gates this anymore. While ANY role still
+            // accepts a shipped factory code the owner is asked to personalise all of them.
             (isUsingFactoryDefaultPin(adminPin, 'admin') ||
              isUsingFactoryDefaultPin(managerPin, 'manager') ||
              isUsingFactoryDefaultPin(cashierPin, 'cashier'))
@@ -7454,6 +7455,8 @@ export default function App() {
           managerPin={managerPin}
           cashierPin={cashierPin}
           onSubmitPinSetup={({ p1 }) => { setAdminPin(encryptPinForStorage(p1)); }}
+          onSubmitManagerPin={(digest) => setManagerPin(digest)}
+          onSubmitCashierPin={(digest) => setCashierPin(digest)}
           onHardened={() => { markInitialPinHardened(); setPinHardenedDismissed(true); }}
         />
       </React.Suspense>

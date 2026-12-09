@@ -5,6 +5,8 @@ export const MENU_PARSE_JSON_BODY_LIMIT = '25mb';
 
 const MENU_PARSE_PATHS = new Set(['/api/menu/parse-images', '/api/vault/parse-menu']);
 
+const SERVER_ERROR_MESSAGE = 'حدث خطأ غير متوقع في الخادم. راجع سجل الخادم أو أعد المحاولة.';
+
 export function jsonBodyLimitForPath(rawPath: string | undefined): string {
   const path = String(rawPath || '').split('?')[0].toLowerCase();
   const normalized = path.startsWith('/api/v1/') ? path.slice('/api/v1'.length) : path;
@@ -56,6 +58,13 @@ export function apiErrorDetails(error: unknown): { status: number; code: string;
 
   const status = firstFiniteStatus(shape);
   if (status !== undefined) {
+    // SECURITY (audit M-11): 5xx messages used to be forwarded verbatim. A thrown fs/network
+    // error carries absolute paths, host names and upstream payloads to the caller. Only a
+    // message explicitly marked expose:true is ever shown for a server-side failure; the real
+    // error is still logged by apiErrorHandler.
+    if (status >= 500 && shape.expose !== true) {
+      return { status, code: typeof shape.code === 'string' && shape.code.trim() ? shape.code : 'HTTP_ERROR', message: SERVER_ERROR_MESSAGE };
+    }
     return {
       status,
       code: typeof shape.code === 'string' && shape.code.trim() ? shape.code : 'HTTP_ERROR',
@@ -63,7 +72,7 @@ export function apiErrorDetails(error: unknown): { status: number; code: string;
     };
   }
 
-  return { status: 500, code: 'INTERNAL_ERROR', message };
+  return { status: 500, code: 'INTERNAL_ERROR', message: SERVER_ERROR_MESSAGE };
 }
 
 export function apiErrorHandler(

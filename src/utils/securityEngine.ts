@@ -42,6 +42,14 @@ function getInternalSecret(): string {
  * derived from it for one narrow purpose. The derivation is one-way, so leaking (say) the clock
  * seal key still tells an attacker nothing about the storage encryption key.
  */
+/**
+ * Plain SHA-256 of a UTF-8 string as uppercase hex. Used for backup integrity seals, where the
+ * consumer needs to reproduce the digest on another device (no device-bound secret involved).
+ */
+export function sha256HexUtf8(input: string): string {
+  return bytesToHex(sha256Bytes(new TextEncoder().encode(String(input ?? '')))).toUpperCase();
+}
+
 export function deriveDeviceSealHex(purpose: string): string {
   const te = new TextEncoder();
   return bytesToHex(hmacSha256(te.encode(`HSB_SEAL_V1::${purpose}`), te.encode(getInternalSecret())));
@@ -196,7 +204,27 @@ function getRandomBytes(length: number): Uint8Array {
 
 const PIN_HASH_PBKDF2_PREFIX = 'HSB$PIN$PBKDF2$';
 const PIN_HASH_SALTED_V2_PREFIX = 'HSB$PIN$S2$';
-const PIN_PBKDF2_ITERATIONS = 2500;
+// SECURITY (audit M-13): S3 embeds its own work factor and uses a fresh 16-byte salt per
+// credential, so a dump of localStorage can no longer confirm a guess against every device
+// at once, and the cost per guess can be raised later without breaking old digests.
+const PIN_HASH_SALTED_V3_PREFIX = 'HSB$PIN$S3$';
+const PIN_PBKDF2_ITERATIONS = 2500; // legacy (S2 / PBKDF2 v1) — verification only
+const PIN_PBKDF2_ITERATIONS_V3 = 8000;
+const PIN_PBKDF2_MAX_ACCEPTED_ITERATIONS = 200000;
+
+function hashSaltedPinV3(clean: string, saltBytes: Uint8Array, iterations: number): string {
+  const te = new TextEncoder();
+  const domainPrefix = te.encode('HSB_PIN_S3::');
+  const fullSalt = new Uint8Array(domainPrefix.length + saltBytes.length);
+  fullSalt.set(domainPrefix, 0);
+  fullSalt.set(saltBytes, domainPrefix.length);
+  const dk = pbkdf2HmacSha256(te.encode(clean.toLowerCase()), fullSalt, iterations, 32);
+  return bytesToHex(dk).toUpperCase();
+}
+
+function isFactoryPlainCode(clean: string, role: 'admin' | 'manager' | 'cashier' | 'kitchen'): boolean {
+  return matchesFactoryRoleCode(String(clean || '').trim(), role);
+}
 
 function pbkdf2HmacSha256(
   passwordBytes: Uint8Array,
@@ -282,15 +310,23 @@ export function hashCredential(rawInput: string): string {
 export function hashCredentialSalted(rawInput: string): string {
   const trimmed = String(rawInput ?? '').trim();
   if (trimmed.startsWith(PIN_HASH_PREFIX)) return trimmed;
-  const clean = trimmed.toLowerCase();
   const saltBytes = getRandomBytes(16);
-  const te = new TextEncoder();
-  const domainPrefix = te.encode('HSB_PIN_S2::');
-  const fullSalt = new Uint8Array(domainPrefix.length + saltBytes.length);
-  fullSalt.set(domainPrefix, 0);
-  fullSalt.set(saltBytes, domainPrefix.length);
-  const dk = pbkdf2HmacSha256(te.encode(clean), fullSalt, PIN_PBKDF2_ITERATIONS, 32);
-  return `${PIN_HASH_SALTED_V2_PREFIX}${bytesToHex(saltBytes).toUpperCase()}$${bytesToHex(dk).toUpperCase()}`;
+  const dkHex = hashSaltedPinV3(trimmed, saltBytes, PIN_PBKDF2_ITERATIONS_V3);
+  return `${PIN_HASH_SALTED_V3_PREFIX}${PIN_PBKDF2_ITERATIONS_V3}$${bytesToHex(saltBytes).toUpperCase()}$${dkHex}`;
+}
+
+/**
+ * True when a stored credential is in an older, weaker shape (deterministic digest, S2, or a
+ * decryptable PIN blob) and should be re-hashed as S3 the next time it is available in plain form.
+ */
+export function needsCredentialUpgrade(storedCredential?: string | null): boolean {
+  const stored = String(storedCredential ?? '').trim();
+  if (!stored) return false;
+  if (stored.startsWith(PIN_HASH_SALTED_V3_PREFIX)) return false;
+  if (stored.startsWith(PIN_HASH_SALTED_V2_PREFIX)) return true;
+  if (stored.startsWith(PIN_HASH_PBKDF2_PREFIX)) return true;
+  if (stored.startsWith(ENC_ANY_PREFIX)) return true;
+  return stored.startsWith(PIN_HASH_PREFIX);
 }
 
 export function isHashedCredential(val?: string | null): boolean {
@@ -339,6 +375,20 @@ export function verifyRoleCredential(
 
   const cleanStored = decryptPinIfNeeded(String(storedCredential ?? '').trim());
   if (!cleanStored) return false;
+
+  if (cleanStored.startsWith(PIN_HASH_SALTED_V3_PREFIX)) {
+    const parts = cleanStored.slice(PIN_HASH_SALTED_V3_PREFIX.length).split('$');
+    if (parts.length !== 3) return false;
+    const iterations = parseInt(parts[0], 10);
+    const saltBytes = hexToBytesStrict(parts[1]);
+    const expectedHex = parts[2].toUpperCase();
+    if (!Number.isFinite(iterations) || iterations < 1 || iterations > PIN_PBKDF2_MAX_ACCEPTED_ITERATIONS) {
+      return false;
+    }
+    if (!saltBytes || saltBytes.length !== 16 || expectedHex.length !== 64) return false;
+    const dkHex = hashSaltedPinV3(cleanEntered, saltBytes, iterations);
+    return constantTimeEqualStrings(dkHex, expectedHex);
+  }
 
   if (cleanStored.startsWith(PIN_HASH_SALTED_V2_PREFIX)) {
     const rest = cleanStored.slice(PIN_HASH_SALTED_V2_PREFIX.length);
@@ -426,8 +476,19 @@ export function encryptPinForStorage(plainPin: string): string {
 }
 
 export function decryptPinIfNeeded(storedPin: string): string {
-  const clean = String(storedPin ?? '').trim();
+  let clean = String(storedPin ?? '').trim();
   if (!clean) return '';
+  // AUDIT L-17: an older restore path re-wrote role PINs as JSON strings ("HSB$..."), which made
+  // the stored credential unreadable and could lock the owner out after a backup restore. Accept
+  // a JSON-quoted value as the same credential.
+  if (clean.length > 1 && clean.startsWith('"') && clean.endsWith('"')) {
+    try {
+      const unwrapped = JSON.parse(clean);
+      if (typeof unwrapped === 'string') clean = unwrapped.trim();
+    } catch {
+      // not valid JSON — keep the raw value
+    }
+  }
   if (clean.startsWith(ENC_ANY_PREFIX)) {
     return decryptStorageString(clean, 'global') || '';
   }
@@ -994,7 +1055,21 @@ export function getPinDigestForRole(role: 'admin' | 'manager' | 'cashier'): stri
     const raw = localStorage.getItem(ROLE_PIN_STORAGE_KEYS[role]);
     if (raw) {
       const dec = decryptPinIfNeeded(raw);
-      if (dec) return dec;
+      if (dec) {
+        // SECURITY (audit M-13): transparently replace a legacy recoverable PIN with an S3 digest
+        // on the first boot after this update. Factory codes are skipped so the hardening gate
+        // can still recognise them.
+        if (needsCredentialUpgrade(dec) && /^\d{4,8}$/.test(dec) && !isFactoryPlainCode(dec, role)) {
+          const upgraded = hashCredentialSalted(dec);
+          try {
+            localStorage.setItem(ROLE_PIN_STORAGE_KEYS[role], upgraded);
+          } catch {
+            // ignore (quota)
+          }
+          return upgraded;
+        }
+        return dec;
+      }
     }
     if (role === 'admin') {
       const legacy = localStorage.getItem('bunni_admin_pin_v1');
@@ -1018,12 +1093,23 @@ export function setRolePinHash(
   try {
     const clean = String(newPinOrDigest ?? '').trim();
     if (!clean) return;
-    // Audit S-04/M-01: a plain PIN is stored as a per-credential salted PBKDF2 digest (S2), so a
+    // Audit S-04/M-01 + M-13: a plain PIN is stored as a per-credential salted digest (S3), so a
     // dump of localStorage can no longer confirm guesses against every device that shares the
-    // internal secret. Callers that already pass a digest/encrypted blob are stored verbatim.
-    const isPlainPin = /^\d{4,8}$/.test(clean);
-    const encrypted = isPlainPin ? hashCredentialSalted(clean) : encryptPinForStorage(clean);
-    localStorage.setItem(ROLE_PIN_STORAGE_KEYS[role], encrypted);
+    // internal secret — not even by re-deriving it offline.
+    //
+    // Callers still hand us an AES blob (`encryptPinForStorage`), which used to be stored as-is:
+    // that is why the PIN was recoverable. It is unwrapped here and re-hashed.
+    // Factory codes stay recoverable on purpose: the hardening gate must be able to see that a
+    // shipped code is still in use, and a shipped code is public anyway.
+    const isDigest = clean.startsWith(PIN_HASH_PREFIX);
+    const plain = isDigest ? clean : decryptPinIfNeeded(clean);
+    const shouldHash = /^\d{4,8}$/.test(plain) && !isFactoryPlainCode(plain, role);
+    const stored = isDigest
+      ? clean
+      : shouldHash
+      ? hashCredentialSalted(plain)
+      : encryptPinForStorage(plain);
+    localStorage.setItem(ROLE_PIN_STORAGE_KEYS[role], stored);
   } catch {
     // ignore
   }

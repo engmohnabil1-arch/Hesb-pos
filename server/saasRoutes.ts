@@ -164,6 +164,7 @@ app.post('/api/saas/checkout', rateLimitSaasCheckout, async (req: Request, res: 
       });
       const ordData = (await ordRes.json()) as { id?: number };
       record.externalTransactionId = String(ordData.id || '');
+      record.paymobOrderId = String(ordData.id || '');
       const keyRes = await fetch('https://accept.paymob.com/api/acceptance/payment_keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -380,6 +381,12 @@ app.post('/api/saas/webhook/paymob', (req: Request, res: Response) => {
     receivedHmac.length !== expectedHmac.length ||
     !crypto.timingSafeEqual(Buffer.from(receivedHmac, 'utf8'), Buffer.from(expectedHmac, 'utf8'))
   ) {
+    // SECURITY (audit M-08): failed signature checks were silent. A forged-callback campaign
+    // now leaves a trail the operator can see.
+    console.warn(
+      '[Hesba SaaS] Rejected Paymob webhook: invalid HMAC signature from',
+      String(req.socket?.remoteAddress || 'unknown')
+    );
     res.status(403).json({ ok: false, error: 'Invalid Paymob HMAC signature' });
     return;
   }
@@ -399,6 +406,50 @@ app.post('/api/saas/webhook/paymob', (req: Request, res: Response) => {
   // and append the claim hash again. Processing is now keyed on the gateway transaction id,
   // a paid order can never be downgraded to failed, and a repeated success is a no-op.
   const webhookTxnId = String(obj.id || orderObj.id || '').trim();
+
+  // SECURITY (audit H-04): the Paymob HMAC does NOT cover order.merchant_order_id, and the
+  // amount is never implied by it either. Without the three checks below, a customer could pay
+  // for the cheapest plan, take that genuine (correctly signed) callback and rewrite only
+  // merchant_order_id to an expensive pending order — the server would then issue that order's
+  // licence. Every callback is now bound to the exact gateway order, amount and currency this
+  // server created for THIS order, and a transaction can only ever settle one order.
+  if (order.gateway !== 'paymob') {
+    console.warn('[Hesba SaaS] Paymob callback for a non-Paymob order:', order.id);
+    res.status(409).json({ ok: false, error: 'Order was not created through Paymob' });
+    return;
+  }
+  const paidCurrency = String(obj.currency || '').trim().toUpperCase();
+  const paidCents = Number(obj.amount_cents);
+  const expectedCents = Math.round(Number(order.amountEgp) * 100);
+  if (paidCurrency !== 'EGP' || !Number.isFinite(paidCents) || paidCents !== expectedCents) {
+    console.warn('[Hesba SaaS] Paymob amount/currency mismatch on order', order.id);
+    res.status(409).json({ ok: false, error: 'Signed amount does not match this order' });
+    return;
+  }
+  const gatewayOrderId = String(orderObj.id || '').trim();
+  const boundGatewayOrderId = String(
+    order.paymobOrderId || (order.status === 'pending_payment' ? order.externalTransactionId : '') || ''
+  ).trim();
+  if (boundGatewayOrderId && gatewayOrderId !== boundGatewayOrderId) {
+    console.warn('[Hesba SaaS] Paymob order binding mismatch on order', order.id);
+    res.status(409).json({ ok: false, error: 'Signed order does not belong to this checkout' });
+    return;
+  }
+  if (
+    obj.success === true &&
+    webhookTxnId &&
+    store.orders.some(
+      (other) =>
+        other.id !== order.id &&
+        other.status === 'paid' &&
+        String(other.externalTransactionId || '') === webhookTxnId
+    )
+  ) {
+    console.warn('[Hesba SaaS] Paymob transaction already settled another order:', webhookTxnId);
+    res.status(409).json({ ok: false, error: 'Transaction already used for another order' });
+    return;
+  }
+
   const alreadyPaid = order.status === 'paid' && Boolean(order.signedToken);
   if (alreadyPaid || (webhookTxnId && order.externalTransactionId === webhookTxnId && order.status !== 'failed')) {
     res.json({ ok: true, idempotent: true });

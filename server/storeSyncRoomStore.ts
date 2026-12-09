@@ -19,6 +19,11 @@ export interface StoredSyncRoom {
   pinSalt: string;
   pinHash: string;
   sessionTokenHashes: string[];
+  // SECURITY (audit H-05): the role each issued session token is bound to, keyed by
+  // sha256(token). The role in a push BODY is client-supplied and must never grant more
+  // than the role this token was paired with. Rooms paired before this field existed have
+  // no entry; they keep the legacy behaviour until the device pairs again.
+  sessionTokenRoles?: Record<string, 'pos' | 'admin' | 'kds' | 'full'>;
   syncVersion: number;
   updatedAtIso: string;
   updatedByDeviceId?: string;

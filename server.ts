@@ -87,6 +87,33 @@ const __dirname = path.dirname(__filename);
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+  // SECURITY (audit M-06 + L-20): the server sent no security headers at all. These are the safe
+  // subset that cannot break the SPA (no script CSP, and frame-ancestors is production-only so
+  // the AI Studio preview iframe keeps working in development).
+  app.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(self), microphone=(), payment=(self)');
+    if (IS_PROD) {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    // SECURITY (audit L-20): in production the app refuses to be framed by another origin
+    // (clickjacking a POS screen is a real trick: overlay a fake pay button). Framing stays
+    // open in development so the AI Studio preview iframe keeps working; set
+    // HESBA_ALLOW_EMBED=1 in production only if a trusted dashboard embeds this app.
+    if (IS_PROD && process.env.HESBA_ALLOW_EMBED !== '1') {
+      res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+      res.setHeader('Content-Security-Policy', "frame-ancestors 'self'");
+    }
+    next();
+  });
+  // SECURITY (audit M-07): rate limits key on req.ip. Behind a reverse proxy that is the
+  // proxy's address unless Express is told to trust it, so every client shares one bucket.
+  // Opt-in (TRUST_PROXY=1) because trusting the header on a directly-exposed server lets
+  // clients spoof their own rate-limit key.
+  if (process.env.HESBA_TRUST_PROXY === '1') {
+    app.set('trust proxy', 1);
+  }
 
   // API versioning (Phase 3): /api/v1/* is a parallel alias of /api/*. Rewriting the URL before
   // body parsing and routing means the same handlers, limits and auth guards serve both prefixes,
@@ -218,7 +245,14 @@ async function startServer() {
 
 
 
-  const requireDeviceOrOwner = createRequireDeviceOrOwner(hasVerifiedOwnerToken);
+  // SECURITY (audit C-01): the gate only trusts a secret this server actually issued.
+  // HESBA_BRIDGE_TOKEN is the explicit escape hatch for headless/standalone callers that
+  // cannot read the served HTML (e.g. an offline file:// keygen pointed at a remote host).
+  const requireDeviceOrOwner = createRequireDeviceOrOwner(hasVerifiedOwnerToken, [
+    LOCAL_HARDWARE_TOKEN,
+    String(process.env.HESBA_BRIDGE_TOKEN || '').trim(),
+  ]);
+
   const rateLimitMenuParse = rateLimitMenuParseMw;
   const rateLimitAgentMailSend = rateLimitAgentMailSendMw;
   app.use('/api/menu', (req: Request, res: Response, next: NextFunction) => {
