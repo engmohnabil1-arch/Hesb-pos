@@ -531,6 +531,36 @@ expect(!serverAfterGate.includes('const isAllowedAppCorsOrigin = (origin'), 'cor
 expect(!serverAfterGate.includes('const requireDeviceOrOwner = async'), 'gate removed from server.ts');
 expect(serverAfterGate.includes("from './server/corsAndDeviceGate.ts'"), 'server imports cors+gate');
 
+
+// --- Menu vision handler extraction fidelity (missing-key fail + code mapping) ---
+import { handleMenuImagesParse as menuVisionHandler } from '../server/menuImagesParse.ts';
+expect(typeof menuVisionHandler === 'function', 'menu handler is a function');
+type MenuRes = { statusCode: number; body: { ok?: boolean; code?: string; error?: string } | null; status: (c: number) => MenuRes; json: (b: never) => MenuRes; writableEnded?: boolean; off?: (e: string, f: never) => void; on?: (e: string, f: never) => void };
+const makeMenuRes = (): MenuRes => { const r: MenuRes = { statusCode: 0, body: null, writableEnded: false, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b as never; return this; }, off(_e, _f) {}, on(_e, _f) {} }; return r; };
+const savedGeminiKey = process.env.GEMINI_API_KEY;
+delete process.env.GEMINI_API_KEY;
+const menuNoKeyRes = makeMenuRes();
+const menuNoKeyReq = { body: { images: ['data:image/png;base64,AAAA'] } } as never;
+await menuVisionHandler(menuNoKeyReq, menuNoKeyRes as never);
+expect(menuNoKeyRes.statusCode === 503 && menuNoKeyRes.body?.code === 'GEMINI_KEY_MISSING', 'missing key -> 503 GEMINI_KEY_MISSING');
+expect((menuNoKeyRes.body?.error || '').includes('GEMINI_API_KEY'), 'missing-key message names the env var');
+if (savedGeminiKey !== undefined) process.env.GEMINI_API_KEY = savedGeminiKey;
+// Empty payload (before key check order per original code) still fails closed without a key-shaped call.
+const menuEmptyRes = makeMenuRes();
+const menuEmptyReq = { body: {} } as never;
+await menuVisionHandler(menuEmptyReq, menuEmptyRes as never);
+expect(menuEmptyRes.statusCode !== 200, 'empty payload never 200');
+const menuSrc = readFileSync(join(process.cwd(), 'server/menuImagesParse.ts'), 'utf8');
+expect(menuSrc.includes('export async function handleMenuImagesParse'), 'handler exported from module');
+expect(menuSrc.includes('VISION_TOTAL_TIMEOUT_MS = 52_000'), '52s total timeout preserved');
+expect(menuSrc.includes('MODEL_CANDIDATES'), 'model fallback list preserved');
+expect(menuSrc.includes('MENU_VISION_TIMEOUT'), 'timeout abort code preserved');
+expect(menuSrc.includes('VISION_JSON_INVALID') && menuSrc.includes('GEMINI_MODEL_NOT_FOUND'), 'vision error code mapping preserved');
+const serverAfterMenu = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterMenu.includes('const handleMenuImagesParse = async'), 'handler removed from server.ts');
+expect(serverAfterMenu.includes("from './server/menuImagesParse.ts'"), 'server imports the handler');
+expect(serverAfterMenu.includes('rateLimitMenuParse, handleMenuImagesParse'), 'routes still use the handler');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
