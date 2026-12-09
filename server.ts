@@ -16,6 +16,12 @@ import {
 } from './scripts/privateCoreBuilder.ts';
 import { mergeStockLedgerRecords } from './src/shared/stockLedgerMerge.ts';
 import {
+  apiErrorHandler,
+  createSlidingWindowRateLimiter,
+  jsonBodyLimitForPath,
+  requestIp,
+} from './server/httpGuards.ts';
+import {
   AGENT_MAIL_WEBHOOK_PATH,
   createAgentMailWebhookRouter,
   ensureAgentMailInbox,
@@ -194,12 +200,35 @@ async function requireVerifiedOwner(req: Request, res: Response, next: NextFunct
 async function startServer() {
   const app = express();
   app.disable('x-powered-by');
+
+  // API versioning (Phase 3): /api/v1/* is a parallel alias of /api/*. Rewriting the URL before
+  // body parsing and routing means the same handlers, limits and auth guards serve both prefixes,
+  // so existing unversioned clients keep working unchanged while new clients can pin to v1.
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    const currentPath = String(req.path || '');
+    if (currentPath === '/api/v1' || currentPath.startsWith('/api/v1/')) {
+      const stripped = '/api' + (currentPath.slice('/api/v1'.length) || '');
+      const queryIndex = String(req.originalUrl || req.url || '').indexOf('?');
+      const query = queryIndex >= 0 ? String(req.originalUrl || req.url).slice(queryIndex) : '';
+      req.url = stripped + query;
+      res.setHeader('X-Hesba-Api-Version', 'v1');
+    }
+    next();
+  });
   const LOCAL_HARDWARE_TOKEN = crypto.randomBytes(24).toString('hex');
 
   // AgentMail signs every delivery, so the webhook must see the raw request body:
   // mount it before express.json() replaces req.body with a parsed object.
   app.use(AGENT_MAIL_WEBHOOK_PATH, createAgentMailWebhookRouter());
-  app.use(express.json({ limit: '25mb' }));
+  const jsonBodyLimits = {
+    default: express.json({ limit: jsonBodyLimitForPath(undefined) }),
+    large: express.json({ limit: jsonBodyLimitForPath('/api/menu/parse-images') }),
+  };
+  app.use((req: Request, res: Response, next: NextFunction) =>
+    jsonBodyLimitForPath(req.path) === jsonBodyLimitForPath('/api/menu/parse-images')
+      ? jsonBodyLimits.large(req, res, next)
+      : jsonBodyLimits.default(req, res, next)
+  );
 
   // 1. STRICT SECURITY BLOCKLIST — never allow static access to private directories or legacy installers
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -2233,7 +2262,18 @@ async function startServer() {
     });
   });
 
-  app.post('/api/store-sync/push', async (req: Request, res: Response) => {
+  const rateLimitStoreSyncPush = createSlidingWindowRateLimiter({
+    windowMs: 60 * 1000,
+    maxRequests: 120,
+    keyForRequest: (req) => {
+      const storeCode = String(req.body?.storeCode || req.query.storeCode || '').trim().toLowerCase();
+      const sectorKey = String(req.body?.sectorKey || req.query.sectorKey || '').trim().toLowerCase();
+      return storeCode ? requestIp(req) + '::' + storeCode + '::' + sectorKey : requestIp(req);
+    },
+    errorMessage: 'تم تجاوز الحد المسموح لدفعات المزامنة لهذا المتجر مؤقتاً. انتظر دقيقة وحاول مجدداً.',
+  });
+
+  app.post('/api/store-sync/push', rateLimitStoreSyncPush, async (req: Request, res: Response) => {
     const room = authenticateStoreRequest(req, res);
     if (!room) return;
     try {
@@ -2780,6 +2820,17 @@ async function startServer() {
     const rawProducts = Array.isArray(room.data?.products)
       ? (room.data.products as Array<Record<string, unknown>>)
       : [];
+    // SECURITY (P3 dynamic test): variant costs were still riding along inside `variants`.
+    // A public QR menu only needs id/label/price/sku/barcode for ordering — strip cost fields.
+    const stripVariantCost = (variants: unknown): unknown => {
+      if (!Array.isArray(variants)) return variants;
+      return variants.map((variant) => {
+        if (!variant || typeof variant !== 'object') return variant;
+        const { cost: _variantCost, costEstimated: _variantCostEstimated, ...safeVariant } =
+          variant as Record<string, unknown> & { cost?: unknown; costEstimated?: unknown };
+        return safeVariant;
+      });
+    };
     // SECURITY (audit C-03): a QR menu is public by design, but it used to publish the store's
     // exact stock levels, low-stock thresholds and barcode/SKU catalogue to anyone holding the
     // store code — enough to clone the catalogue and infer sales volumes. Customers only need
@@ -2794,7 +2845,7 @@ async function startServer() {
       unit: p.unit,
       imageUrl: p.imageUrl,
       description: p.description,
-      variants: p.variants,
+      variants: stripVariantCost(p.variants),
       modifiers: p.modifiers,
       isOutOfStock86: p.isOutOfStock86,
       isTaxExempt: p.isTaxExempt,
@@ -3280,7 +3331,17 @@ async function startServer() {
     });
   });
 
-  app.post('/api/saas/checkout', async (req: Request, res: Response) => {
+  const rateLimitSaasCheckout = createSlidingWindowRateLimiter({
+    windowMs: 60 * 60 * 1000,
+    maxRequests: 20,
+    keyForRequest: (req) => {
+      const serial = String(req.body?.deviceSerial || '').trim().toUpperCase();
+      return serial ? requestIp(req) + '::' + serial : requestIp(req);
+    },
+    errorMessage: 'تم تجاوز الحد المسموح لطلبات الاشتراك مؤقتاً. انتظر وحاول مجدداً.',
+  });
+
+  app.post('/api/saas/checkout', rateLimitSaasCheckout, async (req: Request, res: Response) => {
     try {
       const serial = String(req.body?.deviceSerial || '').trim().toUpperCase();
       const activityCode = normalizeIssueActivityCode(req.body?.activityCode || 'RST');
@@ -4035,6 +4096,8 @@ async function startServer() {
       res.status(404).type('text/plain').send('Not Found');
     });
   }
+
+  app.use(apiErrorHandler);
 
   const httpServer = app.listen(PORT, HOST, () => {
     console.log(

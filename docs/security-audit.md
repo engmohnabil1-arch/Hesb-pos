@@ -51,9 +51,9 @@
 ## 4) ملاحظات كود/صيانة
 
 - **لا يوجد global error handler** في Express: الاستثناءات غير الملتقطة داخل handlers غير الـ async قد تنتهي بـ HTML عام أو hang. يُفضَّل error middleware بـ `{ok:false, code, error}` موحّد.
-- **`express.json({ limit: '25mb' })`** واسع لمسارات لا تحتاج صورًا (Menu parse يحتاجه). تقليل الحد لـ 2–5mb لمسارات الـJSON العادية + إبقاء 25mb للمنيو يقلل سطح DoS.
-- **rate-limit** موجود فقط على: menu parse، agentmail send، store-sync pin، qr-order، transfer-proof. غياب limiter عام على `/api/saas/checkout` و`/api/store-sync/push` ملحوظ.
-- **عدم وجود `/api/v1`**: العملاء الحاليون (PWA/admin) مربوطون بمسارات بلا إصدار — أي breaking change يحتاج مسارات موازية.
+- **(مُصلَح في المرحلة ٣)** حدود الجسم: 10mb افتراضيًا لكل المسارات و25mb فقط على menu parse؛ JSON فاسد يصل للـerror handler الموحّد (400 `INVALID_JSON`) بدل HTML.
+- **(مُصلَح في المرحلة ٣)** rate-limit جديد: checkout ‏20/ساعة لكل (IP+serial) وstore-sync/push ‏120/دقيقة لكل (IP+room+sector)، إضافة للموجود (menu parse، agentmail send، store-sync pin، qr-order، transfer-proof).
+- **(مُصلَح في المرحلة ٣)** مسارات متوازية `/api/v1/*` عبر إعادة كتابة قبل التوجيه، مع هيدر `X-Hesba-Api-Version: v1`؛ السطح القديم بلا إصدار ما زال يعمل.
 
 ## 5) حدود التغطية
 
@@ -63,8 +63,8 @@
 
 ## 6) توصيات مرتبة
 
-1. **(أمان)** Global error handler + تقليل `express.json` limit (يبقي 25mb فقط على menu parse).
-2. **(أمان)** Rate-limit على checkout وstore-sync/push (مفاتيح IP+store).
+1. **(أمان) ✅ تم في المرحلة ٣** — Global error handler أخير + حدود جسم (10mb افتراضي، 25mb menu parse فقط).
+2. **(أمان) ✅ تم في المرحلة ٣** — Rate-limit على checkout (20/ساعة IP+serial) وstore-sync/push (120/دقيقة IP+room+sector).
 3. **(أمان)** اختبار ديناميكي مأذون للفرضيات الخمس على fixture محلي (بيانات وهمية بلا إنتاج).
-4. **(قابلية صيانة)** parallel `/api/v1/*` مع deprecation للقديم بدل كسر العملاء.
+4. **(قابلية صيانة) ✅ تم في المرحلة ٣** — `/api/v1/*` متوازية عبر إعادة كتابة؛ القديم بلا إصدار ما زال مدعومًا (لا كسر للعملاء).
 5. **(تشغيل)** الـ push للـ commits المحليين (OpenAPI) ينتظر موافقتك — لا علاقة له بهذه المراجعة.
