@@ -5,6 +5,7 @@ import {
   isPrivateRfc1918Ipv4,
   validateHardwareLanTarget,
 } from '../server/hardwareLanTarget.ts';
+import { SAAS_PLANS } from '../server/saasPlans.ts';
 
 const failures: string[] = [];
 function expect(cond: boolean, msg: string) {
@@ -59,9 +60,22 @@ expect(badOctet.ok === false, 'octet >255 must be rejected');
 const emptyPort = validateHardwareLanTarget('172.16.8.8', '', 9100, ports);
 expect(emptyPort.ok === true && emptyPort.port === 9100, 'empty port must use default');
 
+// --- SaaS catalogue extraction fidelity ---
+expect(SAAS_PLANS.length === 4, 'SAAS_PLANS must keep 4 plans');
+expect(
+  SAAS_PLANS.map((p) => p.id).join(',') === 'monthly_30,quarterly_90,annual_365,lifetime',
+  'plan ids changed',
+);
+expect(SAAS_PLANS[0].priceEgp === 350 && SAAS_PLANS[0].days === 30, 'monthly price/days changed');
+expect(SAAS_PLANS[1].priceEgp === 900 && SAAS_PLANS[1].days === 90, 'quarterly price/days changed');
+expect(SAAS_PLANS[2].priceEgp === 2900 && SAAS_PLANS[2].days === 365, 'annual price/days changed');
+expect(SAAS_PLANS[3].priceEgp === 5900 && SAAS_PLANS[3].days === null, 'lifetime price/days changed');
+const totalDays = SAAS_PLANS.reduce((s, p) => s + (p.days ?? 0), 0);
+expect(totalDays === 485, 'plan days total changed: ' + totalDays);
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
   process.exit(1);
 }
-console.log('phase7 split guard: all checks passed (id uniqueness + LAN allowlist)');
+console.log('phase7 split guard: all checks passed (ids + LAN allowlist + SaaS plans)');
