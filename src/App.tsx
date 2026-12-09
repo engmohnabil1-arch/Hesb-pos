@@ -72,6 +72,7 @@ const AppTopBarLazy = React.lazy(() => import('./components/AppTopBar').then((m)
 const PosViewHostLazy = React.lazy(() => import('./components/PosViewHost').then((m) => ({ default: m.PosViewHost })));
 import { useAppAuditLog } from './hooks/useAppAuditLog';
 import { useAppPairedDevices } from './hooks/useAppPairedDevices';
+import { useAppDeliveryCustomers } from './hooks/useAppDeliveryCustomers';
 import { useAppBranches } from './hooks/useAppBranches';
 // v2: شاشة انتظار التحميل السريع — هادئة، بلا تدرجات
 
@@ -3821,44 +3822,13 @@ export default function App() {
   const [kdsReadyBannerTicket, setKdsReadyBannerTicket] = useState<KdsTicket | null>(null);
   const [tableActionError, setTableActionError] = useState<string | null>(null);
 
-  const handleSaveDeliveryCustomer = (customer: DeliveryCustomer) => {
-    setDeliveryCustomers((prev) => {
-      const idx = prev.findIndex(
-        (c) => c.id === customer.id || c.phone === customer.phone
-      );
-      if (idx > -1) {
-        return prev.map((c, i) => (i === idx ? customer : c));
-      }
-      return [customer, ...prev];
-    });
-  };
 
-  const handleImportDeliveryCustomers = (imported: DeliveryCustomer[]) => {
-    setDeliveryCustomers((prev) => {
-      const map = new Map<string, DeliveryCustomer>();
-      prev.forEach((c) => map.set(c.phone, c));
-      imported.forEach((c) => {
-        if (c.phone) {
-          const existing = map.get(c.phone);
-          map.set(c.phone, existing ? { ...existing, ...c, id: existing.id } : c);
-        }
-      });
-      return Array.from(map.values());
+  const { handleSaveDeliveryCustomer, handleImportDeliveryCustomers, handleStartOrderForDeliveryCustomer } =
+    useAppDeliveryCustomers({
+      setDeliveryCustomers,
+      setSelectedDeliveryCustomerForPos,
+      setActiveTab,
     });
-  };
-
-  const handleStartOrderForDeliveryCustomer = (
-    customer: DeliveryCustomer,
-    repeatLastOrder?: boolean,
-    targetBranchName?: string
-  ) => {
-    setSelectedDeliveryCustomerForPos({
-      customer,
-      repeatLastOrder,
-      targetBranchName,
-    });
-    setActiveTab('pos');
-  };
 
   const handleRecordWasteStock = (product: Product, quantity: number) => {
     setProducts((prev) => {

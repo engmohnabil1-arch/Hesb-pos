@@ -1069,6 +1069,21 @@ const repSrc51 = readFileSync(join(process.cwd(), 'src/components/ReportsView.ts
 expect(repSrc51.includes('useReportsExport({ filteredOrders })'), 'ReportsView calls export hook');
 expect(!repSrc51.includes('const exportToExcel = () => {'), 'inline export removed from ReportsView');
 
+// --- step 52: App delivery-customers handlers extracted into useAppDeliveryCustomers hook (verbatim) ---
+import { useAppDeliveryCustomers } from '../src/hooks/useAppDeliveryCustomers.ts';
+expect(typeof useAppDeliveryCustomers === 'function', 'useAppDeliveryCustomers is a function');
+const dcSrc = readFileSync(join(process.cwd(), 'src/hooks/useAppDeliveryCustomers.ts'), 'utf8');
+expect(dcSrc.includes('const handleSaveDeliveryCustomer'), 'save delivery customer handler lives in the hook');
+expect(dcSrc.includes('const handleImportDeliveryCustomers'), 'import delivery customer handler lives in the hook');
+expect(dcSrc.includes('const handleStartOrderForDeliveryCustomer'), 'start order handler lives in the hook');
+expect(dcSrc.includes('c.phone === customer.phone'), 'upsert matches by phone');
+expect(dcSrc.includes("setActiveTab('pos')"), 'start order switches to POS tab');
+expect(dcSrc.includes('return { handleSaveDeliveryCustomer, handleImportDeliveryCustomers, handleStartOrderForDeliveryCustomer };'), 'hook returns all three handlers');
+const appDc = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(!appDc.includes('const handleSaveDeliveryCustomer = (customer'), 'save handler removed from App.tsx');
+expect(appDc.includes('useAppDeliveryCustomers({'), 'App calls the delivery customers hook');
+expect(appDc.includes("from './hooks/useAppDeliveryCustomers'"), 'App imports the delivery customers hook');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
