@@ -1,0 +1,174 @@
+// Operations views (tables / delivery / kitchen display) wiring, extracted
+// verbatim from App.tsx renderInnerApp (Phase 7, step 40). App still owns
+// every handler and state setter; callbacks are injected under their
+// original names so the JSX bodies are unchanged. Loaded on demand
+// (React.lazy) from App.
+import React from 'react';
+import { TablesView } from './TablesView';
+import { DeliveryView } from './DeliveryView';
+import { KdsView } from './KdsView';
+import type { AppPermissions, Branch, BusinessActivityMode, CafeTable, Currency, DeliveryCustomer, DeliveryDriver, Dialect, Employee, Order, ReceiptSettings, SalonGenderMode, UserRole } from '../types';
+import type { KdsTicket } from '../types';
+
+export interface OperationsViewsProps {
+  activeTab: string;
+  tables: CafeTable[];
+  currency: Currency;
+  dialect: Dialect;
+  userRole: UserRole;
+  systemSetup: { businessType?: BusinessActivityMode; salonGenderMode?: SalonGenderMode; taxRatePercent?: number };
+  employees: Employee[];
+  taxPricingMode: ReceiptSettings['taxPricingMode'];
+  serviceChargePercent: number;
+  enableServiceCharge: boolean;
+  tableActionError: string | null;
+  onClearTableActionError: () => void;
+  onSelectTableForOrder: (table: CafeTable) => void;
+  onCloseTableTab: (table: CafeTable, paymentDetails?: { paymentMethod: 'cash' | 'card' | 'instapay'; paidAmount: number; changeAmount: number; partialItems?: import('../types').CartItem[]; partialItemIndices?: number[] }) => void;
+  onAddTable: (...args: any[]) => void;
+  onMoveOrMergeTable: (sourceTableId: string, targetTableId: string) => void;
+  onUpdateTableGuests: (tableId: string, guestCount: number) => void;
+  drivers: DeliveryDriver[];
+  orders: Order[];
+  deliveryCustomers: DeliveryCustomer[];
+  branches: Branch[];
+  activeBranch: Branch;
+  onAddBranch: (...args: any[]) => void;
+  permissions: AppPermissions;
+  onRequireActivatedLicense: () => boolean;
+  onAddDriver: (...args: any[]) => void;
+  onSettleDriver: (...args: any[]) => void;
+  onUpdateOrderStatus: (...args: any[]) => void;
+  onReassignOrderDriver: (...args: any[]) => void;
+  onSaveDeliveryCustomer: (...args: any[]) => void;
+  onImportDeliveryCustomers: (...args: any[]) => void;
+  onStartOrderForCustomer: (...args: any[]) => void;
+  kdsTickets: KdsTicket[];
+  onUpdateTicketStatus: (...args: any[]) => void;
+}
+
+export function OperationsViews(props: OperationsViewsProps) {
+  const activeTab = props.activeTab;
+  const tables = props.tables;
+  const currency = props.currency;
+  const dialect = props.dialect;
+  const userRole = props.userRole;
+  const systemSetup = props.systemSetup;
+  const employees = props.employees;
+  const taxPricingMode = props.taxPricingMode;
+  const serviceChargePercent = props.serviceChargePercent;
+  const enableServiceCharge = props.enableServiceCharge;
+  const tableActionError = props.tableActionError;
+  const onClearTableActionError = props.onClearTableActionError;
+  const onSelectTableForOrder = props.onSelectTableForOrder;
+  const onCloseTableTab = props.onCloseTableTab;
+  const onAddTable = props.onAddTable;
+  const onMoveOrMergeTable = props.onMoveOrMergeTable;
+  const onUpdateTableGuests = props.onUpdateTableGuests;
+  const onAddBranch = props.onAddBranch;
+  const drivers = props.drivers;
+  const orders = props.orders;
+  const deliveryCustomers = props.deliveryCustomers;
+  const branches = props.branches;
+  const activeBranch = props.activeBranch;
+  const permissions = props.permissions;
+  const onRequireActivatedLicense = props.onRequireActivatedLicense;
+  const onAddDriver = props.onAddDriver;
+  const onSettleDriver = props.onSettleDriver;
+  const onUpdateOrderStatus = props.onUpdateOrderStatus;
+  const onReassignOrderDriver = props.onReassignOrderDriver;
+  const onSaveDeliveryCustomer = props.onSaveDeliveryCustomer;
+  const onImportDeliveryCustomers = props.onImportDeliveryCustomers;
+  const onStartOrderForCustomer = props.onStartOrderForCustomer;
+  const kdsTickets = props.kdsTickets;
+  const onUpdateTicketStatus = props.onUpdateTicketStatus;
+  const receiptSettings = { taxPricingMode: props.taxPricingMode, serviceChargePercent: props.serviceChargePercent, enableServiceCharge: props.enableServiceCharge };
+  const setTables = (updater: (prev: CafeTable[]) => CafeTable[]) => { const next = updater(props.tables); props.onUpdateTableGuests(next[0]?.id || '', next[0]?.activeOrder?.guestCount || 0); };
+
+  return (
+    <>
+        {activeTab === 'tables' && (
+          <TablesView
+            tables={tables}
+            currency={currency}
+            dialect={dialect}
+            userRole={userRole}
+            businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode}
+            employees={employees}
+            taxRatePercent={systemSetup.taxRatePercent ?? 14}
+            taxPricingMode={receiptSettings.taxPricingMode}
+            serviceChargePercent={receiptSettings.serviceChargePercent}
+            enableServiceCharge={receiptSettings.enableServiceCharge}
+            tableActionError={tableActionError}
+            onClearTableActionError={() => onClearTableActionError()}
+            onSelectTableForOrder={onSelectTableForOrder}
+            onCloseTableTab={onCloseTableTab}
+            onAddTable={onAddTable}
+            onMoveOrMergeTable={onMoveOrMergeTable}
+            onUpdateTableGuests={(tableId, guestCount) =>
+              setTables((prev) =>
+                prev.map((t) =>
+                  t.id === tableId && t.activeOrder
+                    ? { ...t, activeOrder: { ...t.activeOrder, guestCount } }
+                    : t
+                )
+              )
+            }
+          />
+        )}
+
+        {activeTab === 'delivery' && (
+          <DeliveryView
+            drivers={drivers}
+            orders={orders}
+            deliveryCustomers={deliveryCustomers}
+            branches={branches}
+            activeBranch={activeBranch}
+            onAddBranch={onAddBranch}
+            currency={currency}
+            userRole={userRole}
+            permissions={permissions}
+            businessType={systemSetup.businessType}
+            salonGenderMode={systemSetup.salonGenderMode}
+            onRequireActivatedLicense={onRequireActivatedLicense}
+            onAddDriver={onAddDriver}
+            onSettleDriver={onSettleDriver}
+            onUpdateOrderStatus={onUpdateOrderStatus}
+            onReassignOrderDriver={onReassignOrderDriver}
+            onSaveDeliveryCustomer={onSaveDeliveryCustomer}
+            onImportDeliveryCustomers={onImportDeliveryCustomers}
+            onStartOrderForCustomer={onStartOrderForCustomer}
+          />
+        )}
+
+        {activeTab === 'kds' && (
+          <KdsView
+            tickets={kdsTickets.map((ticket) => ({
+              id: ticket.id,
+              orderNumber: ticket.orderNumber,
+              branch: ticket.branch,
+              customerName: ticket.customerName,
+              timestamp: ticket.timestamp,
+              createdAtIso: ticket.createdAtIso,
+              elapsedMinutes: ticket.elapsedMinutes,
+              status: ticket.status,
+              items: (ticket.items || []).map((item) => ({
+                name: item.name,
+                quantity: item.quantity,
+                category: item.category,
+                grind: item.grind,
+                modifiersText: item.modifiersText,
+                notes: item.notes,
+              })),
+            }))}
+            branches={branches}
+            activeBranch={activeBranch}
+            userRole={userRole}
+            permissions={permissions}
+            onUpdateTicketStatus={onUpdateTicketStatus}
+          />
+        )}
+    </>
+  );
+}

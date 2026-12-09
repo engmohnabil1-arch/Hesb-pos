@@ -937,6 +937,20 @@ expect(appSrc39.includes('<AppModalsLazy'), 'App renders app modals');
 expect(appSrc39.includes('shiftExpenses={shiftDrawerExpenses}'), 'shift expenses wired through');
 expect(appSrc39.includes('items: qrOrder.items,'), 'qr invoice carries items');
 
+// --- step 40: operations views (tables/delivery/kds) extracted into components/OperationsViews (verbatim) ---
+const ovSrc = readFileSync(join(process.cwd(), 'src/components/OperationsViews.tsx'), 'utf8');
+expect(ovSrc.includes('export function OperationsViews'), 'operations views exported');
+expect(ovSrc.includes('<TablesView'), 'tables view wired in module');
+expect(ovSrc.includes('<DeliveryView'), 'delivery view wired in module');
+expect(ovSrc.includes('<KdsView'), 'kds view wired in module');
+expect(ovSrc.includes('onUpdateTicketStatus'), 'kds status callback preserved');
+const appSrc40 = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(appSrc40.includes("React.lazy(() => import('./components/OperationsViews')"), 'operations views lazy-loaded');
+expect(appSrc40.includes('<OperationsViewsLazy'), 'App renders operations views');
+expect(!appSrc40.includes('<TablesView'), 'tables JSX removed from App');
+expect(!appSrc40.includes('<DeliveryView'), 'delivery JSX removed from App');
+expect(!appSrc40.includes('<KdsView'), 'kds JSX removed from App');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);

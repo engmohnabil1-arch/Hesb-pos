@@ -64,6 +64,7 @@ import { KdsReadyBanner } from './components/KdsReadyBanner';
 const GlobalAlertsLazy = React.lazy(() => import('./components/GlobalAlerts').then((m) => ({ default: m.GlobalAlerts })));
 const FactoryPinGateLazy = React.lazy(() => import('./components/GlobalAlerts').then((m) => ({ default: m.FactoryPinGate })));
 const AppModalsLazy = React.lazy(() => import('./components/AppModals').then((m) => ({ default: m.AppModals })));
+const OperationsViewsLazy = React.lazy(() => import('./components/OperationsViews').then((m) => ({ default: m.OperationsViews })));
 import { useAppAuditLog } from './hooks/useAppAuditLog';
 import { useAppPairedDevices } from './hooks/useAppPairedDevices';
 import { useAppBranches } from './hooks/useAppBranches';
@@ -7101,88 +7102,50 @@ export default function App() {
           </>
         )}
 
-        {activeTab === 'tables' && (
-          <TablesView
-            tables={tables}
-            currency={currency}
-            dialect={dialect}
-            userRole={userRole}
-            businessType={systemSetup.businessType}
-            salonGenderMode={systemSetup.salonGenderMode}
-            employees={employees}
-            taxRatePercent={systemSetup.taxRatePercent ?? 14}
-            taxPricingMode={receiptSettings.taxPricingMode}
-            serviceChargePercent={receiptSettings.serviceChargePercent}
-            enableServiceCharge={receiptSettings.enableServiceCharge}
-            tableActionError={tableActionError}
-            onClearTableActionError={() => setTableActionError(null)}
-            onSelectTableForOrder={handleSelectTableForOrder}
-            onCloseTableTab={handleCloseTableTab}
-            onAddTable={handleAddTable}
-            onMoveOrMergeTable={handleMoveOrMergeTable}
-            onUpdateTableGuests={(tableId, guestCount) =>
-              setTables((prev) =>
-                prev.map((t) =>
-                  t.id === tableId && t.activeOrder
-                    ? { ...t, activeOrder: { ...t.activeOrder, guestCount } }
-                    : t
-                )
+        <OperationsViewsLazy
+          activeTab={activeTab}
+          tables={tables}
+          currency={currency}
+          dialect={dialect}
+          userRole={userRole}
+          systemSetup={systemSetup}
+          employees={employees}
+          taxPricingMode={receiptSettings.taxPricingMode}
+          serviceChargePercent={receiptSettings.serviceChargePercent ?? 0}
+          enableServiceCharge={receiptSettings.enableServiceCharge ?? false}
+          tableActionError={tableActionError}
+          onClearTableActionError={() => setTableActionError(null)}
+          onSelectTableForOrder={handleSelectTableForOrder}
+          onCloseTableTab={handleCloseTableTab}
+          onAddTable={handleAddTable}
+          onMoveOrMergeTable={handleMoveOrMergeTable}
+          onUpdateTableGuests={(tableId, guestCount) =>
+            setTables((prev) =>
+              prev.map((t) =>
+                t.id === tableId && t.activeOrder
+                  ? { ...t, activeOrder: { ...t.activeOrder, guestCount } }
+                  : t
               )
-            }
-          />
-        )}
-
-        {activeTab === 'delivery' && (
-          <DeliveryView
-            drivers={drivers}
-            orders={orders}
-            deliveryCustomers={deliveryCustomers}
-            branches={branches}
-            activeBranch={activeBranch}
-            onAddBranch={handleAddBranch}
-            currency={currency}
-            userRole={userRole}
-            permissions={permissions}
-            businessType={systemSetup.businessType}
-            salonGenderMode={systemSetup.salonGenderMode}
-            onRequireActivatedLicense={requireActivatedLicenseForOperation}
-            onAddDriver={handleAddDriver}
-            onSettleDriver={handleSettleDriver}
-            onUpdateOrderStatus={handleUpdateDeliveryOrderStatus}
-            onReassignOrderDriver={handleReassignOrderDriver}
-            onSaveDeliveryCustomer={handleSaveDeliveryCustomer}
-            onImportDeliveryCustomers={handleImportDeliveryCustomers}
-            onStartOrderForCustomer={handleStartOrderForDeliveryCustomer}
-          />
-        )}
-
-        {activeTab === 'kds' && (
-          <KdsView
-            tickets={kdsTickets.map((ticket) => ({
-              id: ticket.id,
-              orderNumber: ticket.orderNumber,
-              branch: ticket.branch,
-              customerName: ticket.customerName,
-              timestamp: ticket.timestamp,
-              createdAtIso: ticket.createdAtIso,
-              elapsedMinutes: ticket.elapsedMinutes,
-              status: ticket.status,
-              items: (ticket.items || []).map((item) => ({
-                name: item.name,
-                quantity: item.quantity,
-                category: item.category,
-                grind: item.grind,
-                modifiersText: item.modifiersText,
-                notes: item.notes,
-              })),
-            }))}
-            branches={branches}
-            activeBranch={activeBranch}
-            userRole={userRole}
-            permissions={permissions}
-            onUpdateTicketStatus={handleUpdateKdsStatus}
-          />
-        )}
+            )
+          }
+          drivers={drivers}
+          orders={orders}
+          deliveryCustomers={deliveryCustomers}
+          branches={branches}
+          activeBranch={activeBranch}
+          onAddBranch={handleAddBranch}
+          permissions={permissions}
+          onRequireActivatedLicense={requireActivatedLicenseForOperation}
+          onAddDriver={handleAddDriver}
+          onSettleDriver={handleSettleDriver}
+          onUpdateOrderStatus={handleUpdateDeliveryOrderStatus}
+          onReassignOrderDriver={handleReassignOrderDriver}
+          onSaveDeliveryCustomer={handleSaveDeliveryCustomer}
+          onImportDeliveryCustomers={handleImportDeliveryCustomers}
+          onStartOrderForCustomer={handleStartOrderForDeliveryCustomer}
+          kdsTickets={kdsTickets}
+          onUpdateTicketStatus={handleUpdateKdsStatus}
+        />
 
         {/* Executive ERP Views — Protected by Role & Granular Permissions Matrix */}
         {(userRole === 'admin' ||
