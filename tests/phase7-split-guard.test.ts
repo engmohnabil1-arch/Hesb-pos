@@ -352,6 +352,23 @@ expect(!posViewAfterScan.includes('const handleSearchKeyDown'), 'Enter handler r
 expect(posViewAfterScan.includes('usePosScanWiring({'), 'PosView calls the wiring hook');
 expect(posViewAfterScan.includes("from './pos/usePosScanWiring'"), 'PosView imports the wiring hook');
 
+
+// --- App audit-log hook extraction fidelity (entry shape + realtime push) ---
+import { useAppAuditLog } from '../src/hooks/useAppAuditLog.ts';
+expect(typeof useAppAuditLog === 'function', 'useAppAuditLog is a function');
+const auditHookSrc = readFileSync(join(process.cwd(), 'src/hooks/useAppAuditLog.ts'), 'utf8');
+expect(auditHookSrc.includes('const handleAddAuditLog'), 'audit handler lives in the hook');
+expect(auditHookSrc.includes("id: shortId('aud')"), 'audit id uses unified shortId');
+expect(auditHookSrc.includes("entry.title || entry.description || 'حركة رقابية'"), 'audit title fallback preserved');
+expect(auditHookSrc.includes('setAuditLogs((prev) => [newEntry, ...prev])'), 'audit entry prepended to state');
+expect(auditHookSrc.includes('pushStoreAuditLogRealtime({'), 'audit realtime push preserved');
+expect(auditHookSrc.includes("receiptSettings.cafeName || 'حِسبة POS'"), 'brand fallback preserved');
+expect(auditHookSrc.includes('return { handleAddAuditLog };'), 'hook returns the handler');
+const appAfterAudit = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(!appAfterAudit.includes('const handleAddAuditLog = (entry: Omit<AuditLogEntry'), 'audit handler removed from App.tsx');
+expect(appAfterAudit.includes('useAppAuditLog({'), 'App calls the audit hook');
+expect(appAfterAudit.includes("from './hooks/useAppAuditLog'"), 'App imports the audit hook');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);

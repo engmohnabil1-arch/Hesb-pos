@@ -62,6 +62,7 @@ import { PosSessionLockScreen } from './components/PosSessionLockScreen';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
 import { ViewSuspenseFallback } from './components/ViewSuspenseFallback';
+import { useAppAuditLog } from './hooks/useAppAuditLog';
 // v2: شاشة انتظار التحميل السريع — هادئة، بلا تدرجات
 
 // v2 performance: الشاشات الإدارية الثقيلة تُحمّل عند الطلب (code-splitting) — الكاشير eager
@@ -2915,28 +2916,13 @@ export default function App() {
   ]);
 
   // Audit Log Handler
-  const handleAddAuditLog = (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => {
-    const newEntry: AuditLogEntry = {
-      ...entry,
-      branch: entry.branch || activeBranch.name,
-      title: entry.title || entry.description || 'حركة رقابية',
-      description: entry.description || entry.title || 'حركة رقابية',
-      id: shortId('aud'),
-      timestamp: new Date().toLocaleTimeString('ar-EG', {
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: true,
-      }),
-    };
-    setAuditLogs((prev) => [newEntry, ...prev]);
-    pushStoreAuditLogRealtime({
-      user: cloudUser,
-      brandName: receiptSettings.cafeName || 'حِسبة POS',
-      businessType: systemSetup.businessType || 'restaurant_cafe',
-      entry: newEntry,
-    }).catch(() => {});
-  };
+  const { handleAddAuditLog } = useAppAuditLog({
+    activeBranch,
+    cloudUser,
+    receiptSettings,
+    systemSetup,
+    setAuditLogs,
+  });
 
   // Petty Cash Drawer Payout Handler
   const handleAddDrawerPayout = (amount: number, reason: string, paidTo?: string, approvedByLabel?: string) => {
