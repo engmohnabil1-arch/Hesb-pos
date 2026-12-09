@@ -155,6 +155,8 @@ export interface Product {
   branchStocks?: Record<string, BranchStockSnapshot>;
   /** Batch / Lot traceability records for food, coffee, patisserie, produce, supermarket & perfumery */
   batches?: InventoryBatchLot[];
+  /** Unit serial numbers for serialized goods (electrical/hardware sector): one per physical unit in stock. */
+  serialNumbers?: string[];
 }
 
 export interface RoastingBatch {

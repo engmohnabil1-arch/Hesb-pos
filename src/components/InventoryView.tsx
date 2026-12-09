@@ -494,7 +494,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
       product.nameEg.toLowerCase().includes(searchQuery.toLowerCase()) ||
       product.nameAr.toLowerCase().includes(searchQuery.toLowerCase()) ||
       product.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      product.barcode.includes(searchQuery);
+      product.barcode.includes(searchQuery) ||
+      (product.serialNumbers || []).some((sn) =>
+        sn.toLowerCase().includes(searchQuery.toLowerCase())
+      );
 
     if (categoryFilter === 'all') return matchesSearch;
     return matchesSearch && product.category === categoryFilter;

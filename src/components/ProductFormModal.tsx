@@ -278,6 +278,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [previewImgError, setPreviewImgError] = useState<boolean>(false);
   const [sku, setSku] = useState<string>('');
   const [barcode, setBarcode] = useState<string>('');
+  const [serialText, setSerialText] = useState<string>('');
   const [isDragging, setIsDragging] = useState<boolean>(false);
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [customCategoryLabel, setCustomCategoryLabel] = useState<string>('');
@@ -312,6 +313,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       setPreviewImgError(false);
       setSku(editingProduct.sku);
       setBarcode(editingProduct.barcode);
+      setSerialText((editingProduct.serialNumbers || []).join(", "));
     } else {
       const initCat =
         defaultCategory ||
@@ -387,6 +389,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
         : isSupermarket
         ? 'MKT'
         : 'SKU';
+      setSerialText('');
       setSku(`${skuPrefix}-${Math.floor(1000 + Math.random() * 9000)}`);
       setBarcode(`622108${Math.floor(100000 + Math.random() * 900000)}`);
     }
@@ -547,6 +550,19 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       id: editingProduct ? editingProduct.id : `prod-${Date.now()}`,
       sku: sku.trim() || `SKU-${Math.floor(1000 + Math.random() * 9000)}`,
       barcode: barcode.trim() || `622108${Math.floor(100000 + Math.random() * 900000)}`,
+      serialNumbers: (() => {
+        const seen = new Set<string>();
+        return serialText
+          .split(/[,\n]/)
+          .map((x) => x.trim())
+          .filter((x) => {
+            if (!x) return false;
+            const k = x.toLowerCase();
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+          });
+      })(),
       nameAr: name.trim(),
       nameEg: name.trim(),
       nameEn: editingProduct?.nameEn || name.trim(),
@@ -1358,6 +1374,20 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                   className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums text-xs focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                 />
               </div>
+            </div>
+
+            <div>
+              <label htmlFor="product-form-serials" className="block text-[var(--md-sys-color-on-surface-variant)] text-xs font-bold mb-1">
+                أرقام السيريال لكل قطعة (للكهرباء والأجهزة — كل سيريال في سطر أو بفاصلة):
+              </label>
+              <textarea
+                id="product-form-serials"
+                value={serialText}
+                onChange={(e) => setSerialText(e.target.value)}
+                rows={3}
+                placeholder="SN2026-001, SN2026-002"
+                className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2 text-[var(--md-sys-color-on-surface)] font-mono tabular-nums text-xs focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+              />
             </div>
 
             <button

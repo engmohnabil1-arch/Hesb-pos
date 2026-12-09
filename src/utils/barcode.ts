@@ -4,6 +4,7 @@ import { multiplyMoney, roundMoney } from './money';
 export interface BarcodeIndex {
   byExactBarcode: Map<string, Product>;
   byLowerSku: Map<string, Product>;
+  byLowerSerial: Map<string, Product>;
   byPluDigits: Map<number, Product>;
   weightCatalog: Product[];
 }
@@ -55,6 +56,7 @@ export function isWeightBasedProduct(product: Product): boolean {
 export function createBarcodeIndex(products: readonly Product[]): BarcodeIndex {
   const byExactBarcode = new Map<string, Product>();
   const byLowerSku = new Map<string, Product>();
+  const byLowerSerial = new Map<string, Product>();
   const byPluDigits = new Map<number, Product>();
   const weightCatalog: Product[] = [];
 
@@ -71,6 +73,10 @@ export function createBarcodeIndex(products: readonly Product[]): BarcodeIndex {
         byPluDigits.set(numericSku, product);
       }
     }
+    for (const sn of product.serialNumbers || []) {
+      const k = String(sn || "").trim().toLowerCase();
+      if (k && !byLowerSerial.has(k)) byLowerSerial.set(k, product);
+    }
     if (isWeightBasedProduct(product)) {
       weightCatalog.push(product);
     }
@@ -79,6 +85,7 @@ export function createBarcodeIndex(products: readonly Product[]): BarcodeIndex {
   return {
     byExactBarcode,
     byLowerSku,
+    byLowerSerial,
     byPluDigits,
     weightCatalog,
   };
@@ -96,6 +103,7 @@ export function findProductByBarcodeOrSku(
     return (
       index.byExactBarcode.get(cleanCode) ||
       index.byLowerSku.get(cleanCode.toLowerCase()) ||
+      index.byLowerSerial.get(cleanCode.toLowerCase()) ||
       null
     );
   }
@@ -105,7 +113,8 @@ export function findProductByBarcodeOrSku(
     products.find(
       (product) =>
         product.barcode === cleanCode ||
-        (product.sku && product.sku.toLowerCase() === lowerCode)
+        (product.sku && product.sku.toLowerCase() === lowerCode) ||
+        (product.serialNumbers || []).some((sn) => sn.toLowerCase() === lowerCode)
     ) || null
   );
 }
