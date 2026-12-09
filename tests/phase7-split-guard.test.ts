@@ -951,6 +951,18 @@ expect(!appSrc40.includes('<TablesView'), 'tables JSX removed from App');
 expect(!appSrc40.includes('<DeliveryView'), 'delivery JSX removed from App');
 expect(!appSrc40.includes('<KdsView'), 'kds JSX removed from App');
 
+// --- step 41: management views (dashboard + inventory) extracted into components/ManagementViews (verbatim) ---
+const mvSrc = readFileSync(join(process.cwd(), 'src/components/ManagementViews.tsx'), 'utf8');
+expect(mvSrc.includes('export function ManagementViews'), 'management views exported');
+expect(mvSrc.includes('<DashboardView'), 'dashboard wired in module');
+expect(mvSrc.includes('<InventoryView'), 'inventory wired in module');
+expect(mvSrc.includes('onOpenQrMenuModal'), 'qr opener callback preserved');
+const appSrc41 = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(appSrc41.includes("React.lazy(() => import('./components/ManagementViews')"), 'management views lazy-loaded');
+expect(appSrc41.includes('<ManagementViewsLazy'), 'App renders management views');
+expect(!appSrc41.includes('<DashboardView'), 'dashboard JSX removed from App');
+expect(!appSrc41.includes('<InventoryView'), 'inventory JSX removed from App');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);

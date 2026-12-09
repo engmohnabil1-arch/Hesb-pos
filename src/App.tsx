@@ -65,6 +65,7 @@ const GlobalAlertsLazy = React.lazy(() => import('./components/GlobalAlerts').th
 const FactoryPinGateLazy = React.lazy(() => import('./components/GlobalAlerts').then((m) => ({ default: m.FactoryPinGate })));
 const AppModalsLazy = React.lazy(() => import('./components/AppModals').then((m) => ({ default: m.AppModals })));
 const OperationsViewsLazy = React.lazy(() => import('./components/OperationsViews').then((m) => ({ default: m.OperationsViews })));
+const ManagementViewsLazy = React.lazy(() => import('./components/ManagementViews').then((m) => ({ default: m.ManagementViews })));
 import { useAppAuditLog } from './hooks/useAppAuditLog';
 import { useAppPairedDevices } from './hooks/useAppPairedDevices';
 import { useAppBranches } from './hooks/useAppBranches';
@@ -7147,87 +7148,53 @@ export default function App() {
           onUpdateTicketStatus={handleUpdateKdsStatus}
         />
 
-        {/* Executive ERP Views — Protected by Role & Granular Permissions Matrix */}
-        {(userRole === 'admin' ||
-          (userRole === 'manager' && Boolean(permissions.manager.canViewNetProfits))) &&
-          activeTab === 'dashboard' && (
-          <DashboardView
-            key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
-            orders={orders}
-            products={products}
-            expenses={expenses}
-            zReports={zReports}
-            recipes={recipes}
-            auditLogs={auditLogs}
-            branches={branches}
-            currency={currency}
-            dialect={dialect}
-            cashierName={cashierName}
-            branchName={activeBranch.name}
-            storeName={receiptSettings.cafeName}
-            onSaveStoreName={(newName) =>
-              handleSaveReceiptSettings({
-                ...receiptSettings,
-                cafeName: newName,
-              })
-            }
-            openingFloat={openingFloat}
-            shiftOpenHour={systemSetup.shiftOpenHour ?? 9}
-            shiftCloseHour={systemSetup.shiftCloseHour ?? 23}
-            businessType={systemSetup.businessType}
-            onNavigateTab={(tab) => setActiveTab(tab)}
-            onViewOrderReceipt={(order: Order) => setReceiptOrder(order)}
-            onOpenShiftClosing={() => {
-              if (!requireActivatedLicenseForOperation()) return;
-              setIsShiftClosingOpen(true);
-            }}
-            onOpenQrMenuModal={(tab) => {
-              setQrMenuModalInitialTab(tab || 'qr_menu');
-              setIsQrMenuModalOpen(true);
-            }}
-            isCloudConnected={Boolean(cloudUser) || Boolean(webSyncSession && webSyncConnected)}
-            isOnline={isOnline}
-            isSyncingCloud={isSyncingCloud}
-            storeCloudCode={webSyncSession?.storeCode || getActiveStoreCloudCode(cloudUser?.uid)}
-            pendingOutboxCount={pendingOutboxCount}
-            liveFeedState={liveStoreFeed}
-            onSyncNow={handleTriggerManualCloudSync}
-            onOpenCloudModal={() => setIsCloudModalOpen(true)}
-          />
-        )}
-
-        {(userRole === 'admin' ||
-          (userRole === 'manager' && Boolean(permissions.manager.canEditMenu)) ||
-          (userRole === 'cashier' && Boolean(permissions.cashier.canEditPrices))) &&
-          activeTab === 'inventory' && (
-          <InventoryView
-            key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
-            products={products}
-            customCategories={customCategories}
-            recipes={recipes}
-            branches={branches}
-            currentBranch={activeBranch}
-            currency={currency}
-            dialect={dialect}
-            businessType={systemSetup.businessType}
-            salonGenderMode={systemSetup.salonGenderMode}
-            userRole={userRole}
-            storeName={receiptSettings.cafeName}
-            onRecordAuditLog={handleAddAuditLog}
-            onUpdateProductStock={handleUpdateProductStock}
-            onAddProduct={handleAddProduct}
-            onEditProduct={handleEditProduct}
-            onBulkUpdateProducts={(updated) => handleBulkUpdateProducts(updated)}
-            onImportMenuPackage={handleImportMenuPackage}
-            onAddRecipe={handleAddRecipe}
-            onDeleteRecipe={handleDeleteRecipe}
-            onSyncRecipeCostToProduct={handleSyncRecipeCostToProduct}
-            onOpenCloudModal={() => setIsCloudModalOpen(true)}
-            onNavigateToPos={() => setActiveTab('pos')}
-            onTransferStockBetweenBranches={handleTransferStockBetweenBranches}
-            onAddBatchLot={handleAddManualBatchLot}
-          />
-        )}
+        <ManagementViewsLazy
+          activeTab={activeTab}
+          userRole={userRole}
+          permissions={permissions}
+          systemSetup={systemSetup}
+          orders={orders}
+          products={products}
+          expenses={expenses}
+          zReports={zReports}
+          recipes={recipes}
+          auditLogs={auditLogs}
+          branches={branches}
+          currency={currency}
+          dialect={dialect}
+          cashierName={cashierName}
+          activeBranch={activeBranch}
+          receiptSettings={receiptSettings}
+          openingFloat={openingFloat}
+          cloudUser={cloudUser}
+          webSyncSession={webSyncSession}
+          webSyncConnected={webSyncConnected}
+          isOnline={isOnline}
+          isSyncingCloud={isSyncingCloud}
+          pendingOutboxCount={pendingOutboxCount}
+          liveStoreFeed={liveStoreFeed}
+          customCategories={customCategories}
+          onNavigateTab={(tab) => setActiveTab(tab)}
+          onViewOrderReceipt={(order: Order) => setReceiptOrder(order)}
+          onRequireActivatedLicense={requireActivatedLicenseForOperation}
+          onOpenShiftClosing={() => setIsShiftClosingOpen(true)}
+          onOpenQrMenuModal={(tab) => { setQrMenuModalInitialTab(tab || 'qr_menu'); setIsQrMenuModalOpen(true); }}
+          onOpenCloudModal={() => setIsCloudModalOpen(true)}
+          onSyncNow={handleTriggerManualCloudSync}
+          onSaveStoreName={(newName) => handleSaveReceiptSettings({ ...receiptSettings, cafeName: newName })}
+          onRecordAuditLog={handleAddAuditLog}
+          onUpdateProductStock={handleUpdateProductStock}
+          onAddProduct={handleAddProduct}
+          onEditProduct={handleEditProduct}
+          onBulkUpdateProducts={(updated) => handleBulkUpdateProducts(updated)}
+          onImportMenuPackage={handleImportMenuPackage}
+          onAddRecipe={handleAddRecipe}
+          onDeleteRecipe={handleDeleteRecipe}
+          onSyncRecipeCostToProduct={handleSyncRecipeCostToProduct}
+          onNavigateToPos={() => setActiveTab('pos')}
+          onTransferStockBetweenBranches={handleTransferStockBetweenBranches}
+          onAddBatchLot={handleAddManualBatchLot}
+        />
 
         {(userRole === 'admin' ||
           (userRole === 'manager' && permissions.manager.canApproveExpenses !== false)) &&
