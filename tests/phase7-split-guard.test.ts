@@ -839,6 +839,27 @@ expect(posSrc34.includes("React.lazy(() => import('./pos/VariantPickerModal')"),
 expect(posSrc34.includes('<VariantPickerModalLazy'), 'PosView renders variant module');
 expect(posSrc34.includes('onConfirm={handleConfirmVariantPicker}'), 'confirm handler wired through');
 expect(posSrc34.includes('onClose={() => setVariantPickerProduct(null)}'), 'close setter wired through');
+
+// --- step 35: partial refund modal extracted into pos/PartialRefundModal (verbatim) ---
+const posSrc35 = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+const refundSrc = readFileSync(join(process.cwd(), 'src/components/pos/PartialRefundModal.tsx'), 'utf8');
+expect(refundSrc.includes('export function PartialRefundModal'), 'refund modal component exported');
+expect(refundSrc.includes('نظام المرتجع الجزئي والاستبدال الفوري'), 'refund aria-label preserved');
+expect(refundSrc.includes('calculatePartialRefundTotals('), 'refund totals computation preserved');
+expect(refundSrc.includes('onApplyPartialRefundRestock?.({'), 'restock callback invocation preserved');
+expect(refundSrc.includes('openExchangeCreditFromRefund({'), 'exchange-credit opener preserved');
+expect(refundSrc.includes("setRefundQuantities({ 0: 1 })"), 'open-reset quantities preserved');
+expect(refundSrc.includes('initialRefundOrderId'), 'initial refund order id prop present');
+expect(refundSrc.includes('if (!isPartialRefundOpen) return null;'), 'closed renders nothing');
+expect(!posSrc35.includes('نظام المرتجع الجزئي والاستبدال الفوري'), 'refund JSX removed from PosView');
+expect(!posSrc35.includes('const [refundQuantities'), 'refund form state removed from PosView');
+expect(!posSrc35.includes('setRefundQuantities'), 'refund setters removed from PosView');
+expect(posSrc35.includes("React.lazy(() => import('./pos/PartialRefundModal')"), 'refund module lazy-loaded');
+expect(posSrc35.includes('<PartialRefundModalLazy'), 'PosView renders refund module');
+expect(posSrc35.includes('onApplyPartialRefundRestock={onApplyPartialRefundRestock}'), 'restock callback wired through');
+expect(posSrc35.includes('initialRefundOrderId={lastOrder?.id'), 'initial order id wired through');
+expect(posSrc35.includes('const handleOpenRefundModal = () => {'), 'refund opener stays in PosView');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
