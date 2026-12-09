@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, lazy, Suspense } from 'react';
+import { shortId } from './utils/generateId';
 import {
   BellRing,
   CheckCircle2,
@@ -2932,7 +2933,7 @@ export default function App() {
       branch: entry.branch || activeBranch.name,
       title: entry.title || entry.description || 'حركة رقابية',
       description: entry.description || entry.title || 'حركة رقابية',
-      id: `aud-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: shortId('aud'),
       timestamp: new Date().toLocaleTimeString('ar-EG', {
         hour: '2-digit',
         minute: '2-digit',
@@ -7457,7 +7458,7 @@ export default function App() {
               if (!Number.isFinite(amount) || amount <= 0) return false;
               const nowIso = new Date().toISOString();
               const payrollExp: Expense = {
-                id: `exp-pay-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+                id: shortId('exp-pay'),
                 title,
                 category: 'salaries',
                 amount,

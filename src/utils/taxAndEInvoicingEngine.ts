@@ -5,6 +5,7 @@
  */
 
 import { sha256 } from '@noble/hashes/sha2.js';
+import { uuidId } from './generateId';
 import {
   CartItem,
   Order,
@@ -79,16 +80,7 @@ export const SUPPORTED_PAYMENT_METHODS: PaymentMethodMeta[] = [
  * توليد معرّف UUID v4 قياسي مطابق لـ RFC 4122
  */
 export function generateUuidV4(): string {
-  try {
-    if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-      return crypto.randomUUID();
-    }
-  } catch (_e) {}
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
+  return uuidId();
 }
 
 /**

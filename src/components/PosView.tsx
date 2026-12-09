@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { shortId, codeId } from '../utils/generateId';
 import {
   Search,
   Plus,
@@ -3047,8 +3048,8 @@ export const PosView: React.FC<PosViewProps> = ({
                     customerPhone: cPhone,
                   }) => {
                     const customProd: Product = {
-                      id: `swt-custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-                      sku: `SWT-${Math.floor(1000 + Math.random() * 9000)}`,
+                      id: shortId('swt-custom'),
+                      sku: codeId('SWT'),
                       barcode: `22${Date.now().toString().slice(-10)}`,
                       nameAr,
                       nameEg: nameAr,

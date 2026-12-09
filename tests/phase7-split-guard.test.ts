@@ -1,0 +1,67 @@
+// Phase 7 guard: unified id factory uniqueness + hardware LAN allowlist
+// extracted from server.ts (extracted logic must behave identically).
+import { shortId, codeId, uuidId } from '../src/utils/generateId.ts';
+import {
+  isPrivateRfc1918Ipv4,
+  validateHardwareLanTarget,
+} from '../server/hardwareLanTarget.ts';
+
+const failures: string[] = [];
+function expect(cond: boolean, msg: string) {
+  if (!cond) failures.push(msg);
+}
+
+// --- shortId: 5000 ids minted in the same millisecond must all differ ---
+const seen = new Set<string>();
+for (let i = 0; i < 5000; i++) seen.add(shortId('t'));
+expect(seen.size === 5000, 'shortId collisions: ' + (5000 - seen.size) + ' duplicates');
+expect([...seen].every((id) => id.startsWith('t-')), 'shortId prefix missing');
+expect([...seen].every((id) => id.length >= 12), 'shortId too short');
+
+// --- codeId: prefixed, optional sequence, still unique ---
+const codes = new Set<string>();
+for (let i = 0; i < 2000; i++) codes.add(codeId('SWT'));
+expect(codes.size === 2000, 'codeId collisions: ' + (2000 - codes.size));
+expect(codeId('SWT').startsWith('SWT-'), 'codeId prefix missing');
+expect(codeId('SWT', 42).startsWith('SWT-42-'), 'codeId sequence missing');
+
+// --- uuidId: RFC4122 v4 shape ---
+const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const uuids = new Set<string>();
+for (let i = 0; i < 500; i++) uuids.add(uuidId());
+expect(uuids.size === 500, 'uuidId duplicates: ' + (500 - uuids.size));
+expect([...uuids].every((u) => uuidRe.test(u)), 'uuidId shape wrong');
+
+// --- RFC1918 ranges ---
+expect(isPrivateRfc1918Ipv4([10, 5, 0, 9]), '10.x must be private');
+expect(isPrivateRfc1918Ipv4([172, 20, 0, 9]), '172.20.x must be private');
+expect(isPrivateRfc1918Ipv4([172, 31, 255, 255]), '172.31.x must be private');
+expect(!isPrivateRfc1918Ipv4([172, 15, 0, 9]), '172.15.x must be public');
+expect(!isPrivateRfc1918Ipv4([172, 32, 0, 9]), '172.32.x must be public');
+expect(isPrivateRfc1918Ipv4([192, 168, 1, 5]), '192.168.x must be private');
+expect(!isPrivateRfc1918Ipv4([8, 8, 8, 8]), '8.8.8.8 must be public');
+expect(!isPrivateRfc1918Ipv4([127, 0, 0, 1]), 'loopback is not RFC1918 LAN');
+
+// --- validateHardwareLanTarget: same decisions as the inline original ---
+const ports = [9100, 9101, 9102, 515, 631] as const;
+const okDefault = validateHardwareLanTarget('192.168.1.50', undefined, 9100, ports);
+expect(okDefault.ok === true && okDefault.port === 9100, 'default port must apply');
+const okNamed = validateHardwareLanTarget('10.0.0.7', '515', 9100, ports);
+expect(okNamed.ok === true && okNamed.port === 515, 'listed port must pass');
+const badPub = validateHardwareLanTarget('8.8.8.8', 9100, 9100, ports);
+expect(badPub.ok === false, 'public IP must be rejected');
+const badPort = validateHardwareLanTarget('192.168.1.50', 22, 9100, ports);
+expect(badPort.ok === false, 'unlisted port must be rejected');
+const badIp = validateHardwareLanTarget('not-an-ip', 9100, 9100, ports);
+expect(badIp.ok === false, 'garbage IP must be rejected');
+const badOctet = validateHardwareLanTarget('192.168.1.999', 9100, 9100, ports);
+expect(badOctet.ok === false, 'octet >255 must be rejected');
+const emptyPort = validateHardwareLanTarget('172.16.8.8', '', 9100, ports);
+expect(emptyPort.ok === true && emptyPort.port === 9100, 'empty port must use default');
+
+if (failures.length > 0) {
+  console.error('phase7 split guard FAILED (' + failures.length + '):');
+  for (const f of failures) console.error(' - ' + f);
+  process.exit(1);
+}
+console.log('phase7 split guard: all checks passed (id uniqueness + LAN allowlist)');

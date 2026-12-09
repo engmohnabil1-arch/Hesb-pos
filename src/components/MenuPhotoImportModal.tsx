@@ -1,4 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
+import { shortId } from '../utils/generateId';
 import {
   AlertTriangle,
   Camera,
@@ -136,7 +137,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
     try {
       const optimized = await optimizeMenuFileForVision(file);
       const page: UploadedMenuPage = {
-        id: `page-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        id: shortId('page'),
         slot,
         label: slot === 'front' ? 'صورة وش المنيو (Front)' : 'صورة ظهر المنيو (Back)',
         ...optimized,
