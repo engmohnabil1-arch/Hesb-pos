@@ -369,6 +369,22 @@ expect(!appAfterAudit.includes('const handleAddAuditLog = (entry: Omit<AuditLogE
 expect(appAfterAudit.includes('useAppAuditLog({'), 'App calls the audit hook');
 expect(appAfterAudit.includes("from './hooks/useAppAuditLog'"), 'App imports the audit hook');
 
+
+// --- App paired-devices hook extraction fidelity (persist + reactivate by code) ---
+import { useAppPairedDevices } from '../src/hooks/useAppPairedDevices.ts';
+expect(typeof useAppPairedDevices === 'function', 'useAppPairedDevices is a function');
+const devicesHookSrc = readFileSync(join(process.cwd(), 'src/hooks/useAppPairedDevices.ts'), 'utf8');
+expect(devicesHookSrc.includes('const handleUpdatePairedDevices'), 'update handler lives in the hook');
+expect(devicesHookSrc.includes('const handleReactivateDeviceWithCode'), 'reactivate handler lives in the hook');
+expect(devicesHookSrc.includes("localStorage.setItem('hisba_paired_devices_v1'"), 'device list persisted under the same key');
+expect(devicesHookSrc.includes("d.deviceType === 'cashier_pos' && d.activationCode === cleanCode"), 'reactivate matches cashier POS by code');
+expect(devicesHookSrc.includes("status: 'active' as const, isOnline: true"), 'reactivate marks device active/online');
+expect(devicesHookSrc.includes('return { handleUpdatePairedDevices, handleReactivateDeviceWithCode };'), 'hook returns both handlers');
+const appAfterDevices = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(!appAfterDevices.includes('const handleUpdatePairedDevices = (nextDevices'), 'update handler removed from App.tsx');
+expect(appAfterDevices.includes('useAppPairedDevices({'), 'App calls the devices hook');
+expect(appAfterDevices.includes("from './hooks/useAppPairedDevices'"), 'App imports the devices hook');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);

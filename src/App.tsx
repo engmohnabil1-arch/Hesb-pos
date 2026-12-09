@@ -63,6 +63,7 @@ import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
 import { ViewSuspenseFallback } from './components/ViewSuspenseFallback';
 import { useAppAuditLog } from './hooks/useAppAuditLog';
+import { useAppPairedDevices } from './hooks/useAppPairedDevices';
 // v2: شاشة انتظار التحميل السريع — هادئة، بلا تدرجات
 
 // v2 performance: الشاشات الإدارية الثقيلة تُحمّل عند الطلب (code-splitting) — الكاشير eager
@@ -421,27 +422,10 @@ export default function App() {
     ];
   });
 
-  const handleUpdatePairedDevices = (nextDevices: PairedPosDevice[]) => {
-    setPairedDevices(nextDevices);
-    try {
-      localStorage.setItem('hisba_paired_devices_v1', JSON.stringify(nextDevices));
-    } catch (_e) {}
-  };
-
-  const handleReactivateDeviceWithCode = (code: string): boolean => {
-    const cleanCode = code.trim();
-    const matched = pairedDevices.find(
-      (d) => d.deviceType === 'cashier_pos' && d.activationCode === cleanCode
-    );
-    if (!matched) return false;
-    const next = pairedDevices.map((d) =>
-      d.id === matched.id
-        ? { ...d, status: 'active' as const, isOnline: true, lastSyncIso: new Date().toISOString() }
-        : d
-    );
-    handleUpdatePairedDevices(next);
-    return true;
-  };
+  const { handleUpdatePairedDevices, handleReactivateDeviceWithCode } = useAppPairedDevices({
+    pairedDevices,
+    setPairedDevices,
+  });
 
   // Helper for Encrypted localStorage state initialization (bound to Device Serial HSB-XXXX-XXXX)
   const loadStoredState = <T,>(key: string, fallback: T): T => {
