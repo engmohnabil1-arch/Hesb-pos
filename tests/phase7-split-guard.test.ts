@@ -298,6 +298,30 @@ expect(clampRes.expiresAtIso === clampExpected, 'days clamped to 3650 max');
 const oneDayRes = signLicenseTokenWithOwnerKey(signKeyPayload, { serial: 'HSB-ABCD-1234', activityCode: 'RST', days: 0.4 });
 expect(oneDayRes.ok === true && oneDayRes.expiresAtIso !== null, 'fractional days round up through clamp (min 1)');
 
+
+// --- Owner auth extraction fidelity (token shape + owner-only gate) ---
+import { verifyOwnerFirebaseIdToken as verifyOwnerToken, hasVerifiedOwnerToken as hasOwnerToken, requireVerifiedOwner as gateOwner } from '../server/ownerAuth.ts';
+expect(await verifyOwnerToken('') === null, 'empty token rejected');
+expect(await verifyOwnerToken('short') === null, 'short token rejected');
+expect(await hasOwnerToken('') === false, 'missing bearer header rejected');
+expect(await hasOwnerToken('Bearer short') === false, 'short bearer rejected');
+expect(await hasOwnerToken('Token abcdefghijklmnopqrstuvwxyz0123456789') === false, 'non-bearer scheme rejected');
+// A fake long token must fail closed (no firebase config apiKey in test env, or Google rejects it) — never authenticate.
+const fakeVerified = await verifyOwnerToken('A'.repeat(64));
+expect(fakeVerified === null, 'fabricated token never authenticates');
+// The Express gate: missing header -> 401, unverifiable token -> 403, and next() is never called for either.
+type FakeRes = { statusCode: number; body: unknown; status: (c: number) => FakeRes; json: (b: unknown) => FakeRes };
+const makeFakeRes = (): FakeRes => { const r: FakeRes = { statusCode: 0, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; return this; } }; return r; };
+let gateNextCalls = 0;
+const gateNext = () => { gateNextCalls++; };
+const resNoHeader = makeFakeRes();
+await gateOwner({ headers: {} } as never, resNoHeader as never, gateNext as never);
+expect(resNoHeader.statusCode === 401 && gateNextCalls === 0, 'gate 401 without token, no next');
+expect(JSON.stringify(resNoHeader.body).includes('ok') && JSON.stringify(resNoHeader.body).includes('error'), 'gate 401 body carries ok/error');
+const resFakeToken = makeFakeRes();
+await gateOwner({ headers: { authorization: 'Bearer ' + 'A'.repeat(64) } } as never, resFakeToken as never, gateNext as never);
+expect(resFakeToken.statusCode === 403 && gateNextCalls === 0, 'gate 403 for fabricated token, no next');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
