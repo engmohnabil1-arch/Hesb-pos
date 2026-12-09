@@ -468,7 +468,8 @@ expect(qrLimSrc.includes('export class QrOrderRateLimiter'), 'limiter class expo
 const serverAfterQr = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
 expect(!serverAfterQr.includes('const qrRateLimiter = new Map'), 'old qr map removed from server.ts');
 expect(!serverAfterQr.includes('pruneQrRateLimiter'), 'old prune fn removed from server.ts');
-expect(serverAfterQr.includes('qrRateLimiterObj.consume(clientIp, nowMs)'), 'route consumes via the class');
+const ssQrSrc = readFileSync(join(process.cwd(), 'server/storeSyncRoutes.ts'), 'utf8');
+expect(ssQrSrc.includes('qrRateLimiterObj.consume(clientIp, nowMs)'), 'route consumes via the class');
 
 
 // --- Server config extraction fidelity (CLI flags + path retargeting) ---
@@ -662,6 +663,28 @@ expect(hwSrc.includes('timingSafeEqual'), 'hw timing-safe token compare preserve
 const serverAfterHw = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
 expect(!serverAfterHw.includes("app.post('/api/hardware/print-network'"), 'hardware routes removed from server.ts');
 expect(serverAfterHw.includes('registerHardwareRoutes(app,'), 'server registers hardware module');
+
+// --- step 25: store-sync routes module (verbatim guard block + route registration shape) ---
+const ssSrc = readFileSync(join(process.cwd(), 'server/storeSyncRoutes.ts'), 'utf8');
+expect(ssSrc.includes('export function registerStoreSyncRoutes'), 'ss registrar exported');
+expect(ssSrc.includes("app.post('/api/store-sync/pair'"), 'pair route preserved');
+expect(ssSrc.includes("app.get('/api/store-sync/health'"), 'health route preserved');
+expect(ssSrc.includes("app.get('/api/store-sync/state'"), 'state route preserved');
+expect(ssSrc.includes("app.post('/api/store-sync/push'"), 'push route preserved');
+expect(ssSrc.includes("app.post('/api/store-sync/sse-ticket'"), 'sse-ticket route preserved');
+expect(ssSrc.includes("app.get('/api/store-sync/stream'"), 'stream route preserved');
+expect(ssSrc.includes("app.get('/api/store-sync/public-menu'"), 'public-menu route preserved');
+expect(ssSrc.includes("app.post('/api/store-sync/qr-order'"), 'qr-order route preserved');
+expect(ssSrc.includes("app.get('/api/store-sync/qr-order-status'"), 'qr-order-status route preserved');
+expect(ssSrc.includes('tracking token required for this order'), 'qr tracking-token guard preserved');
+expect(ssSrc.includes('storeCode مطلوب'), 'public-menu validation message preserved');
+expect(ssSrc.includes('SYNC_PIN_MAX_FAILURES = 5'), 'pin lockout constants preserved');
+expect(ssSrc.includes('syncPinFailures'), 'pin failure map preserved');
+const serverAfterSs = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterSs.includes("app.post('/api/store-sync/push'"), 'store-sync routes removed from server.ts');
+expect(serverAfterSs.includes('registerStoreSyncRoutes(app,'), 'server registers store-sync module');
+expect(serverAfterSs.includes('registerEinvoiceRoutes(app);'), 'einvoice registration order preserved in server.ts');
+expect(serverAfterSs.includes('const roomStore = new StoreSyncRoomStore'), 'room store wiring intact in server.ts');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
