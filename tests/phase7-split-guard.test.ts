@@ -648,6 +648,20 @@ expect(serverAfterWaMail.includes('registerWhatsappRoutes(app,'), 'server regist
 expect(serverAfterWaMail.includes('registerAgentMailRoutes(app,'), 'server registers agentmail module');
 expect(serverAfterWaMail.includes('const roomStore = new StoreSyncRoomStore'), 'room store wiring intact in server.ts');
 
+
+// --- step 24: hardware routes module (verbatim guard block + route registration shape) ---
+const hwSrc = readFileSync(join(process.cwd(), 'server/hardwareRoutes.ts'), 'utf8');
+expect(hwSrc.includes('export function registerHardwareRoutes'), 'hw registrar exported');
+expect(hwSrc.includes('Hardware session token missing or invalid'), 'hw token guard message preserved');
+expect(hwSrc.includes('Cross-site hardware request denied'), 'hw cross-site guard preserved');
+expect(hwSrc.includes('Cross-origin hardware access denied'), 'hw cross-origin guard preserved');
+expect(hwSrc.includes("app.post('/api/hardware/print-network'"), 'print route preserved');
+expect(hwSrc.includes("app.post('/api/hardware/biometric-test'"), 'biometric route preserved');
+expect(hwSrc.includes("app.post('/api/hardware/gate-test'"), 'gate route preserved');
+expect(hwSrc.includes('timingSafeEqual'), 'hw timing-safe token compare preserved');
+const serverAfterHw = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterHw.includes("app.post('/api/hardware/print-network'"), 'hardware routes removed from server.ts');
+expect(serverAfterHw.includes('registerHardwareRoutes(app,'), 'server registers hardware module');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
