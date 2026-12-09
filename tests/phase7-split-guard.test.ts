@@ -704,6 +704,25 @@ const serverAfterSaas = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
 expect(!serverAfterSaas.includes("app.post('/api/saas/checkout'"), 'saas routes removed from server.ts');
 expect(serverAfterSaas.includes('registerSaasRoutes(app,'), 'server registers saas module');
 expect(serverAfterSaas.includes('const roomStore = new StoreSyncRoomStore'), 'room store wiring intact in server.ts');
+
+// --- step 27: vault routes module (verbatim guard block + registration shape) ---
+const vaultSrc = readFileSync(join(process.cwd(), 'server/vaultRoutes.ts'), 'utf8');
+expect(vaultSrc.includes('export function registerVaultRoutes'), 'vault registrar exported');
+expect(vaultSrc.includes("app.get('/api/license/public-key'"), 'public-key route preserved');
+expect(vaultSrc.includes("app.get('/api/vault/status'"), 'vault status preserved');
+expect(vaultSrc.includes("app.post('/api/vault/init-signing-key'"), 'init-signing-key preserved');
+expect(vaultSrc.includes("app.get('/api/vault/core-bundle'"), 'core-bundle preserved');
+expect(vaultSrc.includes("app.get('/api/vault/authority-console'"), 'authority-console preserved');
+expect(vaultSrc.includes("app.get('/api/vault/private-key'"), 'private-key route preserved');
+expect(vaultSrc.includes("app.post('/api/vault/issue-license'"), 'issue-license preserved');
+expect(vaultSrc.includes("app.post('/api/vault/issue-unlock'"), 'issue-unlock preserved');
+expect(vaultSrc.includes('مطلوب تسجيل دخول لعرض حالة مفتاح التوقيع'), 'public-key sign-in gate message preserved');
+expect(vaultSrc.includes('DEFAULT_HESBA_PUBLIC_KEY_HEX'), 'pinned key compare preserved');
+const serverAfterVault = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterVault.includes("app.get('/api/license/public-key'"), 'vault routes removed from server.ts');
+expect(serverAfterVault.includes('registerVaultRoutes(app,'), 'server registers vault module');
+expect(serverAfterVault.includes('const signingKeyResolver = new SigningKeyResolver'), 'signing resolver wiring stays in server.ts');
+expect(serverAfterVault.includes('injectPublicKeyIntoHtml(transformed)'), 'SPA public-key injection intact');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
