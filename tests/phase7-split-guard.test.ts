@@ -825,6 +825,20 @@ expect(posSrc33.includes("React.lazy(() => import('./pos/SalonCommissionModal')"
 expect(posSrc33.includes('<SalonCommissionModalLazy'), 'PosView renders commission module');
 expect(posSrc33.includes('menBarberChairs={menBarberChairs}'), 'chairs wired through');
 expect(posSrc33.includes('onSalonCommissionPercentChange={setSalonCommissionPercent}'), 'percent setter wired through');
+
+// --- step 34: variant picker modal extracted into pos/VariantPickerModal (verbatim IIFE) ---
+const varSrc = readFileSync(join(process.cwd(), 'src/components/pos/VariantPickerModal.tsx'), 'utf8');
+expect(varSrc.includes('export function VariantPickerModal'), 'variant picker component exported');
+expect(varSrc.includes('إضافة للفاتورة'), 'confirm button label preserved');
+expect(varSrc.includes('const liveUnitTotal = addMoney(baseVarPrice, modsSum);'), 'live price computation preserved');
+expect(varSrc.includes('React.Dispatch<React.SetStateAction<Record<string, string[]>>>'), 'modifiers setter signature preserved');
+expect(varSrc.includes('if (!variantPickerProduct) return null;'), 'closed renders nothing');
+const posSrc34 = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(!posSrc34.includes('const liveUnitTotal = addMoney(baseVarPrice, modsSum);'), 'variant picker JSX removed from PosView');
+expect(posSrc34.includes("React.lazy(() => import('./pos/VariantPickerModal')"), 'variant module lazy-loaded');
+expect(posSrc34.includes('<VariantPickerModalLazy'), 'PosView renders variant module');
+expect(posSrc34.includes('onConfirm={handleConfirmVariantPicker}'), 'confirm handler wired through');
+expect(posSrc34.includes('onClose={() => setVariantPickerProduct(null)}'), 'close setter wired through');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
