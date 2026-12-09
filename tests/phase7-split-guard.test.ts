@@ -209,6 +209,63 @@ expect(Array.isArray(mergedNull) && mergedNull.length === 0, 'merge tolerates nu
 expect(reconcileProductStock({ stock: '5' }, { stock: 3 }) === null, 'stock reconcile rejects non-numeric');
 rmSync(tmpRoomDir, { recursive: true, force: true });
 
+
+// --- SigningKeyResolver extraction fidelity ---
+import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from '../server/signingKeyResolver.ts';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import * as ed from '@noble/ed25519';
+import { sha512 } from '@noble/hashes/sha2.js';
+ed.hashes.sha512 = sha512;
+const savedEnvKey = process.env.HESBA_LICENSE_PRIVATE_KEY_HEX;
+delete process.env.HESBA_LICENSE_PRIVATE_KEY_HEX;
+const signTmp = mkdtempSync(join(tmpdir(), 'hesb-signing-'));
+const resolver = new SigningKeyResolver(signTmp, 'hw-token-test');
+expect(DEFAULT_HESBA_PUBLIC_KEY_HEX === '8e662f5f2109cf05c716a2c49cb1fbe4dd315fb47c97ccd12b86fc439e03b6be', 'default public key constant unchanged');
+expect(resolver.resolveOwnerPrivateKeyPayload() === null, 'no env/no file resolves null');
+const st0 = resolver.getSigningKeyStatus();
+expect(st0.signingKeyConfigured === false && st0.signingKeySource === 'none', 'unconfigured status');
+expect(st0.publicKeyHex === DEFAULT_HESBA_PUBLIC_KEY_HEX && st0.matchesDefaultPublicKey === true, 'fallback public key is the pinned default');
+// env key wins over everything
+const envPriv = Buffer.alloc(32, 7).toString('hex');
+process.env.HESBA_LICENSE_PRIVATE_KEY_HEX = envPriv.toUpperCase();
+const fromEnv = resolver.resolveOwnerPrivateKeyPayload();
+expect(fromEnv !== null && fromEnv.source === 'env' && fromEnv.privateKeyHex === envPriv, 'env key resolves (upper-case input cleaned)');
+const expectedPub = Buffer.from(ed.getPublicKey(Buffer.from(envPriv, 'hex'))).toString('hex');
+expect(fromEnv !== null && fromEnv.publicKeyHex === expectedPub, 'env public key derived correctly');
+// zero key is never usable
+process.env.HESBA_LICENSE_PRIVATE_KEY_HEX = '0'.repeat(64);
+expect(resolver.resolveOwnerPrivateKeyPayload() === null, 'all-zero env key rejected');
+delete process.env.HESBA_LICENSE_PRIVATE_KEY_HEX;
+// local file round-trip via persist (mode 0600 on POSIX)
+const genPriv = Buffer.alloc(32, 9).toString('hex');
+const persisted = resolver.persistLocalSigningKeyFile(genPriv);
+expect(persisted.publicKeyHex === Buffer.from(ed.getPublicKey(Buffer.from(genPriv, 'hex'))).toString('hex'), 'persist derives public key');
+expect(existsSync(resolver.localPrivateKeyPath), 'persisted key file exists');
+const fileJson = JSON.parse(readFileSync(resolver.localPrivateKeyPath, 'utf8'));
+expect(fileJson.privateKeyHex === genPriv && fileJson.algorithm === 'Ed25519' && fileJson.version === 2, 'persisted file shape');
+if (process.platform !== 'win32') {
+  expect((statSync(resolver.localPrivateKeyPath).mode & 0o777) === 0o600, 'persisted key file is 0600');
+}
+const fromFile = resolver.resolveOwnerPrivateKeyPayload();
+expect(fromFile !== null && fromFile.source === 'local_file' && fromFile.privateKeyHex === genPriv, 'local file resolves after persist');
+// corrupt local file resolves null (never throws)
+writeFileSync(resolver.localPrivateKeyPath, '{broken', 'utf8');
+expect(resolver.resolveOwnerPrivateKeyPayload() === null, 'corrupt key file resolves null');
+// html injection
+const htmlIn = '<html><head><title>x</title></head><body>hi</body></html>';
+const htmlOut = resolver.injectPublicKeyIntoHtml(htmlIn);
+expect(htmlOut.includes('__HESBA_LICENSE_PUBLIC_KEY__') && htmlOut.includes('__HESBA_HW_TOKEN__'), 'injected tag defines both globals');
+expect(htmlOut.includes('hw-token-test'), 'injected tag carries hardware token');
+expect(htmlOut.indexOf('__HESBA_LICENSE_PUBLIC_KEY__') < htmlOut.indexOf('</head>'), 'injected before </head>');
+const htmlOut2 = resolver.injectPublicKeyIntoHtml(htmlOut);
+expect((htmlOut2.match(/__HESBA_LICENSE_PUBLIC_KEY__/g) || []).length === (htmlOut.match(/__HESBA_LICENSE_PUBLIC_KEY__/g) || []).length, 're-injection replaces instead of duplicating');
+const htmlBare = resolver.injectPublicKeyIntoHtml('<div>no head</div>');
+expect(htmlBare.startsWith('<script>'), 'no-head html gets tag prepended');
+if (savedEnvKey === undefined) { delete process.env.HESBA_LICENSE_PRIVATE_KEY_HEX; } else { process.env.HESBA_LICENSE_PRIVATE_KEY_HEX = savedEnvKey; }
+rmSync(signTmp, { recursive: true, force: true });
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);

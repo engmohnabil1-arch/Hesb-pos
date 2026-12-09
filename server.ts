@@ -38,6 +38,7 @@ import {
   verifySyncPin,
 } from './server/storeSyncRooms.ts';
 import { isOwnerEmail } from './server/ownerAllowlist.ts';
+import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from './server/signingKeyResolver.ts';
 import {
   StoreSyncRoomStore,
   mergeByIdArray,
@@ -492,90 +493,14 @@ async function startServer() {
     }
   });
 
-  const LOCAL_PRIVATE_KEY_PATH = path.resolve(
-    __dirname,
-    'developer-vault',
-    'hesba-private-key.local.json'
-  );
-  const DEFAULT_HESBA_PUBLIC_KEY_HEX =
-    '8e662f5f2109cf05c716a2c49cb1fbe4dd315fb47c97ccd12b86fc439e03b6be';
-
-  const resolveOwnerPrivateKeyPayload = (): {
-    privateKeyHex: string;
-    publicKeyHex: string;
-    source: 'env' | 'local_file';
-  } | null => {
-    const envHex = (process.env.HESBA_LICENSE_PRIVATE_KEY_HEX || '')
-      .trim()
-      .toLowerCase()
-      .replace(/[^0-9a-f]/g, '');
-    if (envHex.length === 64 && !/^0{64}$/.test(envHex)) {
-      try {
-        const privBytes = Buffer.from(envHex, 'hex');
-        const pubHex = Buffer.from(ed.getPublicKey(privBytes)).toString('hex');
-        return { privateKeyHex: envHex, publicKeyHex: pubHex, source: 'env' };
-      } catch {
-        // invalid env key
-      }
-    }
-    if (fs.existsSync(LOCAL_PRIVATE_KEY_PATH)) {
-      try {
-        const parsed = JSON.parse(fs.readFileSync(LOCAL_PRIVATE_KEY_PATH, 'utf8')) as {
-          privateKeyHex?: string;
-          publicKeyHex?: string;
-        };
-        const cleanPriv = String(parsed.privateKeyHex || '')
-          .trim()
-          .toLowerCase()
-          .replace(/[^0-9a-f]/g, '');
-        if (cleanPriv.length === 64 && !/^0{64}$/.test(cleanPriv)) {
-          const privBytes = Buffer.from(cleanPriv, 'hex');
-          const derivedPub = Buffer.from(ed.getPublicKey(privBytes)).toString('hex');
-          return {
-            privateKeyHex: cleanPriv,
-            publicKeyHex: derivedPub,
-            source: 'local_file',
-          };
-        }
-      } catch {
-        return null;
-      }
-    }
-    return null;
-  };
-
-  const getSigningKeyStatus = () => {
-    const resolved = resolveOwnerPrivateKeyPayload();
-    const publicKeyHex =
-      resolved?.publicKeyHex || resolveActiveLicensePublicKeyHex(__dirname);
-    return {
-      signingKeyConfigured: Boolean(resolved),
-      signingKeySource: (resolved?.source || 'none') as 'env' | 'local_file' | 'none',
-      publicKeyHex,
-      matchesDefaultPublicKey: publicKeyHex === DEFAULT_HESBA_PUBLIC_KEY_HEX,
-    };
-  };
-
-  const injectPublicKeyIntoHtml = (html: string): string => {
-    const { publicKeyHex } = getSigningKeyStatus();
-    const tag = `<script>(function(){try{Object.defineProperty(window,'__HESBA_LICENSE_PUBLIC_KEY__',{value:${JSON.stringify(
-      publicKeyHex
-    )},writable:false,configurable:false});Object.defineProperty(window,'__HESBA_HW_TOKEN__',{value:${JSON.stringify(
-      LOCAL_HARDWARE_TOKEN
-    )},writable:false,configurable:false});}catch(e){window.__HESBA_LICENSE_PUBLIC_KEY__=${JSON.stringify(
-      publicKeyHex
-    )};window.__HESBA_HW_TOKEN__=${JSON.stringify(LOCAL_HARDWARE_TOKEN)};}})();</script>`;
-    if (html.includes('__HESBA_LICENSE_PUBLIC_KEY__')) {
-      return html.replace(
-        /<script>window\.__HESBA_LICENSE_PUBLIC_KEY__=[^<]*<\/script>/i,
-        () => tag
-      );
-    }
-    if (/<\/head>/i.test(html)) {
-      return html.replace(/<\/head>/i, () => `${tag}</head>`);
-    }
-    return `${tag}\n${html}`;
-  };
+  // Signing-key resolution lives in server/signingKeyResolver.ts (Phase 7 extraction).
+  const signingKeyResolver = new SigningKeyResolver(__dirname, LOCAL_HARDWARE_TOKEN);
+  const resolveOwnerPrivateKeyPayload = () => signingKeyResolver.resolveOwnerPrivateKeyPayload();
+  const getSigningKeyStatus = () => signingKeyResolver.getSigningKeyStatus();
+  const injectPublicKeyIntoHtml = (html: string) => signingKeyResolver.injectPublicKeyIntoHtml(html);
+  const persistLocalSigningKeyFile = (privateKeyHex: string) =>
+    signingKeyResolver.persistLocalSigningKeyFile(privateKeyHex);
+  const LOCAL_PRIVATE_KEY_PATH = signingKeyResolver.localPrivateKeyPath;
 
   // SECURITY (audit C-01): this used to answer anyone, unauthenticated, telling them whether the
   // server holds the signing key. That is a free reconnaissance feed for an attacker probing a
@@ -644,38 +569,6 @@ async function startServer() {
     });
   });
 
-  const persistLocalSigningKeyFile = (
-    privateKeyHex: string
-  ): {
-    privateKeyHex: string;
-    publicKeyHex: string;
-    source: 'local_file';
-  } => {
-    const privBytes = Buffer.from(privateKeyHex, 'hex');
-    const publicKeyHex = Buffer.from(ed.getPublicKey(privBytes)).toString('hex');
-    const vaultDir = path.dirname(LOCAL_PRIVATE_KEY_PATH);
-    fs.mkdirSync(vaultDir, { recursive: true });
-    const fileContent = JSON.stringify(
-      {
-        version: 2,
-        algorithm: 'Ed25519',
-        publicKeyHex,
-        privateKeyHex,
-        createdAtIso: new Date().toISOString(),
-      },
-      null,
-      2
-    );
-    const tmpPath = `${LOCAL_PRIVATE_KEY_PATH}.${process.pid}.${Date.now()}.tmp`;
-    fs.writeFileSync(tmpPath, fileContent, { encoding: 'utf8', mode: 0o600 });
-    fs.renameSync(tmpPath, LOCAL_PRIVATE_KEY_PATH);
-    try {
-      fs.chmodSync(LOCAL_PRIVATE_KEY_PATH, 0o600);
-    } catch {
-      // ignore chmod errors on unsupported fs
-    }
-    return { privateKeyHex, publicKeyHex, source: 'local_file' };
-  };
 
   app.post('/api/vault/init-signing-key', requireVerifiedOwner, (req: Request, res: Response) => {
     if (IS_PROD) {
