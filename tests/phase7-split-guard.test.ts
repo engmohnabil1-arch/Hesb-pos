@@ -741,6 +741,21 @@ expect(serverAfterFe.includes('registerFrontendServing(app,'), 'server registers
 expect(serverAfterFe.includes('const activeViteServer = registerFrontendServing(app,'), 'vite handle captured for graceful shutdown');
 expect(serverAfterFe.includes('app.use(apiErrorHandler);'), 'api error handler still last in server.ts');
 expect(serverAfterFe.includes("app.get('/api/health'"), 'health endpoint stays in server.ts bootstrap');
+
+// --- step 29: KDS ready banner component (verbatim App.tsx JSX + rewired callbacks) ---
+const bannerSrc = readFileSync(join(process.cwd(), 'src/components/KdsReadyBanner.tsx'), 'utf8');
+expect(bannerSrc.includes('export function KdsReadyBanner'), 'banner component exported');
+expect(bannerSrc.includes('طلب جاهز للاستلام'), 'banner title text preserved');
+expect(bannerSrc.includes('تم التسليم للعميل'), 'delivered button label preserved');
+expect(bannerSrc.includes('إخفاء التنبيه'), 'dismiss title preserved');
+expect(bannerSrc.includes('onDelivered(kdsReadyBannerTicket.id);'), 'delivered callback invocation preserved');
+expect(bannerSrc.includes('onDismiss();'), 'dismiss callback invocation preserved');
+expect(bannerSrc.includes('if (!ticket) return null;'), 'null-ticket renders nothing');
+const appAfterBanner = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(!appAfterBanner.includes('طلب جاهز للاستلام'), 'banner JSX removed from App.tsx');
+expect(appAfterBanner.includes('<KdsReadyBanner'), 'App renders banner component');
+expect(appAfterBanner.includes("handleUpdateKdsStatus(ticketId, 'delivered')"), 'delivered wiring identical in App');
+expect(appAfterBanner.includes('setKdsReadyBannerTicket(null)'), 'banner state stays in App');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
