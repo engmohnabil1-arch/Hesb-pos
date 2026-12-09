@@ -1013,6 +1013,17 @@ expect(appSrc45.includes('<PosViewHostLazy'), 'App renders pos host');
 expect(appSrc45.includes('onUpdateOrderPaymentMethod={(orderId, newPaymentMethod) => {'), 'payment-method inline logic stays in App verbatim');
 expect(!appSrc45.includes(String.fromCharCode(60)+'PosView'+String.fromCharCode(10)), 'direct PosView JSX removed from App');
 
+// --- step 46: checkout finalization extracted into pos/usePosFinalize hook (verbatim) ---
+const ufSrc = readFileSync(join(process.cwd(), 'src/components/pos/usePosFinalize.ts'), 'utf8');
+expect(ufSrc.includes('export function usePosFinalize'), 'finalize hook exported');
+expect(ufSrc.includes('executeAtomicSale'), 'atomic sale preserved in hook');
+expect(ufSrc.includes('claimFinalizedInvoiceId'), 'invoice-id claim preserved in hook');
+expect(ufSrc.includes('export interface UsePosFinalizeDeps'), 'deps contract exported');
+const posSrc46 = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(posSrc46.includes('usePosFinalize({'), 'PosView calls finalize hook');
+expect(!posSrc46.includes('const finalizeOrderCreation = (overridePaymentMethod'), 'inline finalize removed from PosView');
+expect(!posSrc46.includes('const isFinalizingOrderRef'), 're-entrancy ref moved to hook');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
