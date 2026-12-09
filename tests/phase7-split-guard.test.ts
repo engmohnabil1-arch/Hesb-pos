@@ -1024,6 +1024,15 @@ expect(posSrc46.includes('usePosFinalize({'), 'PosView calls finalize hook');
 expect(!posSrc46.includes('const finalizeOrderCreation = (overridePaymentMethod'), 'inline finalize removed from PosView');
 expect(!posSrc46.includes('const isFinalizingOrderRef'), 're-entrancy ref moved to hook');
 
+// --- step 47: split-by-items payment extracted into pos/usePosSplitPayment hook (verbatim) ---
+const spSrc = readFileSync(join(process.cwd(), 'src/components/pos/usePosSplitPayment.ts'), 'utf8');
+expect(spSrc.includes('export function usePosSplitPayment'), 'split hook exported');
+expect(spSrc.includes('executeSplitItemsSale'), 'split sale preserved in hook');
+expect(spSrc.includes('getCartItemLineKey'), 'line-key subtraction preserved in hook');
+const posSrc47 = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(posSrc47.includes('usePosSplitPayment({'), 'PosView calls split hook');
+expect(!posSrc47.includes('const handleConfirmSplitByItemsPayment = ({'), 'inline split removed from PosView');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
