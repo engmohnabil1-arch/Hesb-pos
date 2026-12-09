@@ -810,6 +810,21 @@ expect(posSrc32.includes("React.lazy(() => import('./pos/QrOrdersInboxModal')"),
 expect(posSrc32.includes('<QrOrdersInboxModalLazy'), 'PosView renders QR module');
 expect(posSrc32.includes('onLoadQrToCart={(items, qr, qrId) => {'), 'load callback wired through');
 expect(posSrc32.includes('onQrAlert={setQrOrderAlertMessage}'), 'alert callback wired through');
+
+// --- step 33: salon commission modal extracted into pos/SalonCommissionModal (verbatim) ---
+const commSrc = readFileSync(join(process.cwd(), 'src/components/pos/SalonCommissionModal.tsx'), 'utf8');
+expect(commSrc.includes('export function SalonCommissionModal'), 'commission component exported');
+expect(commSrc.includes('تصفية يومية وعمولات الكراسي والمختصين'), 'commission aria-label preserved');
+expect(commSrc.includes('صافي الصالون'), 'shop-net label preserved');
+expect(commSrc.includes('عمولة المختص ({salonCommissionPercent}%)'), 'commission percent label preserved');
+expect(commSrc.includes('export interface SalonChairInfo'), 'chair info type exported');
+expect(commSrc.includes('if (!isSalonCommissionModalOpen) return null;'), 'closed renders nothing');
+const posSrc33 = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(!posSrc33.includes('تصفية يومية وعمولات الكراسي والمختصين'), 'commission JSX removed from PosView');
+expect(posSrc33.includes("React.lazy(() => import('./pos/SalonCommissionModal')"), 'commission module lazy-loaded');
+expect(posSrc33.includes('<SalonCommissionModalLazy'), 'PosView renders commission module');
+expect(posSrc33.includes('menBarberChairs={menBarberChairs}'), 'chairs wired through');
+expect(posSrc33.includes('onSalonCommissionPercentChange={setSalonCommissionPercent}'), 'percent setter wired through');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
