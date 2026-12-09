@@ -177,6 +177,7 @@ export default defineConfig(() => {
       }),
     ],
     resolve: {
+      dedupe: ['react', 'react-dom'],
       alias: {
         '@': ROOT_DIR,
       },
@@ -185,12 +186,19 @@ export default defineConfig(() => {
       entries: ['index.html'],
     },
     build: {
+      target: 'es2022',
       assetsInlineLimit: 500000,
       rollupOptions: {
         // الرئيسية = البرنامج الرئيسي، /app = نقطة تشغيل مستقلة أو للمتابعة السحابية
         input: {
           main: path.resolve(ROOT_DIR, 'index.html'),
           app: path.resolve(ROOT_DIR, 'app.html'),
+        },
+        output: {
+          manualChunks(id: string) {
+            if (id.includes('react')) return 'react-vendor';
+            return undefined;
+          },
         },
       },
     },

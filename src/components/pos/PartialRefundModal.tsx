@@ -60,20 +60,6 @@ export interface PartialRefundModalProps {
 }
 
 // Partial Refund & Instant Exchange State (المرتجع الجزئي والاستبدال الفوري)
-const [refundQuantities, setRefundQuantities] = useState<Record<number, number>>({});
-const [refundCondition, setRefundCondition] = useState<'restock' | 'waste'>('restock');
-const [refundSuccessMsg, setRefundSuccessMsg] = useState<string>('');
-const [refundErrorMsg, setRefundErrorMsg] = useState<string>('');
-const [refundOrderSearch, setRefundOrderSearch] = useState<string>('');
-const [refundPaymentFilter, setRefundPaymentFilter] = useState<string>('all');
-const [selectedRefundOrderId, setSelectedRefundOrderId] = useState<string>('');
-const [exchangeProductId, setExchangeProductId] = useState<string>('');
-const [exchangeQty, setExchangeQty] = useState<number>(1);
-const [refundReason, setRefundReason] = useState<string>('');
-const [refundTenderChoice, setRefundTenderChoice] = useState<'original_tender' | 'cash_drawer'>(
-  'original_tender'
-);
-
 export function PartialRefundModal(props: PartialRefundModalProps) {
   const {
     isOpen: isPartialRefundOpen,
@@ -95,6 +81,22 @@ export function PartialRefundModal(props: PartialRefundModalProps) {
   const onClose = props.onClose;
   const openExchangeCreditFromRefund = props.onOpenExchangeCreditFromRefund;
   const setActiveComboBadge = props.onActiveComboBadge;
+
+  // Partial Refund & Instant Exchange State
+  const [refundQuantities, setRefundQuantities] = useState<Record<number, number>>({});
+  const [refundCondition, setRefundCondition] = useState<'restock' | 'waste'>('restock');
+  const [refundSuccessMsg, setRefundSuccessMsg] = useState<string>('');
+  const [refundErrorMsg, setRefundErrorMsg] = useState<string>('');
+  const [refundOrderSearch, setRefundOrderSearch] = useState<string>('');
+  const [refundPaymentFilter, setRefundPaymentFilter] = useState<string>('all');
+  const [selectedRefundOrderId, setSelectedRefundOrderId] = useState<string>('');
+  const [exchangeProductId, setExchangeProductId] = useState<string>('');
+  const [exchangeQty, setExchangeQty] = useState<number>(1);
+  const [refundReason, setRefundReason] = useState<string>('');
+  const [refundTenderChoice, setRefundTenderChoice] = useState<'original_tender' | 'cash_drawer'>(
+    'original_tender'
+  );
+
 
   // Opening the modal from PosView previously reset these fields before the
   // manager-override gate; mirror that here on every (re)open.
