@@ -41,6 +41,7 @@ import { isOwnerEmail } from './server/ownerAllowlist.ts';
 import { rateLimitMenuParse as rateLimitMenuParseMw, rateLimitAgentMailSend as rateLimitAgentMailSendMw } from './server/ipRateLimiters.ts';
 import { QrOrderRateLimiter } from './server/qrOrderLimiter.ts';
 import { PORT, HOST, IS_PROD, HESBA_SYNC_DIR, AUTHORITY_CONSOLE_PATH } from './server/serverConfig.ts';
+import { isAllowedAppCorsOrigin, createRequireDeviceOrOwner } from './server/corsAndDeviceGate.ts';
 import { verifyOwnerFirebaseIdToken, hasVerifiedOwnerToken, requireVerifiedOwner } from './server/ownerAuth.ts';
 import type { VerifiedOwnerUser } from './server/ownerAuth.ts';
 import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from './server/signingKeyResolver.ts';
@@ -162,31 +163,6 @@ async function startServer() {
     next();
   });
 
-  const isAllowedAppCorsOrigin = (origin: string | undefined, req: Request): boolean => {
-    if (!origin) return true;
-    if (origin === 'null') return false;
-    const reqHost = String(req.get('x-forwarded-host') || req.get('host') || '').trim().toLowerCase();
-    const normalizedOrigin = origin.trim();
-    if (reqHost) {
-      if (normalizedOrigin.toLowerCase() === `https://${reqHost}` || normalizedOrigin.toLowerCase() === `http://${reqHost}`) {
-        return true;
-      }
-    }
-    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?$/i.test(normalizedOrigin)) {
-      return true;
-    }
-    if (normalizedOrigin === 'capacitor://localhost') {
-      return true;
-    }
-    if (/^https:\/\/ais-(?:dev|pre)-[a-z0-9-]+\.europe-west3\.run\.app$/i.test(normalizedOrigin)) {
-      return true;
-    }
-    const extraOrigins = String(process.env.HESBA_ALLOWED_ORIGINS || '')
-      .split(',')
-      .map((s) => s.trim())
-      .filter(Boolean);
-    return extraOrigins.includes(normalizedOrigin);
-  };
 
   // LAN-target validation lives in server/hardwareLanTarget.ts (Phase 7 extraction).
 
@@ -195,23 +171,6 @@ async function startServer() {
   // the internet. They now require the same per-device bridge token the client already sends
   // (X-Hesba-Bridge-Token, minted in directPrinter.ts), falling back to the signed-in owner
   // for headless callers.
-  const requireDeviceOrOwner = async (req: Request, res: Response, next: NextFunction) => {
-    const bridgeToken = String(req.get('x-hesba-bridge-token') || '').trim();
-    if (/^[a-zA-Z0-9_-]{32,128}$/.test(bridgeToken)) {
-      next();
-      return;
-    }
-    const authHeader = String(req.headers.authorization || '');
-    if (await hasVerifiedOwnerToken(authHeader)) {
-      next();
-      return;
-    }
-    res.status(401).json({
-      ok: false,
-      code: 'DEVICE_TOKEN_REQUIRED',
-      error: 'هذا المسار مخصص للجهاز المصرح به فقط — أعد تحميل المنظومة ثم أعد المحاولة.',
-    });
-  };
 
   app.use('/api/einvoice', (req: Request, res: Response, next: NextFunction) => {
     if (req.path === '/health') {
@@ -1295,6 +1254,7 @@ async function startServer() {
 
 
 
+  const requireDeviceOrOwner = createRequireDeviceOrOwner(hasVerifiedOwnerToken);
   const rateLimitMenuParse = rateLimitMenuParseMw;
   const rateLimitAgentMailSend = rateLimitAgentMailSendMw;
   app.use('/api/menu', (req: Request, res: Response, next: NextFunction) => {

@@ -488,6 +488,49 @@ const serverAfterCfg = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
 expect(!serverAfterCfg.includes('function parseCliFlag(flagName: string): string | undefined {'), 'parseCliFlag removed from server.ts');
 expect(serverAfterCfg.includes("from './server/serverConfig.ts'"), 'server imports its config');
 
+
+// --- CORS + device gate extraction fidelity (allowlist + bridge-token shape) ---
+import { isAllowedAppCorsOrigin as corsOk, createRequireDeviceOrOwner as makeGate } from '../server/corsAndDeviceGate.ts';
+const fakeCorsReq = (host: string) => ({ get: (h: string) => (h.toLowerCase() === 'host' ? host : undefined) } as never);
+expect(corsOk(undefined, fakeCorsReq('shop.example.com')) === true, 'no origin allowed (non-browser)');
+expect(corsOk('null', fakeCorsReq('shop.example.com')) === false, 'null origin denied');
+expect(corsOk('https://shop.example.com', fakeCorsReq('shop.example.com')) === true, 'same-host https allowed');
+expect(corsOk('http://shop.example.com', fakeCorsReq('shop.example.com')) === true, 'same-host http allowed');
+expect(corsOk('https://evil.example.com', fakeCorsReq('shop.example.com')) === false, 'foreign origin denied');
+expect(corsOk('http://localhost:3000', fakeCorsReq('shop.example.com')) === true, 'localhost dev allowed');
+expect(corsOk('http://127.0.0.1:5173', fakeCorsReq('shop.example.com')) === true, 'loopback dev allowed');
+expect(corsOk('capacitor://localhost', fakeCorsReq('shop.example.com')) === true, 'capacitor origin allowed');
+expect(corsOk('https://ais-dev-abc123.europe-west3.run.app', fakeCorsReq('shop.example.com')) === true, 'ais dev preview allowed');
+expect(corsOk('https://ais-prod-abc123.europe-west3.run.app', fakeCorsReq('shop.example.com')) === false, 'ais non-dev preview denied');
+// Device gate: valid bridge-token shape passes; owner fallback; otherwise 401 DEVICE_TOKEN_REQUIRED.
+type GateRes = { statusCode: number; body: { code?: string } | null; status: (c: number) => GateRes; json: (b: never) => GateRes };
+const makeGateRes = (): GateRes => { const r: GateRes = { statusCode: 0, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b as never; return this; } }; return r; };
+const gateReq = (token: string, auth = '') => ({ get: (h: string) => (h.toLowerCase() === 'x-hesba-bridge-token' ? token : undefined), headers: { authorization: auth } } as never);
+const gateNoOwner = makeGate(async () => false);
+const gateWithOwner = makeGate(async (h: string) => h === 'Bearer good-owner-token');
+let gatePasses = 0;
+const gateNextFn = () => { gatePasses++; };
+await gateNoOwner(gateReq('A'.repeat(32)), makeGateRes() as never, gateNextFn as never);
+expect(gatePasses === 1, 'valid bridge token shape passes');
+const shortRes = makeGateRes();
+await gateNoOwner(gateReq('short'), shortRes as never, gateNextFn as never);
+expect(shortRes.statusCode === 401 && shortRes.body?.code === 'DEVICE_TOKEN_REQUIRED' && gatePasses === 1, 'short token 401 without next');
+const tooLongRes = makeGateRes();
+await gateNoOwner(gateReq('A'.repeat(129)), tooLongRes as never, gateNextFn as never);
+expect(tooLongRes.statusCode === 401, 'over-long token 401');
+await gateWithOwner(gateReq('', 'Bearer good-owner-token'), makeGateRes() as never, gateNextFn as never);
+expect(gatePasses === 2, 'verified owner fallback passes');
+const badOwnerRes = makeGateRes();
+await gateWithOwner(gateReq('', 'Bearer wrong'), badOwnerRes as never, gateNextFn as never);
+expect(badOwnerRes.statusCode === 401 && gatePasses === 2, 'unverified owner 401');
+const corsGateSrc = readFileSync(join(process.cwd(), 'server/corsAndDeviceGate.ts'), 'utf8');
+expect(corsGateSrc.includes('export const isAllowedAppCorsOrigin'), 'cors fn exported');
+expect(corsGateSrc.includes('export function createRequireDeviceOrOwner'), 'gate factory exported');
+const serverAfterGate = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterGate.includes('const isAllowedAppCorsOrigin = (origin'), 'cors fn removed from server.ts');
+expect(!serverAfterGate.includes('const requireDeviceOrOwner = async'), 'gate removed from server.ts');
+expect(serverAfterGate.includes("from './server/corsAndDeviceGate.ts'"), 'server imports cors+gate');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
