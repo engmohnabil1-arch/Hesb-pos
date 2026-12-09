@@ -61,20 +61,8 @@ import { LoginScreen } from './components/LoginScreen';
 import { PosSessionLockScreen } from './components/PosSessionLockScreen';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
+import { ViewSuspenseFallback } from './components/ViewSuspenseFallback';
 // v2: شاشة انتظار التحميل السريع — هادئة، بلا تدرجات
-function ViewSuspenseFallback() {
-  return (
-    <div className="w-full min-h-[50vh] flex items-center justify-center py-16" aria-busy="true" aria-live="polite">
-      <div className="md3-card px-8 py-7 flex flex-col items-center gap-4">
-        <span
-          className="inline-block h-8 w-8 rounded-full border-2 animate-spin"
-          style={{ borderColor: 'var(--md-sys-color-outline-variant)', borderTopColor: 'var(--md-sys-color-primary)' }}
-        />
-        <span className="text-sm font-bold text-[var(--md-sys-color-on-surface-variant)]">فتح الشاشة…</span>
-      </div>
-    </div>
-  );
-}
 
 // v2 performance: الشاشات الإدارية الثقيلة تُحمّل عند الطلب (code-splitting) — الكاشير eager
 const DashboardView = lazy(() => import('./components/DashboardView').then(m => ({ default: m.DashboardView })));
