@@ -43,6 +43,7 @@ import {
   parseProductsFromCsv,
   downloadFullSystemBackup,
 } from '../utils/dataImportExport';
+import { parsePlatformProductsCsv } from '../utils/platformImport';
 import {
   HesbaMenuCatalogPackage,
   resolveResolvedCategories,
@@ -349,10 +350,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     const reader = new FileReader();
     reader.onload = (ev) => {
       const text = String(ev.target?.result || '');
-      const { importedProducts, addedCount, updatedCount } = parseProductsFromCsv(
-        text,
-        products
-      );
+      const platformResult = parsePlatformProductsCsv(text, products);
+      const usePlatform = platformResult.addedCount + platformResult.updatedCount > 0;
+      const { importedProducts, addedCount, updatedCount } = usePlatform
+        ? platformResult
+        : parseProductsFromCsv(text, products);
       if (addedCount === 0 && updatedCount === 0) {
         setExcelImportBanner('لم يتم العثور على أصناف صالحة بالملف — استخدم قالب إكسل النشاط');
         setTimeout(() => setExcelImportBanner(null), 4000);
@@ -367,7 +369,10 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
         }
       });
       setExcelImportBanner(
-        `تم استيراد ملف الإكسل بنجاح: إضافة (${addedCount}) صنف جديد وتحديث (${updatedCount}) صنف`
+        `تم استيراد ملف الإكسل بنجاح: إضافة (${addedCount}) صنف جديد وتحديث (${updatedCount}) صنف` +
+          (usePlatform && platformResult.ignoredColumns.length > 0
+            ? ` — تم تجاهل أعمدة المنصة: ${platformResult.ignoredColumns.join('، ')}`
+            : '')
       );
       setTimeout(() => setExcelImportBanner(null), 5000);
     };
@@ -700,7 +705,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   title="رفع ملف إكسل لإضافة أو تحديث الأصناف دفعة واحدة"
                 >
                   <Upload className="h-3.5 w-3.5 text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)]" />
-                  <span>استيراد Excel</span>
+                  <span>استيراد Excel / سلة / زد</span>
                 </button>
                 <input
                   ref={directCsvInputRef}

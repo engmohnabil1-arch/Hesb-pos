@@ -2,6 +2,7 @@
 // Employee 11%, employer 18.75% of the insurable wage; caps clamp the wage.
 // 2025 caps 2,300/14,500 (Deloitte 12 Dec 2024); 2026 caps 2,700/16,700
 // (NOSI announcement 2025-11-30). The old flat 5% must never come back.
+import { readFileSync } from 'node:fs';
 import {
   computeEgyptianInsurance,
   EG_INSURABLE_CAPS_2025,
@@ -54,7 +55,7 @@ eq('year 2026 max', egInsurableCapsForYear(2026).maxWage, EG_INSURABLE_CAPS_2026
 eq('year 2030 uses 2026 caps', egInsurableCapsForYear(2030).minWage, 2700);
 
 // StaffView must use the helper, not the old flat 5%
-const staff = await Bun.file('src/components/StaffView.tsx').text();
+const staff = readFileSync(new URL('../src/components/StaffView.tsx', import.meta.url), 'utf8');
 check('StaffView uses computeEgyptianInsurance', staff.includes('computeEgyptianInsurance'));
 check('no flat 5% remains', !staff.includes('* 0.05'));
 check('no "(5%)" label remains', !staff.includes('التأمينات (5%)'));
