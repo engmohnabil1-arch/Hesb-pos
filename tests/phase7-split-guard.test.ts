@@ -901,6 +901,26 @@ expect(posSrc37.includes('const handleAddQuickItemToCart = (params: {'), 'quick-
 expect(posSrc37.includes('costEstimated: true'), 'unknown-cost flag preserved in quick item');
 expect(posSrc37.includes('onOpenBookings={() => setIsSalonBookingsModalOpen(true)}'), 'bookings opener wired through');
 
+// --- step 38: global alerts + factory-PIN gate extracted into components/GlobalAlerts (verbatim) ---
+const gaSrc = readFileSync(join(process.cwd(), 'src/components/GlobalAlerts.tsx'), 'utf8');
+expect(gaSrc.includes('export function GlobalAlerts'), 'global alerts exported');
+expect(gaSrc.includes('export function FactoryPinGate'), 'factory pin gate exported');
+expect(gaSrc.includes('إغلاق تنبيه التخزين'), 'storage alert label preserved');
+expect(gaSrc.includes('تعذر تحديث المزامنة السحابية'), 'sync alert text preserved');
+expect(gaSrc.includes('طباعة بون المطبخ'), 'kitchen reprint button preserved');
+expect(gaSrc.includes('تأمين رموز الدخول الافتراضية'), 'pin gate title preserved');
+expect(gaSrc.includes('حفظ وتأمين رمز المالك'), 'pin gate submit preserved');
+expect(gaSrc.includes('stillFactoryRoles'), 'owner-decision guard preserved');
+const appSrc38 = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(!appSrc38.includes('إغلاق تنبيه التخزين'), 'alerts JSX removed from App');
+expect(!appSrc38.includes('تأمين رموز الدخول الافتراضية'), 'pin gate JSX removed from App');
+expect(!appSrc38.includes('const [forcePinSetupInput'), 'pin form state removed from App');
+expect(appSrc38.includes("React.lazy(() => import('./components/GlobalAlerts')"), 'alerts module lazy-loaded');
+expect(appSrc38.includes('<GlobalAlertsLazy'), 'App renders global alerts');
+expect(appSrc38.includes('<FactoryPinGateLazy'), 'App renders pin gate');
+expect(appSrc38.includes('onDismissStorage={() => setStorageWriteError(null)}'), 'storage dismiss wired through');
+expect(appSrc38.includes('onHardened={() => { markInitialPinHardened();'), 'hardened callback wired through');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
