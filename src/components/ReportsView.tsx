@@ -49,6 +49,7 @@ import {
   UserRole,
   getCartItemUnitPrice,
 } from '../types';
+import { useReportsEmail } from './reports/useReportsEmail';
 import { formatCurrency } from '../utils/formatters';
 import { downloadCsvFile } from '../utils/csv';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
@@ -276,31 +277,12 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return targetMs >= startOfCalendarMonth && targetMs <= endOfToday;
   };
 
-  // Owner Email & Alert Thresholds Configuration
-  const [ownerEmail, setOwnerEmail] = useState<string>(() => {
-    return localStorage.getItem('bunni_owner_alert_email') || initialOwnerEmail;
-  });
-  const [voidOrdersThreshold, setVoidOrdersThreshold] = useState<number>(5);
-  const [discountPctThreshold, setDiscountPctThreshold] = useState<number>(10);
-  const [showEmailPreviewModal, setShowEmailPreviewModal] = useState<boolean>(false);
-  const [emailSentToast, setEmailSentToast] = useState<string | null>(null);
-  const [copiedReport, setCopiedReport] = useState<boolean>(false);
-  const [, setSentEmailLogs] = useState<
-    { id: string; time: string; to: string; subject: string; reason: string }[]
-  >([
-    {
-      id: 'em-1',
-      time: 'اليوم - تلقائي',
-      to: initialOwnerEmail,
-      subject: 'تقرير المراقبة اللحظية لحركات الكاشير والخصومات',
-      reason: 'مراقبة دورية مفعلة',
-    },
-  ]);
-
-  const handleSaveEmail = (val: string) => {
-    setOwnerEmail(val);
-    localStorage.setItem('bunni_owner_alert_email', val);
-  };
+  const {
+    ownerEmail, setOwnerEmail, voidOrdersThreshold, setVoidOrdersThreshold,
+    discountPctThreshold, setDiscountPctThreshold, showEmailPreviewModal, setShowEmailPreviewModal,
+    emailSentToast, setEmailSentToast, copiedReport, setCopiedReport, setSentEmailLogs,
+    handleSaveEmail,
+  } = useReportsEmail({ initialOwnerEmail });
 
   // Audit M-08/A-15: rows written before `createdAtIso` existed carry only an Arabic label
   // ("اليوم 10:30 م"). Resolving that against the wall clock re-dated old sales. The closed-shift

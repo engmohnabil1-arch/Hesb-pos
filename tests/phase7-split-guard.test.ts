@@ -1042,6 +1042,15 @@ const invSrc48 = readFileSync(join(process.cwd(), 'src/components/InventoryView.
 expect(invSrc48.includes('useInventoryWastage({'), 'InventoryView calls wastage hook');
 expect(!invSrc48.includes('const [wasteProductId, setWasteProductId]'), 'wastage state removed from InventoryView');
 
+// --- step 49: reports owner-email state extracted into reports/useReportsEmail hook (verbatim) ---
+const reSrc = readFileSync(join(process.cwd(), 'src/components/reports/useReportsEmail.ts'), 'utf8');
+expect(reSrc.includes('export function useReportsEmail'), 'reports email hook exported');
+expect(reSrc.includes('bunni_owner_alert_email'), 'owner email storage key preserved');
+expect(reSrc.includes('handleSaveEmail'), 'email save handler preserved in hook');
+const repSrc49 = readFileSync(join(process.cwd(), 'src/components/ReportsView.tsx'), 'utf8');
+expect(repSrc49.includes('useReportsEmail({ initialOwnerEmail })'), 'ReportsView calls email hook');
+expect(!repSrc49.includes("const [ownerEmail, setOwnerEmail]"), 'owner email state removed from ReportsView');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
