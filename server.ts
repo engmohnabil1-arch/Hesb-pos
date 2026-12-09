@@ -40,6 +40,7 @@ import {
 import { isOwnerEmail } from './server/ownerAllowlist.ts';
 import { rateLimitMenuParse as rateLimitMenuParseMw, rateLimitAgentMailSend as rateLimitAgentMailSendMw } from './server/ipRateLimiters.ts';
 import { QrOrderRateLimiter } from './server/qrOrderLimiter.ts';
+import { PORT, HOST, IS_PROD, HESBA_SYNC_DIR, AUTHORITY_CONSOLE_PATH } from './server/serverConfig.ts';
 import { verifyOwnerFirebaseIdToken, hasVerifiedOwnerToken, requireVerifiedOwner } from './server/ownerAuth.ts';
 import type { VerifiedOwnerUser } from './server/ownerAuth.ts';
 import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from './server/signingKeyResolver.ts';
@@ -68,41 +69,7 @@ ed.hashes.sha512 = sha512;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-function parseCliFlag(flagName: string): string | undefined {
-  const args = process.argv.slice(2);
-  for (let i = 0; i < args.length; i++) {
-    const arg = args[i];
-    if (arg === flagName && i + 1 < args.length) return args[i + 1];
-    if (arg.startsWith(`${flagName}=`)) return arg.slice(flagName.length + 1);
-  }
-  return undefined;
-}
-
-// Owner allowlist lives in server/ownerAllowlist.ts (Phase 7 extraction).
-const IS_PROD = process.env.NODE_ENV === 'production';
-const cliPort = Number(parseCliFlag('--port'));
-const envPort = Number(process.env.PORT);
-const nginxPort = Number(process.env.NGINX_PORT);
-const defaultAppPort = Number(process.env.DEFAULT_APP_PORT) || 3000;
-const PORT =
-  Number.isFinite(cliPort) && cliPort > 0
-    ? cliPort
-    : !IS_PROD && Number.isFinite(nginxPort) && envPort === nginxPort
-      ? defaultAppPort
-      : Number.isFinite(envPort) && envPort > 0
-        ? envPort
-        : defaultAppPort;
-const HOST = parseCliFlag('--host') || (process.env.HOST || '').trim() || '0.0.0.0';
-const RAW_HESBA_SYNC_DIR = (process.env.HESBA_SYNC_DIR || '').trim();
-const HESBA_SYNC_DIR = RAW_HESBA_SYNC_DIR
-  ? path.resolve(RAW_HESBA_SYNC_DIR)
-  : path.resolve(__dirname, '.hesba-store-sync');
-
-const AUTHORITY_CONSOLE_PATH = path.resolve(
-  __dirname,
-  'developer-vault',
-  'Hesba-Private-Authority.html'
-);
+// Server bootstrap config (flags/port/host/sync dir) lives in server/serverConfig.ts (Phase 7 extraction).
 // Owner auth (Firebase verify + requireVerifiedOwner) lives in server/ownerAuth.ts (Phase 7 extraction).
 
 // Private core template building and source-freshness inspection live in ./scripts/privateCoreBuilder.ts

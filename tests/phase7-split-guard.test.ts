@@ -470,6 +470,24 @@ expect(!serverAfterQr.includes('const qrRateLimiter = new Map'), 'old qr map rem
 expect(!serverAfterQr.includes('pruneQrRateLimiter'), 'old prune fn removed from server.ts');
 expect(serverAfterQr.includes('qrRateLimiterObj.consume(clientIp, nowMs)'), 'route consumes via the class');
 
+
+// --- Server config extraction fidelity (CLI flags + path retargeting) ---
+import { parseCliFlag as parseFlag, PORT as SERVER_PORT, HOST as SERVER_HOST, HESBA_SYNC_DIR as SYNC_DIR_VALUE, AUTHORITY_CONSOLE_PATH as AUTH_CONSOLE_PATH } from '../server/serverConfig.ts';
+expect(parseFlag('--port', ['--port', '4000']) === '4000', 'flag value after space');
+expect(parseFlag('--port', ['--port=4000']) === '4000', 'flag value after equals');
+expect(parseFlag('--port', ['--host', 'x']) === undefined, 'missing flag is undefined');
+expect(parseFlag('--port', ['--port']) === undefined, 'flag without value is undefined');
+expect(typeof SERVER_PORT === 'number' && SERVER_PORT > 0, 'port resolved positive');
+expect(typeof SERVER_HOST === 'string' && SERVER_HOST.length > 0, 'host resolved');
+expect(SYNC_DIR_VALUE.endsWith('.hesba-store-sync'), 'sync dir default suffix');
+expect(AUTH_CONSOLE_PATH.includes('developer-vault') && AUTH_CONSOLE_PATH.endsWith('Hesba-Private-Authority.html'), 'authority console path retargeted');
+const serverCfgSrc = readFileSync(join(process.cwd(), 'server/serverConfig.ts'), 'utf8');
+expect(serverCfgSrc.includes('export function parseCliFlag'), 'parseCliFlag exported');
+expect(serverCfgSrc.includes('export const PORT'), 'PORT exported');
+const serverAfterCfg = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterCfg.includes('function parseCliFlag(flagName: string): string | undefined {'), 'parseCliFlag removed from server.ts');
+expect(serverAfterCfg.includes("from './server/serverConfig.ts'"), 'server imports its config');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
