@@ -793,6 +793,23 @@ expect(posSrc31.includes("React.lazy(() => import('./pos/SalonBookingsModal')"),
 expect(posSrc31.includes('<SalonBookingsModalLazy'), 'PosView renders salon module');
 expect(posSrc31.includes('onSaveAppointments={saveSalonAppointments}'), 'save callback wired through');
 expect(posSrc31.includes("import type { SalonAppointmentRecord } from './pos/SalonBookingsModal';"), 'record type imported in PosView');
+
+// --- step 32: QR self-orders inbox extracted into pos/QrOrdersInboxModal (verbatim) ---
+const qrSrc = readFileSync(join(process.cwd(), 'src/components/pos/QrOrdersInboxModal.tsx'), 'utf8');
+expect(qrSrc.includes('export function QrOrdersInboxModal'), 'QR inbox component exported');
+expect(qrSrc.includes('طلبات QR الذاتية الواردة من العملاء'), 'QR aria-label preserved');
+expect(qrSrc.includes("updateQrSelfOrderStatus(qr.id, 'sent_to_kitchen'"), 'approve-to-kitchen status call preserved');
+expect(qrSrc.includes('onLoadQrToCart(repriced.verifiedItems, qr, qr.id)'), 'load-to-cart callback preserved');
+expect(qrSrc.includes('validateAndRepriceQrOrderItems'), 'reprice validation preserved');
+expect(qrSrc.includes('اعتماد وإرسال للمطبخ والطاولة'), 'approve button label preserved');
+expect(qrSrc.includes('فتح في الكاشير للتحصيل'), 'load button label preserved');
+expect(qrSrc.includes('if (!isQrOrdersModalOpen) return null;'), 'closed renders nothing');
+const posSrc32 = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(!posSrc32.includes('اعتماد وإرسال للمطبخ والطاولة'), 'QR inbox JSX removed from PosView');
+expect(posSrc32.includes("React.lazy(() => import('./pos/QrOrdersInboxModal')"), 'QR module lazy-loaded');
+expect(posSrc32.includes('<QrOrdersInboxModalLazy'), 'PosView renders QR module');
+expect(posSrc32.includes('onLoadQrToCart={(items, qr, qrId) => {'), 'load callback wired through');
+expect(posSrc32.includes('onQrAlert={setQrOrderAlertMessage}'), 'alert callback wired through');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
