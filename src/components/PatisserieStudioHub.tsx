@@ -370,6 +370,76 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
     );
   };
 
+  // PHASE 4: feed the GL deposit liability (2120) at the moment the deposit is collected.
+  // The stand refundable security is recorded as its OWN deposit row (never revenue), keyed by
+  // the cake id so re-runs cannot double-book. Status flows: received -> applied on delivery.
+  const recordCakeDepositInLedger = (rec: CakeReservationRecord) => {
+    if (isResetInProgress()) return;
+    const existing = readSectorScopedHubState<Array<{ id: string }>>(
+      'hisba_customer_deposits_v1',
+      businessType,
+      [],
+      salonGenderMode
+    );
+    const rows = Array.isArray(existing) ? existing : [];
+    const todayIso = new Date().toISOString().split('T')[0];
+    const additions: Array<Record<string, unknown>> = [];
+    if (rec.depositPaid > 0 && !rows.some((r) => r.id === 'dep-' + rec.id)) {
+      additions.push({
+        id: 'dep-' + rec.id,
+        reference: 'DEP-' + rec.orderCode,
+        description: 'عربون حجز تورتة ' + rec.orderCode + ' — ' + rec.customerName,
+        amount: rec.depositPaid,
+        date: todayIso,
+        status: 'received',
+      });
+    }
+    if (rec.standDepositAmount > 0 && !rows.some((r) => r.id === 'dep-stand-' + rec.id)) {
+      additions.push({
+        id: 'dep-stand-' + rec.id,
+        reference: 'DEP-STAND-' + rec.orderCode,
+        description: 'تأمين استاند مسترد حجز ' + rec.orderCode + ' — ' + rec.customerName,
+        amount: rec.standDepositAmount,
+        date: todayIso,
+        status: 'received',
+      });
+    }
+    if (additions.length === 0) return;
+    writeSectorScopedHubState(
+      'hisba_customer_deposits_v1',
+      businessType,
+      [...additions, ...rows],
+      salonGenderMode
+    );
+  };
+
+  // PHASE 4: advance a deposit row in the GL: received -> applied (delivery) or
+  // received -> refunded (stand security returned). Idempotent per transition.
+  const advanceCakeDepositInLedger = (
+    cakeId: string,
+    kind: 'cake' | 'stand',
+    nextStatus: 'applied' | 'refunded'
+  ) => {
+    if (isResetInProgress()) return;
+    const targetId = (kind === 'stand' ? 'dep-stand-' : 'dep-') + cakeId;
+    const existing = readSectorScopedHubState<Array<{ id: string; status?: string }>>(
+      'hisba_customer_deposits_v1',
+      businessType,
+      [],
+      salonGenderMode
+    );
+    const rows = Array.isArray(existing) ? existing : [];
+    const idx = rows.findIndex((r) => r.id === targetId);
+    if (idx < 0 || rows[idx].status !== 'received') return;
+    const updated = rows.map((r, i) => (i === idx ? { ...r, status: nextStatus } : r));
+    writeSectorScopedHubState(
+      'hisba_customer_deposits_v1',
+      businessType,
+      updated,
+      salonGenderMode
+    );
+  };
+
   React.useEffect(() => {
     const cakeKey = getSectorScopedHubStorageKey(
       'hisba_patisserie_cake_orders_v1',
@@ -528,6 +598,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
       status: 'in_production',
     };
     saveCakeReservations([newRec, ...cakeReservations]);
+    recordCakeDepositInLedger(newRec);
 
     if (sendToPosCart) {
       const amountToCollectNow = parsedCakeDeposit + currentStandObj.deposit;
@@ -1338,6 +1409,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                                       : x
                                   )
                                 );
+                                advanceCakeDepositInLedger(rec.id, 'cake', 'applied');
                                 showToast(`تم إدراج المتبقي (${rec.remainingBalance} ج.م) في الفاتورة`);
                               }}
                               className="h-8 px-3 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
@@ -1355,6 +1427,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                                     x.id === rec.id ? { ...x, standReturned: true } : x
                                   )
                                 );
+                                advanceCakeDepositInLedger(rec.id, 'stand', 'refunded');
                                 showToast(
                                   `تم استلام (${rec.standName}) سليم ورد مبلغ التأمين (${rec.standDepositAmount} ج.م) من حساب الأمانات`
                                 );

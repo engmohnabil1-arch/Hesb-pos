@@ -411,6 +411,96 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     );
   };
 
+  // PHASE 4: collect prepaid memberships as deferred revenue (2130) in the GL.
+  // Recognition is straight-line by elapsed days between start/end (clamped), and the
+  // row id is memberId + startDate so create/renew can never double-book the same period.
+  const recordDeferredSubscription = (member: GymMemberSubscription) => {
+    if (isResetInProgress()) return;
+    const totalAmount = Math.max(0, Number(member.pricePaid) || 0);
+    if (totalAmount <= 0) return;
+    const startMs = Date.parse(member.startDate + 'T00:00:00');
+    const endMs = Date.parse(member.endDate + 'T23:59:59');
+    const nowMs = Date.now();
+    const spanMs = Math.max(1, endMs - startMs);
+    const elapsedRatio = Math.min(1, Math.max(0, (nowMs - startMs) / spanMs));
+    const recognizedAmount = Math.round(totalAmount * elapsedRatio * 100) / 100;
+    const rowId = 'sub-' + member.id + '-' + member.startDate;
+    void rowId;
+    const existing = readSectorScopedHubState<Array<{ id: string }>>(
+      'hisba_deferred_subscriptions_v1',
+      businessType,
+      [],
+      salonGenderMode
+    );
+    const rows = Array.isArray(existing) ? existing : [];
+    if (rows.some((r) => r.id === rowId)) return;
+    writeSectorScopedHubState(
+      'hisba_deferred_subscriptions_v1',
+      businessType,
+      [
+        {
+          id: rowId,
+          reference: 'SUB-' + member.memberCode,
+          description: member.planName + ' — ' + member.name + ' (' + member.memberCode + ')',
+          totalAmount,
+          recognizedAmount,
+          date: member.startDate,
+        },
+        ...rows,
+      ],
+      salonGenderMode
+    );
+  };
+
+  // PHASE 4: book the stylist commission as expense 6950 vs payable 2140 at session time.
+  // The id hashes specialist + chair + service + price + minute so repeated clicks on the
+  // same session cannot double-book, while a genuinely new session minutes later still can.
+  const recordSalonServiceCommission = (params: {
+    stylistName: string;
+    chair: string;
+    serviceName: string;
+    servicePrice: number;
+    commissionPct: number;
+    commissionAmount: number;
+    customerName?: string;
+  }) => {
+    if (isResetInProgress()) return;
+    const amount = Math.max(0, Math.round(Number(params.commissionAmount) || 0));
+    if (amount <= 0) return;
+    const now = new Date();
+    const minuteKey = now.toISOString().slice(0, 16);
+    const seed = [params.stylistName, params.chair, params.serviceName, String(params.servicePrice), minuteKey].join('|');
+    let hash = 0;
+    for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+    const rowId = 'com-salon-' + hash.toString(36);
+    const existing = readSectorScopedHubState<Array<{ id: string }>>(
+      'hisba_service_commissions_v1',
+      businessType,
+      [],
+      salonGenderMode
+    );
+    const rows = Array.isArray(existing) ? existing : [];
+    if (rows.some((r) => r.id === rowId)) return;
+    writeSectorScopedHubState(
+      'hisba_service_commissions_v1',
+      businessType,
+      [
+        {
+          id: rowId,
+          reference: 'COM-' + params.stylistName + '-' + hash.toString(36).toUpperCase(),
+          description:
+            'عمولة مختص ' + params.stylistName + ' (' + params.chair + ') — ' + params.serviceName +
+            ' (' + params.commissionPct + '% من ' + params.servicePrice + ' ج.م)' +
+            (params.customerName ? ' — عميل: ' + params.customerName : ''),
+          amount,
+          date: now.toISOString().split('T')[0],
+        },
+        ...rows,
+      ],
+      salonGenderMode
+    );
+  };
+
   // Gym Modal & Gate States
   const [isRadarModalOpen, setIsRadarModalOpen] = useState(false);
   const [isNewMemberModalOpen, setIsNewMemberModalOpen] = useState(false);
@@ -1266,6 +1356,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
         : m
     );
     saveMembers(next);
+    recordDeferredSubscription({ ...member, startDate: newStart, endDate: newEnd, pricePaid: price });
 
     onAddQuickItemToCart({
       nameAr: `${planTitle} — ${member.name} (${member.memberCode})`,
@@ -1319,6 +1410,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
     };
 
     saveMembers([created, ...members]);
+    recordDeferredSubscription(created);
 
     onAddQuickItemToCart({
       nameAr: `${planTitle} — ${created.name} (${created.memberCode})`,
@@ -2625,6 +2717,15 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
                       notes: `تنفيذ: ${salonStylistName} (${salonChairNumber}) | عمولة المختص ${salonCommissionPct}% (${stylistCommissionVal} ج.م)`,
                       customerName: salonCustomerName.trim() || undefined,
                       customerPhone: salonCustomerPhone.trim() || undefined,
+                    });
+                    recordSalonServiceCommission({
+                      stylistName: salonStylistName,
+                      chair: salonChairNumber,
+                      serviceName: salonServiceName,
+                      servicePrice: sPrice,
+                      commissionPct: salonCommissionPct,
+                      commissionAmount: stylistCommissionVal,
+                      customerName: salonCustomerName.trim() || undefined,
                     });
                   }}
                   className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"
