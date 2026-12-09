@@ -604,6 +604,50 @@ expect(!serverAfterEinv.includes("app.post('/api/einvoice/zatca/submit'"), 'zatc
 expect(serverAfterEinv.includes('registerEinvoiceRoutes(app);'), 'server registers einvoice module');
 expect(serverAfterEinv.includes("from './server/einvoiceRoutes.ts'"), 'server imports einvoice module');
 
+
+// --- WhatsApp + AgentMail routes extraction fidelity (health + validation rejects) ---
+import { registerWhatsappRoutes } from '../server/whatsappRoutes.ts';
+import { registerAgentMailRoutes } from '../server/agentMailRoutes.ts';
+expect(typeof registerWhatsappRoutes === 'function' && typeof registerAgentMailRoutes === 'function', 'route registrars are functions');
+type CapRoute = { method: string; path: string; handler: (req: never, res: never) => unknown };
+const passThrough = (_req: never, _res: never, next: () => void) => next();
+const captureApp = () => { const routes: CapRoute[] = []; const app = { get(path: string, ...h: unknown[]) { routes.push({ method: 'GET', path, handler: h[h.length - 1] as never }); }, post(path: string, ...h: unknown[]) { routes.push({ method: 'POST', path, handler: h[h.length - 1] as never }); } }; return { app: app as never, routes }; };
+type SimpleRes = { statusCode: number; body: Record<string, unknown> | null; query: Record<string, unknown>; status: (c: number) => SimpleRes; json: (b: never) => SimpleRes };
+const makeSimpleRes = (): SimpleRes => { const r: SimpleRes = { statusCode: 0, body: null, query: {}, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b as never; return this; } }; return r; };
+const waCap = captureApp();
+const tmpWaDir = mkdtempSync(join(tmpdir(), 'hesb-wa-routes-'));
+registerWhatsappRoutes(waCap.app, { syncDir: tmpWaDir, requireVerifiedOwner: passThrough as never });
+expect(waCap.routes.length === 3, 'whatsapp registers 3 routes');
+const waHealthRes = makeSimpleRes();
+await waCap.routes[0].handler({ query: {} } as never, waHealthRes as never);
+expect(waHealthRes.body?.ok === true && typeof waHealthRes.body?.pending === 'number', 'whatsapp health shape (provider optional)');
+const waBadPhoneRes = makeSimpleRes();
+await waCap.routes[2].handler({ body: { to: '123', body: 'مرحبا' } } as never, waBadPhoneRes as never);
+expect(waBadPhoneRes.statusCode === 400 && waBadPhoneRes.body?.code === 'INVALID_PHONE', 'whatsapp bad phone rejected 400');
+const waEmptyRes = makeSimpleRes();
+await waCap.routes[2].handler({ body: { to: '+201012345678' } } as never, waEmptyRes as never);
+expect(waEmptyRes.statusCode === 400 && waEmptyRes.body?.code === 'EMPTY_MESSAGE', 'whatsapp empty message rejected 400');
+rmSync(tmpWaDir, { recursive: true, force: true });
+const mailCap = captureApp();
+const neverLimit = (_req: never, _res: never, next: () => void) => next();
+registerAgentMailRoutes(mailCap.app, { requireVerifiedOwner: passThrough as never, rateLimitAgentMailSend: neverLimit as never });
+expect(mailCap.routes.length === 3, 'agentmail registers 3 routes');
+const mailHealthRes = makeSimpleRes();
+await mailCap.routes[0].handler({} as never, mailHealthRes as never);
+expect(mailHealthRes.body?.ok === true && typeof mailHealthRes.body?.agentMailConfigured === 'boolean' && typeof mailHealthRes.body?.webhookConfigured === 'boolean', 'agentmail health shape');
+const mailSrc = readFileSync(join(process.cwd(), 'server/agentMailRoutes.ts'), 'utf8');
+expect(mailSrc.includes('export function registerAgentMailRoutes'), 'mail registrar exported');
+expect(mailSrc.includes('EMPTY_MESSAGE'), 'mail empty-message validation preserved');
+const waSrc = readFileSync(join(process.cwd(), 'server/whatsappRoutes.ts'), 'utf8');
+expect(waSrc.includes('export function registerWhatsappRoutes'), 'whatsapp registrar exported');
+expect(waSrc.includes('awaiting_provider'), 'awaiting_provider honesty preserved');
+const serverAfterWaMail = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterWaMail.includes("app.get('/api/whatsapp/health'"), 'whatsapp routes removed from server.ts');
+expect(!serverAfterWaMail.includes("app.get('/api/agentmail/health'"), 'agentmail routes removed from server.ts');
+expect(serverAfterWaMail.includes('registerWhatsappRoutes(app,'), 'server registers whatsapp module');
+expect(serverAfterWaMail.includes('registerAgentMailRoutes(app,'), 'server registers agentmail module');
+expect(serverAfterWaMail.includes('const roomStore = new StoreSyncRoomStore'), 'room store wiring intact in server.ts');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);

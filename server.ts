@@ -44,6 +44,8 @@ import { PORT, HOST, IS_PROD, HESBA_SYNC_DIR, AUTHORITY_CONSOLE_PATH } from './s
 import { isAllowedAppCorsOrigin, createRequireDeviceOrOwner } from './server/corsAndDeviceGate.ts';
 import { handleMenuImagesParse } from './server/menuImagesParse.ts';
 import { registerEinvoiceRoutes } from './server/einvoiceRoutes.ts';
+import { registerWhatsappRoutes } from './server/whatsappRoutes.ts';
+import { registerAgentMailRoutes } from './server/agentMailRoutes.ts';
 import { verifyOwnerFirebaseIdToken, hasVerifiedOwnerToken, requireVerifiedOwner } from './server/ownerAuth.ts';
 import type { VerifiedOwnerUser } from './server/ownerAuth.ts';
 import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from './server/signingKeyResolver.ts';
@@ -757,121 +759,8 @@ async function startServer() {
 
   // =========================================================================
   // 3.5 WHATSAPP OUTBOUND QUEUE (phase 5) — owner-gated, provider-optional
-  const whatsappQueue = new WhatsappQueueStore(HESBA_SYNC_DIR);
-  const rateLimitWhatsappSend = createSlidingWindowRateLimiter({
-    windowMs: 60 * 60 * 1000,
-    maxRequests: 60,
-    keyForRequest: (req) => requestIp(req),
-    errorMessage: 'تم تجاوز الحد المسموح لإرسال رسائل واتساب مؤقتاً. انتظر وحاول مجدداً.',
-  });
-
-  app.get('/api/whatsapp/health', (_req: Request, res: Response) => {
-    res.json({
-      ok: true,
-      providerConfigured: whatsappProviderConfigured(),
-      pending: whatsappQueue.list(500).filter((m) => m.status === 'queued' || m.status === 'awaiting_provider').length,
-    });
-  });
-
-  app.get('/api/whatsapp/queue', requireVerifiedOwner, (req: Request, res: Response) => {
-    const limit = Number(req.query.limit || 100);
-    res.json({ ok: true, messages: whatsappQueue.list(Number.isFinite(limit) ? limit : 100) });
-  });
-
-  app.post('/api/whatsapp/send', requireVerifiedOwner, rateLimitWhatsappSend, async (req: Request, res: Response) => {
-    const to = normalizeE164(String(req.body?.to || ''));
-    const body = String(req.body?.body || req.body?.message || '').trim();
-    const templateName = String(req.body?.templateName || '').trim().slice(0, 80) || undefined;
-    if (!isValidE164(to)) {
-      res.status(400).json({ ok: false, code: 'INVALID_PHONE', error: 'رقم الهاتف غير صالح (يجب أن يكون بصيغة دولية).' });
-      return;
-    }
-    if (!body && !templateName) {
-      res.status(400).json({ ok: false, code: 'EMPTY_MESSAGE', error: 'نص الرسالة فارغ.' });
-      return;
-    }
-    const msg = whatsappQueue.enqueue({ to, body, templateName });
-    const sent = await whatsappQueue.processPending().catch(() => 0);
-    res.json({
-      ok: true,
-      id: msg.id,
-      status: msg.status,
-      providerConfigured: whatsappProviderConfigured(),
-      attemptedNow: sent > 0,
-    });
-  });
-
-  // =========================================================================
-  // 3.4 AGENT MAILBOX (AgentMail) — agent inbox, outbound mail, signed replies
-  // =========================================================================
-  app.get('/api/agentmail/health', (_req: Request, res: Response) => {
-    res.json({
-      ok: true,
-      agentMailConfigured: isAgentMailConfigured(),
-      webhookConfigured: isAgentMailWebhookConfigured(),
-    });
-  });
-
-  app.get('/api/agentmail/inbox', requireVerifiedOwner, async (_req: Request, res: Response) => {
-    if (!isAgentMailConfigured()) {
-      res.status(503).json({
-        ok: false,
-        code: 'AGENTMAIL_KEY_MISSING',
-        error:
-          'مفتاح AGENTMAIL_API_KEY غير مهيأ في متغيرات الخادم (Settings > Secrets). أضفه ثم أعد المحاولة.',
-      });
-      return;
-    }
-    try {
-      const inbox = await ensureAgentMailInbox();
-      res.json({ ok: true, inboxId: inbox.inboxId, email: inbox.email });
-    } catch (err) {
-      console.error('[Hesba AgentMail] inbox lookup failed:', err);
-      res.status(502).json({
-        ok: false,
-        code: 'AGENTMAIL_INBOX_FAILED',
-        error: 'تعذر الوصول إلى صندوق بريد الوكيل. راجع المفتاح ثم أعد المحاولة.',
-      });
-    }
-  });
-
-  app.post('/api/agentmail/send', requireVerifiedOwner, rateLimitAgentMailSend, async (req: Request, res: Response) => {
-    if (!isAgentMailConfigured()) {
-      res.status(503).json({
-        ok: false,
-        code: 'AGENTMAIL_KEY_MISSING',
-        error:
-          'مفتاح AGENTMAIL_API_KEY غير مهيأ في متغيرات الخادم (Settings > Secrets). أضفه ثم أعد المحاولة.',
-      });
-      return;
-    }
-    const to = String(req.body?.to || '').trim();
-    const subject = String(req.body?.subject || '').trim();
-    const text = String(req.body?.text || '').trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
-      res.status(400).json({ ok: false, code: 'INVALID_RECIPIENT', error: 'بريد المستلم غير صالح.' });
-      return;
-    }
-    if (!subject || !text) {
-      res.status(400).json({
-        ok: false,
-        code: 'EMPTY_MESSAGE',
-        error: 'يجب إدخال موضوع الرسالة ونصها.',
-      });
-      return;
-    }
-    try {
-      const sent = await sendAgentMail({ to, subject, text });
-      res.json({ ok: true, ...sent });
-    } catch (err) {
-      console.error('[Hesba AgentMail] send failed:', err);
-      res.status(502).json({
-        ok: false,
-        code: 'AGENTMAIL_SEND_FAILED',
-        error: 'تعذر إرسال الرسالة من صندوق بريد الوكيل. راجع إعدادات AgentMail ثم أعد المحاولة.',
-      });
-    }
-  });
+  registerWhatsappRoutes(app, { syncDir: HESBA_SYNC_DIR, requireVerifiedOwner });
+  registerAgentMailRoutes(app, { requireVerifiedOwner, rateLimitAgentMailSend });
 
   // =========================================================================
   // 3.5 ONLINE WEB APP STORE SYNC (Cashier <-> Admin <-> KDS without Google Email)
@@ -886,47 +775,6 @@ async function startServer() {
   const formatConnectedDevicesList = (room: StoredSyncRoom) => roomStore.formatConnectedDevicesList(room);
   const sseRoomSubscribers = new Map<string, Set<Response>>();
 
-  app.use('/api/store-sync', (req: Request, res: Response, next: NextFunction) => {
-    const origin = req.get('origin');
-    res.setHeader('Vary', 'Origin');
-    res.setHeader('Cache-Control', 'no-store');
-    // SECURITY (audit S-05): a request without an Origin header is not a browser page — it is a
-    // script, a proxy, or another server. It used to be trusted implicitly, so any process that
-    // could reach the port could read and overwrite a store's sync room. Same-origin navigations
-    // do not need this route, so a desktop/synthetic client must now identify a private-LAN or
-    // loopback host explicitly; anything else is refused before any handler runs.
-    if (!origin) {
-      const reqHost = String(req.get('x-forwarded-host') || req.get('host') || '')
-        .trim()
-        .toLowerCase();
-      const hostOnly = reqHost.replace(/:\d{1,5}$/, '').replace(/^\[|\]$/g, '');
-      const isLoopbackHost =
-        hostOnly === 'localhost' || hostOnly === '127.0.0.1' || hostOnly === '::1';
-      const isPrivateHost = net.isIPv4(hostOnly)
-        ? isPrivateRfc1918Ipv4(hostOnly.split('.').map((o) => Number(o)))
-        : false;
-      if (!isLoopbackHost && !isPrivateHost) {
-        res.status(403).json({ ok: false, error: 'Store sync requires an identified client origin' });
-        return;
-      }
-    }
-    if (origin && isAllowedAppCorsOrigin(origin, req)) {
-      res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      res.setHeader(
-        'Access-Control-Allow-Headers',
-        'Content-Type, Authorization, x-hesba-sync-token'
-      );
-    } else if (origin) {
-      res.status(403).json({ ok: false, error: 'Cross-origin store sync denied' });
-      return;
-    }
-    if (req.method === 'OPTIONS') {
-      res.status(204).end();
-      return;
-    }
-    next();
-  });
 
   const syncPinFailures = new Map<string, { count: number; lockUntilMs: number }>();
   const SYNC_PIN_MAX_FAILURES = 5;
