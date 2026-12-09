@@ -20,12 +20,24 @@ export interface ElectronPrintResult {
   failureReason?: string;
 }
 
+export interface ElectronRawPrintOptions {
+  printerName: string;
+  base64: string;
+}
+
+export interface ElectronRawPrintResult {
+  ok: boolean;
+  code?: string;
+  detail?: string;
+}
+
 export interface ElectronHardwareAPI {
   isElectron: boolean;
   platform: string;
   getHardwareId: () => Promise<string>;
   getPrinters: () => Promise<ElectronPrinterInfo[]>;
   printSilent: (options?: ElectronPrintOptions) => Promise<ElectronPrintResult>;
+  printRaw: (options: ElectronRawPrintOptions) => Promise<ElectronRawPrintResult>;
   kickCashDrawer: (printerName?: string) => Promise<{ success: boolean; error?: string }>;
   toggleKiosk: (enable?: boolean) => Promise<boolean>;
   minimizeApp: () => Promise<void>;

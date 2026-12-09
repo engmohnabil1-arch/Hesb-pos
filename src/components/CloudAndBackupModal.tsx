@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import PrinterLabPanel from './PrinterLabPanel';
 import {
   Cloud,
   CheckCircle2,
@@ -1819,6 +1820,7 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
 
           {activeTab === 'printer' && (
             <div className="space-y-4">
+              <PrinterLabPanel />
               <div className="rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-5 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>

@@ -26,7 +26,7 @@ export function registerFrontendServing(
   const injectPublicKeyIntoHtml = deps.injectPublicKeyIntoHtml;
 
 // 4. FRONTEND STATIC / VITE MIDDLEWARE
-let activeViteServer: Awaited<ReturnType<typeof createViteServer>> | null = null;
+let activeViteServer: import('vite').ViteDevServer | null = null;
 if (!IS_PROD) {
   const vitePromise = loadVite()
     .then(({ createServer }) =>

@@ -1167,6 +1167,27 @@ export async function sendToUsbPrinterViaBridge(
   fallbackText = ''
 ): Promise<{ ok: boolean; printerName?: string; error?: string }> {
   const b64 = uint8ToBase64(bytes);
+
+  // Desktop shell: hand the bytes to the Windows spooler directly (electron/main.cjs). This is
+  // the path that opens the cash drawer and prints the Arabic receipt as an image even when no
+  // local print bridge is running — which is the normal case for a shop that installed the exe.
+  const electronBridge = typeof window !== 'undefined' ? window.electronAPI : undefined;
+  if (electronBridge && typeof electronBridge.printRaw === 'function') {
+    try {
+      const rawResult = await electronBridge.printRaw({
+        printerName: preferredPrinterName || '',
+        base64: b64,
+      });
+      if (rawResult && rawResult.ok) {
+        lastBridgeAuthError = false;
+        return { ok: true, printerName: preferredPrinterName || 'Windows Printer' };
+      }
+      if (rawResult && rawResult.code && rawResult.code !== 'PRINTER_NAME_REQUIRED') {
+        return { ok: false, error: rawResult.code };
+      }
+    } catch {}
+  }
+
   const bridgePort = getActiveBridgePort();
   try {
     const ctrl = new AbortController();

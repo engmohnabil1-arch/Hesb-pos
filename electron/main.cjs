@@ -53,12 +53,14 @@ function logLine(text) {
   }
 }
 
+function unpackedRoot() {
+  // electron-dist is unpacked from the asar so native helpers can read it from disk.
+  if (IS_PACKAGED) return path.join(process.resourcesPath, 'app.asar.unpacked');
+  return path.join(__dirname, '..');
+}
+
 function resolveServerEntry() {
-  if (IS_PACKAGED) {
-    // electron-dist is unpacked from the asar so the child process can read it directly.
-    return path.join(process.resourcesPath, 'app.asar.unpacked', 'electron-dist', 'server.mjs');
-  }
-  return path.join(__dirname, '..', 'electron-dist', 'server.mjs');
+  return path.join(unpackedRoot(), 'electron-dist', 'server.mjs');
 }
 
 function pickFreePort() {
@@ -354,6 +356,90 @@ function printHtml({ html, printerName, silent = true, printBackground = true, c
   });
 }
 
+function sendRawToPrinter(options) {
+  // Raw bytes straight to a Windows printer queue. This is the only path that can open a cash
+  // drawer reliably (it needs an ESC/POS pulse) and the only path that prints the Arabic receipt
+  // as an image on printers with no Arabic code page.
+  return new Promise(async (resolve) => {
+    let tempFile = '';
+    const cleanup = () => {
+      if (!tempFile) return;
+      try {
+        fs.unlinkSync(tempFile);
+      } catch {
+        /* the spooler may still hold it; leaving a temp file is harmless */
+      }
+    };
+
+    try {
+      let printerName = String(options && options.printerName ? options.printerName : '').trim();
+      const buffer = Buffer.from(String((options && options.base64) || ''), 'base64');
+      if (!printerName) {
+        // No printer chosen: fall back to the Windows default queue, the same one the user would
+        // pick in any other application.
+        const window = BrowserWindow.getAllWindows()[0];
+        const known = window ? window.webContents.getPrintersAsync() : Promise.resolve([]);
+        const printers = known && typeof known.then === 'function' ? await known : [];
+        const preferred = printers.find((item) => item.isDefault) || printers[0];
+        printerName = preferred ? String(preferred.name || '').trim() : '';
+      }
+      if (!printerName) {
+        resolve({ ok: false, code: 'PRINTER_NAME_REQUIRED' });
+        return;
+      }
+      if (!buffer.length) {
+        resolve({ ok: false, code: 'PAYLOAD_EMPTY' });
+        return;
+      }
+      if (buffer.length > 512 * 1024) {
+        resolve({ ok: false, code: 'PAYLOAD_TOO_LARGE' });
+        return;
+      }
+      const script = path.join(unpackedRoot(), 'electron-dist', 'raw-print.ps1');
+      if (!fs.existsSync(script)) {
+        resolve({ ok: false, code: 'RAW_HELPER_MISSING' });
+        return;
+      }
+
+      tempFile = path.join(app.getPath('temp'), `hesba-raw-${Date.now()}-${crypto.randomBytes(4).toString('hex')}.bin`);
+      fs.writeFileSync(tempFile, buffer);
+
+      const child = spawn(
+        'powershell.exe',
+        [
+          '-NoProfile',
+          '-NonInteractive',
+          '-ExecutionPolicy',
+          'Bypass',
+          '-File',
+          script,
+          '-PrinterName',
+          printerName,
+          '-PayloadPath',
+          tempFile,
+        ],
+        { windowsHide: true }
+      );
+      let stderr = '';
+      child.stderr.on('data', (chunk) => {
+        stderr += String(chunk);
+      });
+      child.on('error', (err) => {
+        cleanup();
+        resolve({ ok: false, code: 'RAW_HELPER_START_FAILED', detail: String(err.message || err) });
+      });
+      child.on('exit', (code) => {
+        cleanup();
+        if (code === 0) resolve({ ok: true, code: 'SENT' });
+        else resolve({ ok: false, code: 'RAW_PRINT_FAILED', detail: stderr.trim().slice(0, 400) });
+      });
+    } catch (err) {
+      cleanup();
+      resolve({ ok: false, code: 'RAW_PRINT_EXCEPTION', detail: String(err && err.message ? err.message : err) });
+    }
+  });
+}
+
 function registerIpc(hardwareToken) {
   ipcMain.on('hesba:hw-token', (event) => {
     event.returnValue = hardwareToken;
@@ -374,6 +460,8 @@ function registerIpc(hardwareToken) {
   });
 
   ipcMain.handle('hesba:print', async (_event, options) => printHtml(options || {}));
+
+  ipcMain.handle('hesba:print-raw', async (_event, options) => sendRawToPrinter(options || {}));
 
   ipcMain.handle('hesba:drawer', async (_event, printerName) => {
     // Best effort: a bare driver print to the receipt printer is what actually opens most cash

@@ -45,7 +45,7 @@ import { handleMenuImagesParse } from './server/menuImagesParse.ts';
 import { registerEinvoiceRoutes } from './server/einvoiceRoutes.ts';
 import { registerWhatsappRoutes } from './server/whatsappRoutes.ts';
 import { registerAgentMailRoutes } from './server/agentMailRoutes.ts';
-import { registerHardwareRoutes } from './server/hardwareRoutes.ts';
+import { registerHardwareRoutes, registerPrinterLabRoutes } from './server/hardwareRoutes.ts';
 import { registerStoreSyncRoutes } from './server/storeSyncRoutes.ts';
 import { registerSaasRoutes } from './server/saasRoutes.ts';
 import { registerVaultRoutes } from './server/vaultRoutes.ts';
@@ -221,6 +221,8 @@ async function startServer() {
 
   // Hardware LAN routes (print/biometric/gate + token guard) live in server/hardwareRoutes.ts (Phase 7 extraction).
   registerHardwareRoutes(app, { hardwareToken: LOCAL_HARDWARE_TOKEN, isAllowedAppCorsOrigin });
+  // Printer Lab discovery/diagnostics run behind the same hardware gate mounted above.
+  registerPrinterLabRoutes(app);
 
 
   // Signing-key resolution lives in server/signingKeyResolver.ts (Phase 7 extraction).

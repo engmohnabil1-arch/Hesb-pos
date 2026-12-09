@@ -191,3 +191,93 @@ export function registerHardwareRoutes(
     }
   });
 }
+
+// PRINTER LAB (packaging phase): a shop owner rarely knows their printer's IP address, and a
+// failed print with no explanation is the most common support call. These two helpers let the
+// UI discover a printer on the shop's own subnet and explain a failure, without turning the
+// endpoint into a general purpose port scanner: only private ranges, only the raw-print ports,
+// and a hard cap on how many hosts can be probed.
+const PRINTER_LAB_PORTS = [9100, 9101, 9102, 631, 515];
+const PRINTER_LAB_MAX_HOSTS = 254;
+const PRINTER_LAB_CONCURRENCY = 48;
+
+export function parsePrivateSubnetPrefix(raw: unknown): string | null {
+  const text = String(raw ?? '').trim();
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text);
+  if (!match) return null;
+  const a = Number(match[1]);
+  const b = Number(match[2]);
+  const c = Number(match[3]);
+  if (![a, b, c].every((n) => Number.isInteger(n) && n >= 0 && n <= 255)) return null;
+  if (a === 10) return `${a}.${b}.${c}`;
+  if (a === 192 && b === 168) return `${a}.${b}.${c}`;
+  if (a === 172 && b >= 16 && b <= 31) return `${a}.${b}.${c}`;
+  if (a === 169 && b === 254) return `${a}.${b}.${c}`;
+  return null;
+}
+
+function probeTcpOnce(ip: string, port: number, timeoutMs: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    let settled = false;
+    const finish = (value: boolean) => {
+      if (settled) return;
+      settled = true;
+      try {
+        socket.destroy();
+      } catch {}
+      resolve(value);
+    };
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+    try {
+      socket.connect(port, ip);
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+export function registerPrinterLabRoutes(app: Express) {
+  app.post('/api/hardware/probe', async (req: Request, res: Response) => {
+    const target = validateHardwareLanTarget(req.body?.ip, req.body?.port ?? 9100, 9100, PRINTER_LAB_PORTS);
+    if (!target.ok) {
+      res.status(400).json({ ok: false, code: 'INVALID_TARGET', error: target.error });
+      return;
+    }
+    const reachable = await probeTcpOnce(target.ip, target.port, 1200);
+    res.status(200).json({
+      ok: reachable,
+      ip: target.ip,
+      port: target.port,
+      code: reachable ? 'REACHABLE' : 'UNREACHABLE',
+    });
+  });
+
+  app.post('/api/hardware/scan', async (req: Request, res: Response) => {
+    const prefix = parsePrivateSubnetPrefix(req.body?.subnet);
+    const port = Number(req.body?.port ?? 9100);
+    if (!prefix || !PRINTER_LAB_PORTS.includes(port)) {
+      res.status(400).json({ ok: false, code: 'INVALID_SUBNET', error: 'Private subnet and printer port required' });
+      return;
+    }
+    const hosts = Array.from({ length: PRINTER_LAB_MAX_HOSTS }, (_, index) => `${prefix}.${index + 1}`);
+    const found: string[] = [];
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < hosts.length) {
+        const ip = hosts[cursor];
+        cursor += 1;
+        if (await probeTcpOnce(ip, port, 320)) found.push(ip);
+      }
+    };
+    await Promise.all(Array.from({ length: PRINTER_LAB_CONCURRENCY }, worker));
+    found.sort((a, b) => {
+      const tail = (ip: string) => Number(ip.split('.').pop());
+      return tail(a) - tail(b);
+    });
+    res.status(200).json({ ok: true, port, subnet: prefix, hosts: found });
+  });
+}

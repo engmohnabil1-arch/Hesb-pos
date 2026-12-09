@@ -58,6 +58,9 @@ if (!fs.existsSync(path.join(DIST, 'index.html'))) {
 }
 
 copyDir(DIST, path.join(OUT, 'dist'));
+// The raw-print helper runs outside the asar, so it ships next to the server bundle.
+fs.copyFileSync(path.join(ROOT, 'electron', 'raw-print.ps1'), path.join(OUT, 'raw-print.ps1'));
+
 for (const file of ['index.html', 'app.html', 'erp-core.html', 'owner-drive-sync.html']) {
   const src = path.join(ROOT, file);
   if (fs.existsSync(src)) fs.copyFileSync(src, path.join(OUT, file));

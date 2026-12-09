@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getHardwareId: () => invoke('hesba:hardware-id'),
   getPrinters: () => invoke('hesba:printers'),
   printSilent: (options) => invoke('hesba:print', options),
+  printRaw: (options) => invoke('hesba:print-raw', options),
   kickCashDrawer: (printerName) => invoke('hesba:drawer', printerName),
   toggleKiosk: (enable) => invoke('hesba:kiosk', enable),
   minimizeApp: () => invoke('hesba:window', 'minimize'),
