@@ -70,52 +70,13 @@ import {
 } from '../utils/sectorHubSync';
 import { INITIAL_PERFUME_OIL_DRUMS, INITIAL_GYM_MEMBERS, calculateMemberDaysRemaining, getRelativeDateIso } from './sectorHubSeedData';
 import type { PerfumeRawOilDrum } from './sectorHubSeedData';
+import { playGateTone } from './gateTone';
 
 const GYM_MEMBERS_STORAGE_KEY = 'hisba_gym_members_v1';
 const PERFUME_FORMULAS_STORAGE_KEY = 'hisba_perfume_formulas_v1';
 const PERFUME_OIL_DRUMS_STORAGE_KEY = 'hisba_perfume_oil_drums_v1';
 const PRODUCE_SPOILAGE_STORAGE_KEY = 'hisba_produce_spoilage_v1';
 const SALON_HUB_APPOINTMENTS_KEY = 'hisba_salon_appointments_hub_v1';
-
-// Web Audio synthesized gate tones (Green Beep, Yellow Alert, Red Buzzer)
-function playGateTone(type: 'green' | 'yellow' | 'red') {
-  try {
-    const AudioCtx =
-      window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-
-    if (type === 'green') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(880, ctx.currentTime);
-      osc.frequency.setValueAtTime(1174, ctx.currentTime + 0.1);
-      gain.gain.setValueAtTime(0.18, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.32);
-    } else if (type === 'yellow') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(587, ctx.currentTime);
-      osc.frequency.setValueAtTime(440, ctx.currentTime + 0.15);
-      gain.gain.setValueAtTime(0.22, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.42);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.42);
-    } else {
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(220, ctx.currentTime);
-      osc.frequency.setValueAtTime(165, ctx.currentTime + 0.18);
-      gain.gain.setValueAtTime(0.24, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.48);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.48);
-    }
-  } catch (_e) {}
-}
 
 export { INITIAL_PERFUME_OIL_DRUMS, INITIAL_GYM_MEMBERS, calculateMemberDaysRemaining } from './sectorHubSeedData';
 export type { PerfumeRawOilDrum } from './sectorHubSeedData';
