@@ -756,6 +756,25 @@ expect(!appAfterBanner.includes('طلب جاهز للاستلام'), 'banner JSX
 expect(appAfterBanner.includes('<KdsReadyBanner'), 'App renders banner component');
 expect(appAfterBanner.includes("handleUpdateKdsStatus(ticketId, 'delivered')"), 'delivered wiring identical in App');
 expect(appAfterBanner.includes('setKdsReadyBannerTicket(null)'), 'banner state stays in App');
+
+// --- step 30: drawer payout modal extracted into pos/DrawerPayoutModal (verbatim) ---
+const payoutSrc = readFileSync(join(process.cwd(), 'src/components/pos/DrawerPayoutModal.tsx'), 'utf8');
+expect(payoutSrc.includes('export function DrawerPayoutModal'), 'payout component exported');
+expect(payoutSrc.includes('مصروفات الدرج اليومية وتصحيح المبالغ المسجلة'), 'payout aria-label preserved');
+expect(payoutSrc.includes('تأكيد الصرف وخصمه من الدرج'), 'payout submit label preserved');
+expect(payoutSrc.includes("setPayoutError('يرجى كتابة بيان المصروف ومبلغ صحيح أكبر من صفر')"), 'payout validation error preserved');
+expect(payoutSrc.includes("verifyPinInput(payoutPin, adminPin, 'admin')"), 'payout PIN check preserved');
+expect(payoutSrc.includes('onEditDrawerPayout('), 'edit callback invocation preserved');
+expect(payoutSrc.includes('onDeleteDrawerPayout('), 'delete callback invocation preserved');
+expect(payoutSrc.includes('if (!isPayoutModalOpen) return null;'), 'closed renders nothing');
+expect(payoutSrc.includes('useEffect'), 'open-error reset effect present');
+const posSrc = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(!posSrc.includes('تأكيد الصرف وخصمه من الدرج'), 'payout JSX removed from PosView');
+expect(!posSrc.includes('const handlePayoutSubmit'), 'payout handler removed from PosView');
+expect(posSrc.includes("React.lazy(() => import('./pos/DrawerPayoutModal')"), 'payout module lazy-loaded');
+expect(posSrc.includes('<DrawerPayoutModalLazy'), 'PosView renders payout module');
+expect(posSrc.includes('const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);'), 'open state stays in PosView');
+expect(posSrc.includes('onEditDrawerPayout={onEditDrawerPayout}'), 'edit callback wired through');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
