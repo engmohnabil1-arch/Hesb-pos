@@ -71,6 +71,9 @@ const SOURCE_LABELS: Record<JournalEntry['sourceType'], string> = {
   wholesale_collection: 'تحصيل عميل آجل/جملة',
   wastage_voucher: 'إذن هالك مخزني',
   z_report_shift: 'تقفيل وردية Z-Report',
+  customer_deposit: 'عربون عميل (التزام)',
+  deferred_revenue: 'إيراد اشتراك مؤجل',
+  service_commission: 'عمولة مختص مستحقة',
   manual_journal: 'قيد تسوية يدوي',
 };
 

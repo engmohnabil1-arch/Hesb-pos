@@ -68,6 +68,9 @@ export type JournalSourceType =
   | 'wholesale_collection'
   | 'wastage_voucher'
   | 'z_report_shift'
+  | 'customer_deposit'
+  | 'deferred_revenue'
+  | 'service_commission'
   | 'manual_journal';
 
 export interface JournalEntry {
@@ -199,6 +202,34 @@ export interface ExternalAccountingInputs {
     reason: string;
     branch?: string;
   }>;
+  deposits?: Array<{
+    id: string;
+    reference: string;
+    description: string;
+    amount: number;
+    date?: string;
+    branch?: string;
+    vaultId?: 'cashier_drawer' | 'main_safe' | 'bank_account' | 'digital_wallet';
+    status: 'received' | 'applied' | 'refunded';
+  }>;
+  deferredSubscriptions?: Array<{
+    id: string;
+    reference: string;
+    description: string;
+    totalAmount: number;
+    recognizedAmount: number;
+    date?: string;
+    branch?: string;
+    vaultId?: 'cashier_drawer' | 'main_safe' | 'bank_account' | 'digital_wallet';
+  }>;
+  serviceCommissions?: Array<{
+    id: string;
+    reference: string;
+    description: string;
+    amount: number;
+    date?: string;
+    branch?: string;
+  }>;
   manualEntries?: JournalEntry[];
 }
 
@@ -304,6 +335,9 @@ export function getChartOfAccountsForSector(
     { code: '2200', nameAr: 'ضريبة القيمة المضافة المستحقة (مخرجات)', nameEn: 'Output VAT Payable', category: 'liability', normalBalance: 'credit', isSystemLocked: true },
     { code: '2300', nameAr: 'رسوم الخدمة المجمعة للطاقم', nameEn: 'Service Charge Payable', category: 'liability', normalBalance: 'credit' },
     { code: '2150', nameAr: 'أرصدة عملاء وكريدت المتجر (دائن)', nameEn: 'Customer Store Credit', category: 'liability', normalBalance: 'credit' },
+    { code: '2120', nameAr: 'عربون حجوزات عملاء (التزام)', nameEn: 'Customer Deposits Payable', category: 'liability', normalBalance: 'credit' },
+    { code: '2130', nameAr: 'إيرادات اشتراكات مؤجلة (التزام)', nameEn: 'Deferred Subscription Revenue', category: 'liability', normalBalance: 'credit' },
+    { code: '2140', nameAr: 'عمولات مستحقة للمختصين (التزام)', nameEn: 'Service Commissions Payable', category: 'liability', normalBalance: 'credit' },
 
     // 3000 Equity
     { code: '3100', nameAr: 'رأس المال والرصيد الافتتاحي', nameEn: 'Owner Capital & Opening Equity', category: 'equity', normalBalance: 'credit', isSystemLocked: true },
@@ -328,6 +362,7 @@ export function getChartOfAccountsForSector(
     { code: '6700', nameAr: 'مصروفات التعبئة والتغليف ومستلزمات التشغيل', nameEn: 'Packaging & Supplies', category: 'expense', normalBalance: 'debit' },
     { code: '6800', nameAr: 'فروق وعجز الورديات والخزينة', nameEn: 'Cash Short / Over Variance', category: 'expense', normalBalance: 'debit' },
     { code: '6900', nameAr: 'مصروفات تشغيلية وإدارية أخرى', nameEn: 'Other Operating Expenses', category: 'expense', normalBalance: 'debit' },
+    { code: '6950', nameAr: 'عمولات خدمات المختصين', nameEn: 'Specialist Service Commissions', category: 'expense', normalBalance: 'debit' },
   ];
 }
 
@@ -876,6 +911,89 @@ export function buildGeneralLedgerSnapshot(params: {
       rawLines: [
         { accountCode: '5200', debit: w.totalLoss, memo: w.reason },
         { accountCode: '1300', credit: w.totalLoss, memo: 'استبعاد الهالك من المخزون' },
+      ],
+      accountMap,
+    });
+    if (entry) entries.push(entry);
+  }
+
+  // 7b. Customer Deposits, Deferred Subscriptions & Service Commissions
+  for (const dep of externalInputs.deposits || []) {
+    if (dep.amount <= 0) continue;
+    if (branchFilterName && dep.branch && dep.branch !== branchFilterName) continue;
+    const vaultAcct = mapVaultIdToAccountCode(dep.vaultId || 'main_safe');
+    const depDate = dep.date || new Date().toISOString().split('T')[0];
+    const rawLines: Array<{ accountCode: string; debit?: number; credit?: number; memo?: string }> =
+      dep.status === 'received'
+        ? [
+            { accountCode: vaultAcct, debit: dep.amount, memo: 'تحصيل عربون عميل' },
+            { accountCode: '2120', credit: dep.amount, memo: 'التزام عربون حجز مستحق الخدمة' },
+          ]
+        : dep.status === 'applied'
+        ? [
+            { accountCode: '2120', debit: dep.amount, memo: 'تحويل العربون لإيراد عند التنفيذ' },
+            { accountCode: '4100', credit: dep.amount, memo: 'إيراد خدمة منفذة (عربون مطبق)' },
+          ]
+        : [
+            { accountCode: '2120', debit: dep.amount, memo: 'رد عربون ملغي للعميل' },
+            { accountCode: vaultAcct, credit: dep.amount, memo: 'رد نقدي من الخزنة' },
+          ];
+    const entry = createBalancedJournalEntry({
+      id: `je-dep-${dep.id}`,
+      entrySeq: seq++,
+      date: depDate,
+      timestampIso: `${depDate}T14:00:00.000Z`,
+      branch: dep.branch || branchFilterName || 'الفرع الرئيسي',
+      sourceType: 'customer_deposit',
+      sourceRef: dep.reference,
+      description: `قيد عربون عميل: ${dep.description} (${dep.reference})`,
+      rawLines,
+      accountMap,
+    });
+    if (entry) entries.push(entry);
+  }
+  for (const sub of externalInputs.deferredSubscriptions || []) {
+    if (sub.totalAmount <= 0) continue;
+    if (branchFilterName && sub.branch && sub.branch !== branchFilterName) continue;
+    const vaultAcct = mapVaultIdToAccountCode(sub.vaultId || 'main_safe');
+    const subDate = sub.date || new Date().toISOString().split('T')[0];
+    const recognized = roundMoney(Math.min(Math.max(0, sub.recognizedAmount || 0), sub.totalAmount));
+    const deferred = roundMoney(sub.totalAmount - recognized);
+    const rawLines: Array<{ accountCode: string; debit?: number; credit?: number; memo?: string }> = [
+      { accountCode: vaultAcct, debit: sub.totalAmount, memo: 'تحصيل اشتراك كامل مقدمًا' },
+    ];
+    if (deferred > 0) rawLines.push({ accountCode: '2130', credit: deferred, memo: 'إيراد مؤجل — لم تُقدم خدمته بعد' });
+    if (recognized > 0) rawLines.push({ accountCode: '4100', credit: recognized, memo: 'إيراد معترف به حتى تاريخ التقرير' });
+    const entry = createBalancedJournalEntry({
+      id: `je-sub-${sub.id}`,
+      entrySeq: seq++,
+      date: subDate,
+      timestampIso: `${subDate}T14:30:00.000Z`,
+      branch: sub.branch || branchFilterName || 'الفرع الرئيسي',
+      sourceType: 'deferred_revenue',
+      sourceRef: sub.reference,
+      description: `قيد اشتراك مؤجل: ${sub.description} (${sub.reference})`,
+      rawLines,
+      accountMap,
+    });
+    if (entry) entries.push(entry);
+  }
+  for (const com of externalInputs.serviceCommissions || []) {
+    if (com.amount <= 0) continue;
+    if (branchFilterName && com.branch && com.branch !== branchFilterName) continue;
+    const comDate = com.date || new Date().toISOString().split('T')[0];
+    const entry = createBalancedJournalEntry({
+      id: `je-com-${com.id}`,
+      entrySeq: seq++,
+      date: comDate,
+      timestampIso: `${comDate}T15:00:00.000Z`,
+      branch: com.branch || branchFilterName || 'الفرع الرئيسي',
+      sourceType: 'service_commission',
+      sourceRef: com.reference,
+      description: `قيد عمولة مختص: ${com.description} (${com.reference})`,
+      rawLines: [
+        { accountCode: '6950', debit: com.amount, memo: 'مصروف عمولة خدمة' },
+        { accountCode: '2140', credit: com.amount, memo: 'عمولة مستحقة للمختص' },
       ],
       accountMap,
     });
