@@ -1033,6 +1033,15 @@ const posSrc47 = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'),
 expect(posSrc47.includes('usePosSplitPayment({'), 'PosView calls split hook');
 expect(!posSrc47.includes('const handleConfirmSplitByItemsPayment = ({'), 'inline split removed from PosView');
 
+// --- step 48: inventory wastage log extracted into inventory/useInventoryWastage hook (verbatim) ---
+const iwSrc = readFileSync(join(process.cwd(), 'src/components/inventory/useInventoryWastage.ts'), 'utf8');
+expect(iwSrc.includes('export function useInventoryWastage'), 'wastage hook exported');
+expect(iwSrc.includes('handleRecordWastageSubmit'), 'wastage submit preserved in hook');
+expect(iwSrc.includes('buildInitialWastageHistory'), 'wastage history builder preserved in hook');
+const invSrc48 = readFileSync(join(process.cwd(), 'src/components/InventoryView.tsx'), 'utf8');
+expect(invSrc48.includes('useInventoryWastage({'), 'InventoryView calls wastage hook');
+expect(!invSrc48.includes('const [wasteProductId, setWasteProductId]'), 'wastage state removed from InventoryView');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
