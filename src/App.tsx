@@ -67,6 +67,7 @@ const AppModalsLazy = React.lazy(() => import('./components/AppModals').then((m)
 const OperationsViewsLazy = React.lazy(() => import('./components/OperationsViews').then((m) => ({ default: m.OperationsViews })));
 const ManagementViewsLazy = React.lazy(() => import('./components/ManagementViews').then((m) => ({ default: m.ManagementViews })));
 const FinanceViewsLazy = React.lazy(() => import('./components/FinanceViews').then((m) => ({ default: m.FinanceViews })));
+const AdminViewsLazy = React.lazy(() => import('./components/AdminViews').then((m) => ({ default: m.AdminViews })));
 import { useAppAuditLog } from './hooks/useAppAuditLog';
 import { useAppPairedDevices } from './hooks/useAppPairedDevices';
 import { useAppBranches } from './hooks/useAppBranches';
@@ -7228,185 +7229,104 @@ export default function App() {
           onDeleteExpense={handleDeleteExpense}
         />
 
-        {(userRole === 'admin' ||
-          (userRole === 'manager' && permissions.manager.canReceiveSupplies !== false)) &&
-          activeTab === 'staff' && (
-          <StaffView
-            key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
-            employees={employees}
-            currency={currency}
-            dialect={dialect}
-            businessType={systemSetup.businessType}
-            salonGenderMode={systemSetup.salonGenderMode}
-            onToggleAttendance={handleToggleAttendance}
-            onAddEmployee={handleAddEmployee}
-            onEditEmployee={(updatedEmp) => {
-              if (!requireActivatedLicenseForOperation()) return;
-              setEmployees((prev) =>
-                prev.map((e) => (e.id === updatedEmp.id ? updatedEmp : e))
-              );
-            }}
-            onRecordPayrollExpense={(title, amount) => {
-              if (!requireActivatedLicenseForOperation()) return false;
-              if (!Number.isFinite(amount) || amount <= 0) return false;
-              const nowIso = new Date().toISOString();
-              const payrollExp: Expense = {
-                id: shortId('exp-pay'),
-                title,
-                category: 'salaries',
-                amount,
-                date: nowIso.split('T')[0],
-                createdAtIso: nowIso,
-                branch: activeBranch.name,
-                paymentMethod: 'الخزينة الرئيسية',
-                vaultId: 'main_safe',
-                approvedBy:
-                  userRole === 'admin'
-                    ? 'الأونر (المدير العام)'
-                    : `مدير الفرع (${cashierName})`,
-              };
-              setExpenses((prev) => [payrollExp, ...prev]);
-              pushStoreExpenseRealtime({
-                user: cloudUser,
-                brandName: receiptSettings.cafeName || 'حِسبة POS',
-                businessType: systemSetup.businessType || 'restaurant_cafe',
-                expense: payrollExp,
-              }).catch(() => {});
-              handleAddAuditLog({
-                actionType: 'drawer_payout',
-                title,
-                description: `صرف رواتب ومستحقات موظفين بقيمة ${amount.toFixed(2)} ج.م`,
-                cashierName,
-                approvedBy:
-                  userRole === 'admin'
-                    ? 'الأونر (المدير العام)'
-                    : `مدير الفرع (${cashierName})`,
-                amountImpact: amount,
-              });
-              return true;
-            }}
-          />
-        )}
-
-        {(userRole === 'admin' ||
-          (userRole === 'manager' && permissions.manager.canCloseShiftZReport !== false)) &&
-          activeTab === 'reports' && (
-          <ReportsView
-            orders={orders}
-            expenses={expenses}
-            products={products}
-            recipes={recipes}
-            receiptSettings={receiptSettings}
-            zReports={zReports}
-            auditLogs={auditLogs}
-            currency={currency}
-            dialect={dialect}
-            branches={branches}
-            activeBranch={activeBranch}
-            businessType={systemSetup.businessType}
-            salonGenderMode={systemSetup.salonGenderMode}
-            userRole={userRole}
-            cashierName={cashierName}
-            onDeleteInvoice={userRole === 'admin' ? handleDeleteInvoice : undefined}
-            ownerEmail={systemSetup.ownerAlertEmail || 'engmohnabil1@gmail.com'}
-            isCloudConnected={Boolean(cloudUser) || Boolean(webSyncSession && webSyncConnected)}
-            lastCloudSyncIso={lastCloudSyncIso}
-            storeCloudCode={webSyncSession?.storeCode || getActiveStoreCloudCode(cloudUser?.uid)}
-            pendingOutboxCount={pendingOutboxCount}
-            onSyncNow={handleTriggerManualCloudSync}
-            onOpenCloudModal={() => setIsCloudModalOpen(true)}
-          />
-        )}
-
-        {userRole === 'admin' && activeTab === 'permissions' && (
-          <PermissionsView
-            permissions={permissions}
-            onUpdatePermissions={setPermissions}
-            adminPin={adminPin}
-            onUpdateAdminPin={setAdminPin}
-            managerPin={managerPin}
-            onUpdateManagerPin={setManagerPin}
-            cashierPin={cashierPin}
-            onUpdateCashierPin={setCashierPin}
-            receiptSettings={receiptSettings}
-            onSaveReceiptSettings={handleSaveReceiptSettings}
-            onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
-            systemSetup={systemSetup}
-            onUpdateSystemSetup={handleSaveSystemSetup}
-            branches={branches}
-            activeBranch={activeBranch}
-            onSelectBranch={handleSelectActiveBranch}
-            onUpdateBranches={(nextBranches) => {
-              if (!Array.isArray(nextBranches) || nextBranches.length === 0) return;
-              const sanitizedBranches = nextBranches
-                .map((br) => ({
-                  ...br,
-                  name: (br.name || '').trim(),
-                }))
-                .filter((br) => br.name.length > 0);
-              if (sanitizedBranches.length === 0) return;
-
-              const renameMap = new Map<string, string>();
-              for (const nextBr of sanitizedBranches) {
-                const prevBr = branches.find((b) => b.id === nextBr.id);
-                if (prevBr && prevBr.name !== nextBr.name) {
-                  renameMap.set(prevBr.name, nextBr.name);
-                }
-              }
-              setBranches(sanitizedBranches);
-              try {
-                localStorage.setItem('hesba_branches_v3', JSON.stringify(sanitizedBranches));
-              } catch (_e) {}
-
-              const matchedActive = sanitizedBranches.find((b) => b.id === activeBranch.id);
-              if (matchedActive) {
-                setActiveBranch(matchedActive);
-              }
-
-              if (renameMap.size > 0) {
-                setOrders((prev) =>
-                  prev.map((o) =>
-                    o.branch && renameMap.has(o.branch)
-                      ? { ...o, branch: renameMap.get(o.branch)! }
-                      : o
-                  )
-                );
-                setExpenses((prev) =>
-                  prev.map((ex) =>
-                    ex.branch && renameMap.has(ex.branch)
-                      ? { ...ex, branch: renameMap.get(ex.branch)! }
-                      : ex
-                  )
-                );
-                setZReports((prev) =>
-                  prev.map((z) =>
-                    z.branch && renameMap.has(z.branch)
-                      ? { ...z, branch: renameMap.get(z.branch)! }
-                      : z
-                  )
-                );
-                setKdsTickets((prev) =>
-                  prev.map((tk) =>
-                    tk.branch && renameMap.has(tk.branch)
-                      ? { ...tk, branch: renameMap.get(tk.branch)! }
-                      : tk
-                  )
-                );
-              }
-            }}
-          />
-        )}
-
-        {userRole === 'admin' && activeTab === 'about' && (
-          <AboutSoftwareView
-            softwareBrandId={systemSetup.softwareBrandId}
-            deviceSerial={licenseState.deviceSerial}
-            storeName={receiptSettings.cafeName}
-            licenseState={licenseState}
-            onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
-            onOpenSaasPortal={() => setIsSaasPortalOpen(true)}
-          />
-        )}
+        <AdminViewsLazy
+          activeTab={activeTab}
+          userRole={userRole}
+          permissions={permissions}
+          systemSetup={systemSetup}
+          employees={employees}
+          currency={currency}
+          dialect={dialect}
+          onToggleAttendance={handleToggleAttendance}
+          onAddEmployee={handleAddEmployee}
+          onReplaceEmployees={(updater) => setEmployees(updater)}
+          onRequireActivatedLicense={requireActivatedLicenseForOperation}
+          onRecordPayrollExpense={(title, amount) => {
+            if (!Number.isFinite(amount) || amount <= 0) return false;
+            const nowIso = new Date().toISOString();
+            const payrollExp: Expense = {
+              id: shortId('exp-pay'),
+              title,
+              category: 'salaries',
+              amount,
+              date: nowIso.split('T')[0],
+              createdAtIso: nowIso,
+              branch: activeBranch.name,
+              paymentMethod: 'الخزينة الرئيسية',
+              vaultId: 'main_safe',
+              approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : 'مدير الفرع (' + cashierName + ')',
+            };
+            setExpenses((prev) => [payrollExp, ...prev]);
+            pushStoreExpenseRealtime({
+              user: cloudUser,
+              brandName: receiptSettings.cafeName || 'حِسبة POS',
+              businessType: systemSetup.businessType || 'restaurant_cafe',
+              expense: payrollExp,
+            }).catch(() => {});
+            handleAddAuditLog({
+              actionType: 'drawer_payout',
+              description: 'صرف رواتب ومستحقات موظفين بقيمة ' + amount.toFixed(2) + ' ج.م',
+              cashierName,
+              amountImpact: amount,
+            });
+            return true;
+          }}
+          onRecordAuditLog={handleAddAuditLog}
+          orders={orders}
+          expenses={expenses}
+          products={products}
+          recipes={recipes}
+          receiptSettings={receiptSettings}
+          zReports={zReports}
+          auditLogs={auditLogs}
+          branches={branches}
+          activeBranch={activeBranch}
+          cashierName={cashierName}
+          onDeleteInvoice={handleDeleteInvoice}
+          cloudUser={cloudUser}
+          webSyncSession={webSyncSession}
+          webSyncConnected={webSyncConnected}
+          lastCloudSyncIso={lastCloudSyncIso}
+          pendingOutboxCount={pendingOutboxCount}
+          onSyncNow={handleTriggerManualCloudSync}
+          onOpenCloudModal={() => setIsCloudModalOpen(true)}
+          onUpdatePermissions={setPermissions}
+          onUpdateAdminPin={setAdminPin}
+          onUpdateManagerPin={setManagerPin}
+          onUpdateCashierPin={setCashierPin}
+          onSaveReceiptSettings={handleSaveReceiptSettings}
+          onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
+          onUpdateSystemSetup={handleSaveSystemSetup}
+          onSelectBranch={handleSelectActiveBranch}
+          onUpdateBranches={(nextBranches) => {
+            if (!Array.isArray(nextBranches) || nextBranches.length === 0) return;
+            const sanitizedBranches = nextBranches
+              .map((br) => ({ ...br, name: (br.name || '').trim() }))
+              .filter((br) => br.name.length > 0);
+            if (sanitizedBranches.length === 0) return;
+            const renameMap = new Map<string, string>();
+            for (const nextBr of sanitizedBranches) {
+              const prevBr = branches.find((b) => b.id === nextBr.id);
+              if (prevBr && prevBr.name !== nextBr.name) renameMap.set(prevBr.name, nextBr.name);
+            }
+            setBranches(sanitizedBranches);
+            try { localStorage.setItem('hesba_branches_v3', JSON.stringify(sanitizedBranches)); } catch (_e) {}
+            const matchedActive = sanitizedBranches.find((b) => b.id === activeBranch.id);
+            if (matchedActive) setActiveBranch(matchedActive);
+            if (renameMap.size > 0) {
+              setOrders((prev) => prev.map((o) => (o.branch && renameMap.has(o.branch) ? { ...o, branch: renameMap.get(o.branch)! } : o)));
+              setExpenses((prev) => prev.map((ex) => (ex.branch && renameMap.has(ex.branch) ? { ...ex, branch: renameMap.get(ex.branch)! } : ex)));
+              setZReports((prev) => prev.map((z) => (z.branch && renameMap.has(z.branch) ? { ...z, branch: renameMap.get(z.branch)! } : z)));
+              setKdsTickets((prev) => prev.map((tk) => (tk.branch && renameMap.has(tk.branch) ? { ...tk, branch: renameMap.get(tk.branch)! } : tk)));
+            }
+          }}
+          licenseState={licenseState}
+          adminPin={adminPin}
+          managerPin={managerPin}
+          cashierPin={cashierPin}
+          onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
+          onOpenSaasPortal={() => setIsSaasPortalOpen(true)}
+        />
                 </Suspense>
       </main>
       </div>

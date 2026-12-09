@@ -976,6 +976,21 @@ expect(!appSrc42.includes('<WholesaleView'), 'wholesale JSX removed from App');
 expect(!appSrc42.includes('<SuppliersView'), 'suppliers JSX removed from App');
 expect(!appSrc42.includes('<ExpensesView'), 'expenses JSX removed from App');
 
+// --- step 43: admin views (staff/reports/permissions/about) extracted into components/AdminViews (verbatim) ---
+const avSrc = readFileSync(join(process.cwd(), 'src/components/AdminViews.tsx'), 'utf8');
+expect(avSrc.includes('export function AdminViews'), 'admin views exported');
+expect(avSrc.includes('<StaffView'), 'staff wired in module');
+expect(avSrc.includes('<ReportsView'), 'reports wired in module');
+expect(avSrc.includes('<PermissionsView'), 'permissions wired in module');
+expect(avSrc.includes('<AboutSoftwareView'), 'about wired in module');
+const appSrc43 = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(appSrc43.includes("React.lazy(() => import('./components/AdminViews')"), 'admin views lazy-loaded');
+expect(appSrc43.includes('<AdminViewsLazy'), 'App renders admin views');
+expect(!appSrc43.includes('<StaffView'), 'staff JSX removed from App');
+expect(!appSrc43.includes('<ReportsView'), 'reports JSX removed from App');
+expect(!appSrc43.includes('<PermissionsView'), 'permissions JSX removed from App');
+expect(!appSrc43.includes('<AboutSoftwareView'), 'about JSX removed from App');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
