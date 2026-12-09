@@ -775,6 +775,24 @@ expect(posSrc.includes("React.lazy(() => import('./pos/DrawerPayoutModal')"), 'p
 expect(posSrc.includes('<DrawerPayoutModalLazy'), 'PosView renders payout module');
 expect(posSrc.includes('const [isPayoutModalOpen, setIsPayoutModalOpen] = useState(false);'), 'open state stays in PosView');
 expect(posSrc.includes('onEditDrawerPayout={onEditDrawerPayout}'), 'edit callback wired through');
+
+// --- step 31: salon bookings modal extracted into pos/SalonBookingsModal (verbatim) ---
+const salonSrc = readFileSync(join(process.cwd(), 'src/components/pos/SalonBookingsModal.tsx'), 'utf8');
+expect(salonSrc.includes('export function SalonBookingsModal'), 'salon bookings component exported');
+expect(salonSrc.includes('export interface SalonAppointmentRecord'), 'salon record type exported');
+expect(salonSrc.includes('دفتر حجوزات الصالون والعربون'), 'salon aria-label preserved');
+expect(salonSrc.includes("newBookingDeposit"), 'new-booking form fields moved with modal');
+expect(salonSrc.includes('onSaveAppointments([newEntry, ...salonAppointments])'), 'save callback invocation preserved');
+expect(salonSrc.includes('onBookingToCart((prev) => ['), 'booking-to-cart callback preserved');
+expect(salonSrc.includes('formatWhatsappPhoneIntl'), 'whatsapp formatter used in module');
+expect(salonSrc.includes('if (!isSalonBookingsModalOpen) return null;'), 'closed renders nothing');
+const posSrc31 = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(!posSrc31.includes('تسجيل العربون ('), 'salon bookings JSX removed from PosView');
+expect(!posSrc31.includes('const [newBookingClient'), 'booking form state removed from PosView');
+expect(posSrc31.includes("React.lazy(() => import('./pos/SalonBookingsModal')"), 'salon module lazy-loaded');
+expect(posSrc31.includes('<SalonBookingsModalLazy'), 'PosView renders salon module');
+expect(posSrc31.includes('onSaveAppointments={saveSalonAppointments}'), 'save callback wired through');
+expect(posSrc31.includes("import type { SalonAppointmentRecord } from './pos/SalonBookingsModal';"), 'record type imported in PosView');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
