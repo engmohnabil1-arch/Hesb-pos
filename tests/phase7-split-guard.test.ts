@@ -685,6 +685,25 @@ expect(!serverAfterSs.includes("app.post('/api/store-sync/push'"), 'store-sync r
 expect(serverAfterSs.includes('registerStoreSyncRoutes(app,'), 'server registers store-sync module');
 expect(serverAfterSs.includes('registerEinvoiceRoutes(app);'), 'einvoice registration order preserved in server.ts');
 expect(serverAfterSs.includes('const roomStore = new StoreSyncRoomStore'), 'room store wiring intact in server.ts');
+
+// --- step 26: SaaS portal routes module (verbatim guard block + registration shape) ---
+const saasSrc = readFileSync(join(process.cwd(), 'server/saasRoutes.ts'), 'utf8');
+expect(saasSrc.includes('export function registerSaasRoutes'), 'saas registrar exported');
+expect(saasSrc.includes("app.get('/api/saas/plans'"), 'plans route preserved');
+expect(saasSrc.includes("app.post('/api/saas/checkout'"), 'checkout route preserved');
+expect(saasSrc.includes("app.post('/api/saas/submit-transfer-proof'"), 'transfer-proof route preserved');
+expect(saasSrc.includes("app.post('/api/saas/webhook/paymob'"), 'paymob webhook preserved');
+expect(saasSrc.includes("app.get('/api/saas/device-status'"), 'device-status route preserved');
+expect(saasSrc.includes("app.get('/api/saas/admin/overview'"), 'admin overview preserved');
+expect(saasSrc.includes("app.post('/api/saas/admin/approve-payment'"), 'approve-payment preserved');
+expect(saasSrc.includes("app.post('/api/saas/admin/device-status'"), 'admin device-status preserved');
+expect(saasSrc.includes("app.post('/api/saas/admin/renew-device'"), 'renew-device preserved');
+expect(saasSrc.includes('PAYMOB_HMAC_SECRET not configured'), 'paymob fail-closed message preserved');
+expect(saasSrc.includes('_saas_portal.json'), 'saas store path preserved');
+const serverAfterSaas = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterSaas.includes("app.post('/api/saas/checkout'"), 'saas routes removed from server.ts');
+expect(serverAfterSaas.includes('registerSaasRoutes(app,'), 'server registers saas module');
+expect(serverAfterSaas.includes('const roomStore = new StoreSyncRoomStore'), 'room store wiring intact in server.ts');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
