@@ -156,11 +156,35 @@ export const GeneralLedgerView: React.FC<GeneralLedgerViewProps> = ({
       [],
       resolvedGender
     );
+    // PHASE 4: special entries (deposits / deferred subscriptions / specialist commissions).
+    // The engine has supported these since Phase 1, but this screen never read them, so the
+    // three liability accounts were always empty in production. Same sector-scoped pattern.
+    const deposits = readSectorScopedHubState<ExternalAccountingInputs['deposits']>(
+      'hisba_customer_deposits_v1',
+      businessType,
+      [],
+      resolvedGender
+    );
+    const deferredSubscriptions = readSectorScopedHubState<ExternalAccountingInputs['deferredSubscriptions']>(
+      'hisba_deferred_subscriptions_v1',
+      businessType,
+      [],
+      resolvedGender
+    );
+    const serviceCommissions = readSectorScopedHubState<ExternalAccountingInputs['serviceCommissions']>(
+      'hisba_service_commissions_v1',
+      businessType,
+      [],
+      resolvedGender
+    );
     return {
       grnList: Array.isArray(grnList) ? grnList : [],
       supplierLedger: Array.isArray(supplierLedger) ? supplierLedger : [],
       treasuryVouchers: Array.isArray(treasuryVouchers) ? treasuryVouchers : [],
       wastageHistory: Array.isArray(wastageHistory) ? wastageHistory : [],
+      deposits: Array.isArray(deposits) ? deposits : [],
+      deferredSubscriptions: Array.isArray(deferredSubscriptions) ? deferredSubscriptions : [],
+      serviceCommissions: Array.isArray(serviceCommissions) ? serviceCommissions : [],
       manualEntries,
     };
   }, [businessType, resolvedGender, manualEntries]);

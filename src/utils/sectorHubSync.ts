@@ -101,6 +101,9 @@ export type SectorScopedBaseKey =
   | 'hisba_supplier_ledger_v2'
   | 'hisba_qr_orders_v1'
   | 'hisba_manual_journals_v1'
+  | 'hisba_customer_deposits_v1'
+  | 'hisba_deferred_subscriptions_v1'
+  | 'hisba_service_commissions_v1'
   | 'hisba_einvoice_queue_v1'
   | 'hisba_einvoice_config_v1'
   | 'hesba_timed_promos';
