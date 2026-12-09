@@ -27,6 +27,16 @@ import {
   normalizeIssueActivityCode,
   toB64Url,
 } from './server/licenseTokenHelpers.ts';
+import {
+  getRoomFilePath,
+  getRoomKey,
+  hashSyncPin,
+  sanitizeRoomCode,
+  sanitizeSectorKey,
+  sha256Hex,
+  verifySessionToken,
+  verifySyncPin,
+} from './server/storeSyncRooms.ts';
 import { isOwnerEmail } from './server/ownerAllowlist.ts';
 import { isPrivateRfc1918Ipv4, validateHardwareLanTarget } from './server/hardwareLanTarget.ts';
 import { SAAS_PLANS } from './server/saasPlans.ts';
@@ -1735,58 +1745,10 @@ async function startServer() {
   fs.mkdirSync(HESBA_SYNC_DIR, { recursive: true });
   const sseRoomSubscribers = new Map<string, Set<Response>>();
 
-  const sanitizeRoomCode = (raw: unknown): string =>
-    String(raw || '')
-      .trim()
-      .toUpperCase()
-      .replace(/[^A-Z0-9_-]/g, '')
-      .slice(0, 24);
-
-  const sanitizeSectorKey = (raw: unknown): string =>
-    String(raw || 'restaurant_cafe')
-      .trim()
-      .toLowerCase()
-      .replace(/[^a-z0-9_-]/g, '')
-      .slice(0, 40) || 'restaurant_cafe';
-
-  const getRoomKey = (storeCode: string, sectorKey: string) =>
-    `${storeCode}__${sectorKey}`;
-
-  const getRoomFilePath = (storeCode: string, sectorKey: string) =>
-    path.join(HESBA_SYNC_DIR, `${getRoomKey(storeCode, sectorKey)}.json`);
-
-  const hashSyncPin = (pin: string, salt: string): string =>
-    crypto.scryptSync(pin, salt, 32).toString('hex');
-
-  const sha256Hex = (val: string): string =>
-    crypto.createHash('sha256').update(val, 'utf8').digest('hex');
-
-  const verifySyncPin = (pin: string, salt: string, expectedHash: string): boolean => {
-    try {
-      const a = Buffer.from(hashSyncPin(pin, salt), 'hex');
-      const b = Buffer.from(expectedHash, 'hex');
-      if (a.length !== b.length) return false;
-      return crypto.timingSafeEqual(a, b);
-    } catch {
-      return false;
-    }
-  };
-
-  const verifySessionToken = (token: string, storedHashes: string[]): boolean => {
-    const tokenHash = sha256Hex(token);
-    const a = Buffer.from(tokenHash, 'hex');
-    return storedHashes.some((h) => {
-      try {
-        const b = Buffer.from(h, 'hex');
-        return a.length === b.length && crypto.timingSafeEqual(a, b);
-      } catch {
-        return false;
-      }
-    });
-  };
+  // Room-code/secret helpers live in server/storeSyncRooms.ts (Phase 7 extraction).
 
   const readSyncRoom = (storeCode: string, sectorKey: string): StoredSyncRoom | null => {
-    const p = getRoomFilePath(storeCode, sectorKey);
+    const p = getRoomFilePath(HESBA_SYNC_DIR, storeCode, sectorKey);
     const bak = `${p}.bak`;
     for (const candidate of [p, bak]) {
       if (!fs.existsSync(candidate)) continue;
@@ -1831,7 +1793,7 @@ async function startServer() {
   const writeSyncRoomAtomic = (room: StoredSyncRoom): void => {
     pruneStaleRoomDevices(room);
     fs.mkdirSync(HESBA_SYNC_DIR, { recursive: true });
-    const target = getRoomFilePath(room.storeCode, room.sectorKey);
+    const target = getRoomFilePath(HESBA_SYNC_DIR, room.storeCode, room.sectorKey);
     const bak = `${target}.bak`;
     const tmp = `${target}.${process.pid}.${Date.now()}.tmp`;
     const serialized = JSON.stringify(room);

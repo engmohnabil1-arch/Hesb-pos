@@ -112,6 +112,45 @@ expect(VALID_ISSUE_ACTIVITIES.size === 14, 'valid activities count changed');
 expect(VALID_ISSUE_ACTIVITIES.has('SAL-MEN') && VALID_ISSUE_ACTIVITIES.has('SAL-WOMEN'), 'salon variants kept');
 expect(!VALID_ISSUE_ACTIVITIES.has('REST') && !VALID_ISSUE_ACTIVITIES.has('SAL'), 'aliases must not be in valid set');
 
+
+// --- Store-sync room helpers extraction fidelity ---
+import {
+  getRoomFilePath,
+  getRoomKey,
+  hashSyncPin,
+  sanitizeRoomCode,
+  sanitizeSectorKey,
+  sha256Hex,
+  verifySessionToken,
+  verifySyncPin,
+} from '../server/storeSyncRooms.ts';
+expect(sanitizeRoomCode(' ab-c_19 ') === 'AB-C_19', 'room code trim+upper');
+expect(sanitizeRoomCode('a!b@c#d') === 'ABCD', 'room code strips invalid chars');
+expect(sanitizeRoomCode('') === '', 'room code empty');
+expect(sanitizeRoomCode(null) === '', 'room code null');
+expect(sanitizeRoomCode('x'.repeat(40)).length === 24, 'room code capped at 24');
+expect(sanitizeSectorKey('Restaurant_Cafe') === 'restaurant_cafe', 'sector lowercases');
+expect(sanitizeSectorKey('') === 'restaurant_cafe', 'sector empty defaults');
+expect(sanitizeSectorKey(null) === 'restaurant_cafe', 'sector null defaults');
+expect(sanitizeSectorKey('y'.repeat(60)).length === 40, 'sector capped at 40');
+expect(getRoomKey('STORE1', 'restaurant_cafe') === 'STORE1__restaurant_cafe', 'room key joins with __');
+expect(getRoomFilePath('/sync', 'STORE1', 'restaurant_cafe').endsWith('STORE1__restaurant_cafe.json'), 'room file path suffix');
+expect(sha256Hex('') === 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', 'sha256 empty vector');
+expect(sha256Hex('abc') === 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', 'sha256 abc vector');
+const pinHash = hashSyncPin('1234', 'salt-1');
+expect(pinHash.length === 64 && /^[0-9a-f]+$/.test(pinHash), 'scrypt pin hash shape');
+expect(hashSyncPin('1234', 'salt-1') === pinHash, 'pin hash deterministic');
+expect(hashSyncPin('1234', 'salt-2') !== pinHash, 'pin hash salt-sensitive');
+expect(verifySyncPin('1234', 'salt-1', pinHash), 'pin verify accepts correct');
+expect(!verifySyncPin('9999', 'salt-1', pinHash), 'pin verify rejects wrong pin');
+expect(!verifySyncPin('1234', 'salt-1', 'zz-not-hex'), 'pin verify rejects garbage hash');
+expect(!verifySyncPin('1234', 'salt-1', pinHash.slice(0, 30)), 'pin verify rejects truncated hash');
+const tokHash = sha256Hex('session-token-1');
+expect(verifySessionToken('session-token-1', [sha256Hex('other'), tokHash]), 'session token accepted');
+expect(!verifySessionToken('wrong', [tokHash]), 'session token rejected');
+expect(!verifySessionToken('session-token-1', []), 'session token empty list rejected');
+expect(!verifySessionToken('session-token-1', ['garbage']), 'session token garbage entry rejected');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
