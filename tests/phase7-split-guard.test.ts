@@ -322,6 +322,20 @@ const resFakeToken = makeFakeRes();
 await gateOwner({ headers: { authorization: 'Bearer ' + 'A'.repeat(64) } } as never, resFakeToken as never, gateNext as never);
 expect(resFakeToken.statusCode === 403 && gateNextCalls === 0, 'gate 403 for fabricated token, no next');
 
+
+// --- PosView types extraction fidelity (module shape, no JSX needed) ---
+import { DISCOUNT_UNLOCK_TTL_MS as POS_TTL } from '../src/components/pos/posViewTypes.ts';
+expect(POS_TTL === 3 * 60 * 1000, 'discount unlock TTL is 3 minutes');
+const posTypesSrc = readFileSync(join(process.cwd(), 'src/components/pos/posViewTypes.ts'), 'utf8');
+expect(posTypesSrc.includes('interface HeldCartOrder'), 'HeldCartOrder lives in posViewTypes');
+expect(posTypesSrc.includes('interface PosViewProps'), 'PosViewProps lives in posViewTypes');
+expect(posTypesSrc.includes('export type { HeldCartOrder, PosViewProps }'), 'types re-exported from posViewTypes');
+const posViewSrc = readFileSync(join(process.cwd(), 'src/components/PosView.tsx'), 'utf8');
+expect(!posViewSrc.includes('interface HeldCartOrder'), 'HeldCartOrder removed from PosView.tsx');
+expect(!posViewSrc.includes('interface PosViewProps'), 'PosViewProps removed from PosView.tsx');
+expect(posViewSrc.includes("from './pos/posViewTypes'"), 'PosView imports extracted types');
+expect(posViewSrc.includes('export const PosView'), 'PosView component still exported from PosView.tsx');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
