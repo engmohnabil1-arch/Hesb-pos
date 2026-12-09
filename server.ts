@@ -38,6 +38,7 @@ import {
   verifySyncPin,
 } from './server/storeSyncRooms.ts';
 import { isOwnerEmail } from './server/ownerAllowlist.ts';
+import { rateLimitMenuParse as rateLimitMenuParseMw, rateLimitAgentMailSend as rateLimitAgentMailSendMw } from './server/ipRateLimiters.ts';
 import { verifyOwnerFirebaseIdToken, hasVerifiedOwnerToken, requireVerifiedOwner } from './server/ownerAuth.ts';
 import type { VerifiedOwnerUser } from './server/ownerAuth.ts';
 import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from './server/signingKeyResolver.ts';
@@ -1324,54 +1325,10 @@ async function startServer() {
     }
   };
 
-  const menuParseHitsByIp = new Map<string, number[]>();
-  const MENU_PARSE_WINDOW_MS = 10 * 60 * 1000;
-  const MENU_PARSE_MAX_REQUESTS = 10;
 
-  const rateLimitMenuParse = (req: Request, res: Response, next: NextFunction) => {
-    const clientIp = String(req.ip || req.socket?.remoteAddress || 'unknown');
-    const now = Date.now();
-    const recent = (menuParseHitsByIp.get(clientIp) || []).filter(
-      (ts) => now - ts < MENU_PARSE_WINDOW_MS
-    );
-    if (recent.length >= MENU_PARSE_MAX_REQUESTS) {
-      res.status(429).json({
-        ok: false,
-        code: 'RATE_LIMITED',
-        error: 'تم تجاوز الحد الأقصى لطلبات تحليل المنيو مؤقتاً. انتظر بضع دقائق وحاول مجدداً.',
-      });
-      return;
-    }
-    recent.push(now);
-    menuParseHitsByIp.set(clientIp, recent);
-    next();
-  };
 
-  // AgentMail sends mail from the project's own inbox, so a stolen owner session must not
-  // be able to turn it into a spam relay. Same shape as the menu-parse limiter above.
-  const agentMailHitsByIp = new Map<string, number[]>();
-  const AGENTMAIL_SEND_WINDOW_MS = 60 * 60 * 1000;
-  const AGENTMAIL_MAX_SENDS = 20;
-
-  const rateLimitAgentMailSend = (req: Request, res: Response, next: NextFunction) => {
-    const clientIp = String(req.ip || req.socket?.remoteAddress || 'unknown');
-    const now = Date.now();
-    const recent = (agentMailHitsByIp.get(clientIp) || []).filter(
-      (ts) => now - ts < AGENTMAIL_SEND_WINDOW_MS
-    );
-    if (recent.length >= AGENTMAIL_MAX_SENDS) {
-      res.status(429).json({
-        ok: false,
-        code: 'RATE_LIMITED',
-        error: `تم تجاوز الحد الأقصى لإرسال البريد (${AGENTMAIL_MAX_SENDS} رسالة في الساعة). حاول لاحقاً.`,
-      });
-      return;
-    }
-    recent.push(now);
-    agentMailHitsByIp.set(clientIp, recent);
-    next();
-  };
-
+  const rateLimitMenuParse = rateLimitMenuParseMw;
+  const rateLimitAgentMailSend = rateLimitAgentMailSendMw;
   app.use('/api/menu', (req: Request, res: Response, next: NextFunction) => {
     const origin = req.get('origin');
     const secFetchSite = String(req.get('sec-fetch-site') || '').toLowerCase();

@@ -402,6 +402,43 @@ expect(!appAfterBranches.includes('const handleSelectActiveBranch = (nextBranch'
 expect(appAfterBranches.includes('useAppBranches({'), 'App calls the branches hook');
 expect(appAfterBranches.includes("from './hooks/useAppBranches'"), 'App imports the branches hook');
 
+
+// --- IP rate limiters extraction fidelity (caps + 429 shape, per-IP windows) ---
+import { rateLimitMenuParse as menuLimiter, rateLimitAgentMailSend as mailLimiter, MENU_PARSE_MAX_REQUESTS as MENU_CAP, AGENTMAIL_MAX_SENDS as MAIL_CAP } from '../server/ipRateLimiters.ts';
+expect(MENU_CAP === 10, 'menu parse cap is 10 per window');
+expect(MAIL_CAP === 20, 'agentmail cap is 20 per hour');
+type FakeRes2 = { statusCode: number; body: { ok?: boolean; code?: string; error?: string } | null; status: (c: number) => FakeRes2; json: (b: never) => FakeRes2 };
+const makeLimiterRes = (): FakeRes2 => { const r: FakeRes2 = { statusCode: 0, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b as never; return this; } }; return r; };
+const fakeReq = (ip: string) => ({ ip, socket: {} } as never);
+// Menu limiter: 10 pass from one IP, 11th is 429 RATE_LIMITED, other IP unaffected.
+let menuNext = 0;
+const menuNextFn = () => { menuNext++; };
+for (let i = 0; i < 10; i++) { const r = makeLimiterRes(); menuLimiter(fakeReq('10.0.0.1'), r as never, menuNextFn as never); expect(r.statusCode === 0, 'menu request ' + (i + 1) + ' passes'); }
+expect(menuNext === 10, 'menu next called 10 times');
+const menuBlocked = makeLimiterRes();
+menuLimiter(fakeReq('10.0.0.1'), menuBlocked as never, menuNextFn as never);
+expect(menuBlocked.statusCode === 429 && menuBlocked.body?.code === 'RATE_LIMITED', 'menu 11th request rate-limited');
+expect(menuNext === 10, 'blocked menu request does not call next');
+const menuOther = makeLimiterRes();
+menuLimiter(fakeReq('10.0.0.2'), menuOther as never, menuNextFn as never);
+expect(menuOther.statusCode === 0 && menuNext === 11, 'menu limiter is per-IP (other IP passes)');
+// AgentMail limiter: 20 pass, 21st blocked with the Arabic hourly message.
+let mailNext = 0;
+const mailNextFn = () => { mailNext++; };
+for (let i = 0; i < 20; i++) { const r = makeLimiterRes(); mailLimiter(fakeReq('10.0.1.1'), r as never, mailNextFn as never); }
+expect(mailNext === 20, 'mail next called 20 times');
+const mailBlocked = makeLimiterRes();
+mailLimiter(fakeReq('10.0.1.1'), mailBlocked as never, mailNextFn as never);
+expect(mailBlocked.statusCode === 429 && (mailBlocked.body?.error || '').includes('البريد') && (mailBlocked.body?.error || '').includes('20'), 'mail 21st blocked with hourly Arabic message');
+expect(mailNext === 20, 'blocked mail request does not call next');
+const limiterSrc = readFileSync(join(process.cwd(), 'server/ipRateLimiters.ts'), 'utf8');
+expect(limiterSrc.includes('export const rateLimitMenuParse'), 'menu limiter exported from module');
+expect(limiterSrc.includes('export const rateLimitAgentMailSend'), 'mail limiter exported from module');
+const serverAfterLimiters = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterLimiters.includes('const menuParseHitsByIp'), 'menu hits map removed from server.ts');
+expect(!serverAfterLimiters.includes('const agentMailHitsByIp'), 'mail hits map removed from server.ts');
+expect(serverAfterLimiters.includes("from './server/ipRateLimiters.ts'"), 'server imports the limiters');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
