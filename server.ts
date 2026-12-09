@@ -39,6 +39,7 @@ import {
 } from './server/storeSyncRooms.ts';
 import { isOwnerEmail } from './server/ownerAllowlist.ts';
 import { rateLimitMenuParse as rateLimitMenuParseMw, rateLimitAgentMailSend as rateLimitAgentMailSendMw } from './server/ipRateLimiters.ts';
+import { QrOrderRateLimiter } from './server/qrOrderLimiter.ts';
 import { verifyOwnerFirebaseIdToken, hasVerifiedOwnerToken, requireVerifiedOwner } from './server/ownerAuth.ts';
 import type { VerifiedOwnerUser } from './server/ownerAuth.ts';
 import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from './server/signingKeyResolver.ts';
@@ -2281,19 +2282,7 @@ async function startServer() {
   // =========================================================================
   // Bounded: entries are evicted as soon as their window closes (and hard-capped), otherwise an
   // unauthenticated public endpoint would grow this Map forever = slow memory leak / DoS.
-  const qrRateLimiter = new Map<string, { count: number; resetAt: number }>();
-  const QR_RATE_LIMITER_MAX_ENTRIES = 10_000;
-
-  const pruneQrRateLimiter = (nowMs: number) => {
-    for (const [ip, bucket] of qrRateLimiter) {
-      if (nowMs >= bucket.resetAt) qrRateLimiter.delete(ip);
-    }
-    while (qrRateLimiter.size > QR_RATE_LIMITER_MAX_ENTRIES) {
-      const oldestKey = qrRateLimiter.keys().next().value;
-      if (oldestKey === undefined) break;
-      qrRateLimiter.delete(oldestKey);
-    }
-  };
+  const qrRateLimiterObj = new QrOrderRateLimiter();
 
   app.get('/api/store-sync/public-menu', (req: Request, res: Response) => {
     const storeCode = sanitizeRoomCode(req.query.storeCode);
@@ -2353,18 +2342,9 @@ async function startServer() {
   app.post('/api/store-sync/qr-order', async (req: Request, res: Response) => {
     const clientIp = req.ip || 'unknown';
     const nowMs = Date.now();
-    if (qrRateLimiter.size > 0 && (qrRateLimiter.size > 512 || nowMs % 97 === 0)) {
-      pruneQrRateLimiter(nowMs);
-    }
-    const bucket = qrRateLimiter.get(clientIp);
-    if (bucket && nowMs < bucket.resetAt && bucket.count >= 25) {
+    if (!qrRateLimiterObj.consume(clientIp, nowMs)) {
       res.status(429).json({ ok: false, error: 'تم تجاوز الحد المسموح للطلبات المؤقتة.' });
       return;
-    }
-    if (!bucket || nowMs >= bucket.resetAt) {
-      qrRateLimiter.set(clientIp, { count: 1, resetAt: nowMs + 60_000 });
-    } else {
-      bucket.count += 1;
     }
 
     const storeCode = sanitizeRoomCode(req.body?.storeCode);

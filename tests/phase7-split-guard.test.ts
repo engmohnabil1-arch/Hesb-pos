@@ -439,6 +439,37 @@ expect(!serverAfterLimiters.includes('const menuParseHitsByIp'), 'menu hits map 
 expect(!serverAfterLimiters.includes('const agentMailHitsByIp'), 'mail hits map removed from server.ts');
 expect(serverAfterLimiters.includes("from './server/ipRateLimiters.ts'"), 'server imports the limiters');
 
+
+// --- QR order limiter extraction fidelity (25/min window, prune, hard cap) ---
+import { QrOrderRateLimiter, QR_ORDER_MAX_PER_WINDOW as QR_CAP, QR_ORDER_WINDOW_MS as QR_WINDOW, QR_RATE_LIMITER_MAX_ENTRIES as QR_MAX_ENTRIES } from '../server/qrOrderLimiter.ts';
+expect(QR_CAP === 25, 'qr cap is 25 per window');
+expect(QR_WINDOW === 60_000, 'qr window is 60 seconds');
+expect(QR_MAX_ENTRIES === 10_000, 'qr hard cap is 10000 entries');
+const qrLim = new QrOrderRateLimiter();
+let qrAllowed = 0;
+for (let i = 0; i < 30; i++) { if (qrLim.consume('1.2.3.4', 1000 + i)) qrAllowed++; }
+expect(qrAllowed === 25, 'first 25 qr orders allowed, rest blocked');
+expect(qrLim.consume('1.2.3.4', 1000 + 30) === false, '26th+ still blocked inside window');
+expect(qrLim.consume('5.6.7.8', 1000 + 30) === true, 'other IP unaffected');
+expect(qrLim.consume('1.2.3.4', 1000 + QR_WINDOW + 1) === true, 'window resets after 60s');
+// Prune evicts expired buckets.
+const qrLim2 = new QrOrderRateLimiter();
+qrLim2.consume('9.9.9.9', 0);
+expect(qrLim2.size === 1, 'one bucket before prune');
+qrLim2.prune(QR_WINDOW + 1);
+expect(qrLim2.size === 0, 'expired bucket pruned');
+// Hard cap: flooding distinct IPs then pruning keeps size <= cap.
+const qrLim3 = new QrOrderRateLimiter();
+for (let i = 0; i < QR_MAX_ENTRIES + 50; i++) qrLim3.consume('ip-' + i, 5000);
+qrLim3.prune(5000);
+expect(qrLim3.size <= QR_MAX_ENTRIES, 'hard cap enforced after prune');
+const qrLimSrc = readFileSync(join(process.cwd(), 'server/qrOrderLimiter.ts'), 'utf8');
+expect(qrLimSrc.includes('export class QrOrderRateLimiter'), 'limiter class exported');
+const serverAfterQr = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterQr.includes('const qrRateLimiter = new Map'), 'old qr map removed from server.ts');
+expect(!serverAfterQr.includes('pruneQrRateLimiter'), 'old prune fn removed from server.ts');
+expect(serverAfterQr.includes('qrRateLimiterObj.consume(clientIp, nowMs)'), 'route consumes via the class');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
