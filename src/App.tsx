@@ -69,6 +69,7 @@ const ManagementViewsLazy = React.lazy(() => import('./components/ManagementView
 const FinanceViewsLazy = React.lazy(() => import('./components/FinanceViews').then((m) => ({ default: m.FinanceViews })));
 const AdminViewsLazy = React.lazy(() => import('./components/AdminViews').then((m) => ({ default: m.AdminViews })));
 const AppTopBarLazy = React.lazy(() => import('./components/AppTopBar').then((m) => ({ default: m.AppTopBar })));
+const PosViewHostLazy = React.lazy(() => import('./components/PosViewHost').then((m) => ({ default: m.PosViewHost })));
 import { useAppAuditLog } from './hooks/useAppAuditLog';
 import { useAppPairedDevices } from './hooks/useAppPairedDevices';
 import { useAppBranches } from './hooks/useAppBranches';
@@ -6919,130 +6920,129 @@ export default function App() {
                 </button>
               </div>
             )}
-            <PosView
-              key={`${systemSetup.businessType}-${systemSetup.salonGenderMode || 'men_barber'}`}
+            <PosViewHostLazy
+              userRole={userRole}
+              dedicatedMode={dedicatedMode}
+              onBackToDashboard={() => setActiveTab('dashboard')}
               products={products}
               recipes={recipes}
               customCategories={customCategories}
-            currentBranch={activeBranch}
-            branches={branches}
-            currency={currency}
-            dialect={dialect}
-            isLicenseActivated={licenseState.isActivated}
-            openingFloat={openingFloat}
-            userRole={userRole}
-            cashierName={cashierName}
-            adminPin={adminPin}
-            managerPin={managerPin}
-            taxRatePercent={systemSetup.taxRatePercent ?? 14}
-            defaultDeliveryFee={systemSetup.defaultDeliveryFee ?? 25}
-            businessType={systemSetup.businessType}
-            salonGenderMode={systemSetup.salonGenderMode}
-            onOrderCompleted={handleOrderCompleted}
-            onOpenBarcodeScanner={() => setIsBarcodeOpen(true)}
-            onOpenDeliveryCrm={() => setActiveTab('delivery')}
-            kdsTickets={kdsTickets}
-            onUpdateTicketStatus={handleUpdateKdsStatus}
-            permissions={permissions}
-            tables={tables}
-            drivers={drivers}
-            wholesaleCustomers={wholesaleCustomers}
-            deliveryCustomers={deliveryCustomers}
-            onHoldTableOrder={handleHoldTableOrder}
-            onAddProduct={handleAddProduct}
-            onEditProduct={handleEditProduct}
-            lastOrder={getVisibleInvoicesForRole(orders, userRole, cashierName)[0] || null}
-            orders={orders}
-            zReports={zReports}
-            onReprintOrder={handleReprintOrder}
-            onPreviewLastOrder={(ord) => setReceiptOrder(ord)}
-            onUpdateOrderPaymentMethod={(orderId, newPaymentMethod) => {
-              if (!requireActivatedLicenseForOperation()) return false;
-              if (!canUserEditInvoice(userRole)) return false;
-              const targetOrder = orders.find((o) => o.id === orderId);
-              if (
-                !targetOrder ||
-                targetOrder.status === 'refunded' ||
-                targetOrder.isRefundCreditNote ||
-                targetOrder.paymentMethod === 'credit'
-              ) {
-                return false;
-              }
-              if (targetOrder.paymentMethod === newPaymentMethod) return true;
-
-              const updatedOrder: Order = {
-                ...targetOrder,
-                paymentMethod: newPaymentMethod,
-                splitCashAmount: undefined,
-                splitCardAmount: undefined,
-              };
-              const oldCash = getOrderCashCollection(targetOrder);
-              const newCash = getOrderCashCollection(updatedOrder);
-              const cashDelta = subtractMoney(newCash, oldCash);
-
-              setOrders((prev) =>
-                prev.map((o) => (o.id === orderId ? updatedOrder : o))
-              );
-
-              const isExternalAggregator = Boolean(
-                targetOrder.aggregatorPlatform && targetOrder.aggregatorPlatform !== 'direct'
-              );
-              if (
-                cashDelta !== 0 &&
-                targetOrder.orderType === 'delivery' &&
-                targetOrder.deliveryDetails?.driverId &&
-                !isExternalAggregator
-              ) {
-                const drvId = targetOrder.deliveryDetails.driverId;
-                setDrivers((prev) =>
-                  prev.map((d) => {
-                    if (d.id !== drvId) return d;
-                    const nextCollected = Math.max(
-                      0,
-                      addMoney(d.totalCollectedCashToday, cashDelta)
-                    );
-                    return {
-                      ...d,
-                      totalCollectedCashToday: nextCollected,
-                      storeDueAmountToday: Math.max(
-                        0,
-                        subtractMoney(nextCollected, d.earnedCommissionToday)
-                      ),
-                    };
-                  })
+              currentBranch={activeBranch}
+              branches={branches}
+              currency={currency}
+              dialect={dialect}
+              isLicenseActivated={licenseState.isActivated}
+              openingFloat={openingFloat}
+              cashierName={cashierName}
+              adminPin={adminPin}
+              managerPin={managerPin}
+              taxRatePercent={systemSetup.taxRatePercent ?? 14}
+              defaultDeliveryFee={systemSetup.defaultDeliveryFee ?? 25}
+              businessType={systemSetup.businessType}
+              salonGenderMode={systemSetup.salonGenderMode}
+              onOrderCompleted={handleOrderCompleted}
+              onOpenBarcodeScanner={() => setIsBarcodeOpen(true)}
+              onOpenDeliveryCrm={() => setActiveTab('delivery')}
+              kdsTickets={kdsTickets}
+              onUpdateTicketStatus={handleUpdateKdsStatus}
+              permissions={permissions}
+              tables={tables}
+              drivers={drivers}
+              wholesaleCustomers={wholesaleCustomers}
+              deliveryCustomers={deliveryCustomers}
+              onHoldTableOrder={handleHoldTableOrder}
+              onAddProduct={handleAddProduct}
+              onEditProduct={handleEditProduct}
+              lastOrder={getVisibleInvoicesForRole(orders, userRole, cashierName)[0] || null}
+              orders={orders}
+              zReports={zReports}
+              onReprintOrder={handleReprintOrder}
+              onPreviewLastOrder={(ord) => setReceiptOrder(ord)}
+              onUpdateOrderPaymentMethod={(orderId, newPaymentMethod) => {
+                if (!requireActivatedLicenseForOperation()) return false;
+                if (!canUserEditInvoice(userRole)) return false;
+                const targetOrder = orders.find((o) => o.id === orderId);
+                if (
+                  !targetOrder ||
+                  targetOrder.status === 'refunded' ||
+                  targetOrder.isRefundCreditNote ||
+                  targetOrder.paymentMethod === 'credit'
+                ) {
+                  return false;
+                }
+                if (targetOrder.paymentMethod === newPaymentMethod) return true;
+  
+                const updatedOrder: Order = {
+                  ...targetOrder,
+                  paymentMethod: newPaymentMethod,
+                  splitCashAmount: undefined,
+                  splitCardAmount: undefined,
+                };
+                const oldCash = getOrderCashCollection(targetOrder);
+                const newCash = getOrderCashCollection(updatedOrder);
+                const cashDelta = subtractMoney(newCash, oldCash);
+  
+                setOrders((prev) =>
+                  prev.map((o) => (o.id === orderId ? updatedOrder : o))
                 );
-              }
-
-              pushStoreOrderRealtime({
-                user: cloudUser,
-                brandName: receiptSettings.cafeName || 'حِسبة POS',
-                businessType: systemSetup.businessType || 'restaurant_cafe',
-                order: updatedOrder,
-              }).catch(() => {});
-              return true;
-            }}
-            onRecordAuditLog={handleAddAuditLog}
-            onAddAuditLog={handleAddAuditLog}
-            onAddDrawerPayout={handleAddDrawerPayout}
-            shiftDrawerExpenses={shiftDrawerExpenses}
-            onEditDrawerPayout={handleEditExpense}
-            onDeleteDrawerPayout={handleDeleteExpense}
-            onRecordWasteStock={handleRecordWasteStock}
-            onApplyPartialRefundRestock={handleApplyPartialRefundRestock}
-            onApplyInstantExchangeStock={handleApplyInstantExchangeStock}
-            reopenedOrder={reopenedOrderForPos}
-            onClearReopenedOrder={() => setReopenedOrderForPos(null)}
-            scannedProduct={scannedProductForPos}
-            onClearScannedProduct={() => setScannedProductForPos(null)}
-            preselectedTable={selectedTableForPos}
-            onClearPreselectedTable={() => setSelectedTableForPos(null)}
-            preselectedDeliveryCustomer={selectedDeliveryCustomerForPos}
-            onClearPreselectedDeliveryCustomer={() =>
-              setSelectedDeliveryCustomerForPos(null)
-            }
-            onRestoreDefaultProducts={handleRestoreDefaultProducts}
-            receiptSettings={receiptSettings}
-          />
+  
+                const isExternalAggregator = Boolean(
+                  targetOrder.aggregatorPlatform && targetOrder.aggregatorPlatform !== 'direct'
+                );
+                if (
+                  cashDelta !== 0 &&
+                  targetOrder.orderType === 'delivery' &&
+                  targetOrder.deliveryDetails?.driverId &&
+                  !isExternalAggregator
+                ) {
+                  const drvId = targetOrder.deliveryDetails.driverId;
+                  setDrivers((prev) =>
+                    prev.map((d) => {
+                      if (d.id !== drvId) return d;
+                      const nextCollected = Math.max(
+                        0,
+                        addMoney(d.totalCollectedCashToday, cashDelta)
+                      );
+                      return {
+                        ...d,
+                        totalCollectedCashToday: nextCollected,
+                        storeDueAmountToday: Math.max(
+                          0,
+                          subtractMoney(nextCollected, d.earnedCommissionToday)
+                        ),
+                      };
+                    })
+                  );
+                }
+  
+                pushStoreOrderRealtime({
+                  user: cloudUser,
+                  brandName: receiptSettings.cafeName || 'حِسبة POS',
+                  businessType: systemSetup.businessType || 'restaurant_cafe',
+                  order: updatedOrder,
+                }).catch(() => {});
+                return true;
+              }}
+              onRecordAuditLog={handleAddAuditLog}
+              onAddAuditLog={handleAddAuditLog}
+              onAddDrawerPayout={handleAddDrawerPayout}
+              shiftDrawerExpenses={shiftDrawerExpenses}
+              onEditDrawerPayout={handleEditExpense}
+              onDeleteDrawerPayout={handleDeleteExpense}
+              onRecordWasteStock={handleRecordWasteStock}
+              onApplyPartialRefundRestock={handleApplyPartialRefundRestock}
+              onApplyInstantExchangeStock={handleApplyInstantExchangeStock}
+              reopenedOrder={reopenedOrderForPos}
+              onClearReopenedOrder={() => setReopenedOrderForPos(null)}
+              scannedProduct={scannedProductForPos}
+              onClearScannedProduct={() => setScannedProductForPos(null)}
+              preselectedTable={selectedTableForPos}
+              onClearPreselectedTable={() => setSelectedTableForPos(null)}
+              preselectedDeliveryCustomer={selectedDeliveryCustomerForPos}
+              onClearPreselectedDeliveryCustomer={() => setSelectedDeliveryCustomerForPos(null)}
+              onRestoreDefaultProducts={handleRestoreDefaultProducts}
+              receiptSettings={receiptSettings}
+            />
           </>
         )}
 

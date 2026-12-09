@@ -1002,6 +1002,17 @@ expect(appSrc44.includes("React.lazy(() => import('./components/AppTopBar')"), '
 expect(appSrc44.includes('<AppTopBarLazy'), 'App renders top bar');
 expect(!appSrc44.includes('<Header'), 'header JSX removed from App');
 
+// --- step 45: PosView host wiring extracted into components/PosViewHost (verbatim) ---
+const phSrc = readFileSync(join(process.cwd(), 'src/components/PosViewHost.tsx'), 'utf8');
+expect(phSrc.includes('export function PosViewHost'), 'pos host exported');
+expect(phSrc.includes('<PosView'), 'PosView rendered in host');
+const appSrc45 = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(appSrc45.includes('وضع نقطة البيع المباشر'), 'direct-mode banner preserved in App');
+expect(appSrc45.includes("React.lazy(() => import('./components/PosViewHost')"), 'pos host lazy-loaded');
+expect(appSrc45.includes('<PosViewHostLazy'), 'App renders pos host');
+expect(appSrc45.includes('onUpdateOrderPaymentMethod={(orderId, newPaymentMethod) => {'), 'payment-method inline logic stays in App verbatim');
+expect(!appSrc45.includes(String.fromCharCode(60)+'PosView'+String.fromCharCode(10)), 'direct PosView JSX removed from App');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);
