@@ -39,6 +39,7 @@ import {
 } from './server/storeSyncRooms.ts';
 import { isOwnerEmail } from './server/ownerAllowlist.ts';
 import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from './server/signingKeyResolver.ts';
+import { signLicenseTokenWithOwnerKey as signLicenseToken } from './server/licenseSigner.ts';
 import {
   StoreSyncRoomStore,
   mergeByIdArray,
@@ -2837,59 +2838,13 @@ async function startServer() {
     fs.renameSync(tmp, SAAS_STORE_PATH);
   };
 
+  // Licence signing lives in server/licenseSigner.ts (Phase 7 extraction).
   const signLicenseTokenWithOwnerKey = (params: {
     serial: string;
     activityCode: string;
     customerName?: string;
     days: number | null;
-  }): { ok: boolean; token?: string; expiresAtIso?: string | null; error?: string } => {
-    const keyPayload = resolveOwnerPrivateKeyPayload();
-    if (!keyPayload) {
-      return {
-        ok: false,
-        error: 'مفتاح التوقيع Ed25519 الخاص بالمالك غير مهيأ على الخادم.',
-      };
-    }
-    const cleanSerial = String(params.serial || '').trim().toUpperCase();
-    const cleanAct = normalizeIssueActivityCode(params.activityCode || 'RST');
-    if (!/^HSB-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(cleanSerial)) {
-      return { ok: false, error: 'صيغة السيريال غير صالحة (HSB-XXXX-XXXX).' };
-    }
-    if (!VALID_ISSUE_ACTIVITIES.has(cleanAct)) {
-      return { ok: false, error: `كود القطاع غير صالح: ${cleanAct}` };
-    }
-    let expiresAtIso: string | null = null;
-    if (params.days !== null && Number(params.days) > 0) {
-      const days = Math.min(3650, Math.max(1, Math.round(Number(params.days))));
-      const d = new Date();
-      d.setDate(d.getDate() + days);
-      expiresAtIso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(
-        d.getDate()
-      ).padStart(2, '0')}`;
-    }
-    const payload: Record<string, unknown> = {
-      v: 2,
-      id: `LIC-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto
-        .randomBytes(3)
-        .toString('hex')
-        .toUpperCase()}`,
-      ser: cleanSerial,
-      act: cleanAct,
-      exp: expiresAtIso,
-      iat: new Date().toISOString().slice(0, 10),
-    };
-    if (params.customerName?.trim()) {
-      payload.name = params.customerName.trim().slice(0, 80);
-    }
-    const payloadB64u = toB64Url(new TextEncoder().encode(JSON.stringify(payload)));
-    const msgBytes = new TextEncoder().encode(`HESBA_LIC_V2|${payloadB64u}`);
-    const sigBytes = ed.sign(msgBytes, Buffer.from(keyPayload.privateKeyHex, 'hex'));
-    return {
-      ok: true,
-      token: `HSB2.${payloadB64u}.${toB64Url(sigBytes)}`,
-      expiresAtIso,
-    };
-  };
+  }) => signLicenseToken(resolveOwnerPrivateKeyPayload(), params);
 
   app.get('/api/saas/plans', (_req: Request, res: Response) => {
     res.setHeader('Cache-Control', 'no-store');

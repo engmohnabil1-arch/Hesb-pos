@@ -154,7 +154,7 @@ expect(!verifySessionToken('session-token-1', ['garbage']), 'session token garba
 
 // --- StoreSyncRoomStore extraction fidelity (temp dir round-trip) ---
 import { StoreSyncRoomStore, mergeByIdArray, parseRecordRecencyMs, reconcileProductStock } from '../server/storeSyncRoomStore.ts';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const tmpRoomDir = mkdtempSync(join(tmpdir(), 'hesb-roomstore-'));
@@ -212,9 +212,6 @@ rmSync(tmpRoomDir, { recursive: true, force: true });
 
 // --- SigningKeyResolver extraction fidelity ---
 import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from '../server/signingKeyResolver.ts';
-import { mkdtempSync, writeFileSync, readFileSync, rmSync, existsSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import * as ed from '@noble/ed25519';
 import { sha512 } from '@noble/hashes/sha2.js';
 ed.hashes.sha512 = sha512;
@@ -265,6 +262,41 @@ const htmlBare = resolver.injectPublicKeyIntoHtml('<div>no head</div>');
 expect(htmlBare.startsWith('<script>'), 'no-head html gets tag prepended');
 if (savedEnvKey === undefined) { delete process.env.HESBA_LICENSE_PRIVATE_KEY_HEX; } else { process.env.HESBA_LICENSE_PRIVATE_KEY_HEX = savedEnvKey; }
 rmSync(signTmp, { recursive: true, force: true });
+
+
+// --- Licence signer extraction fidelity (sign + verify round-trip) ---
+import { signLicenseTokenWithOwnerKey } from '../server/licenseSigner.ts';
+const signKeyHex = Buffer.alloc(32, 11).toString('hex');
+const signPubHex = Buffer.from(ed.getPublicKey(Buffer.from(signKeyHex, 'hex'))).toString('hex');
+const signKeyPayload = { privateKeyHex: signKeyHex, publicKeyHex: signPubHex, source: 'env' as const };
+const noKeyRes = signLicenseTokenWithOwnerKey(null, { serial: 'HSB-ABCD-1234', activityCode: 'RST', days: 30 });
+expect(noKeyRes.ok === false && !!noKeyRes.error, 'signer refuses without key');
+const badSerialRes = signLicenseTokenWithOwnerKey(signKeyPayload, { serial: 'XXXX', activityCode: 'RST', days: 30 });
+expect(badSerialRes.ok === false, 'signer rejects malformed serial');
+const badActRes = signLicenseTokenWithOwnerKey(signKeyPayload, { serial: 'HSB-ABCD-1234', activityCode: 'NOPE', days: 30 });
+expect(badActRes.ok === false && (badActRes.error || '').includes('NOPE'), 'signer rejects unknown activity');
+const aliasRes = signLicenseTokenWithOwnerKey(signKeyPayload, { serial: 'hsb-abcd-1234', activityCode: 'rest', days: null });
+expect(aliasRes.ok === true, 'signer accepts lowercase serial/alias activity');
+expect(aliasRes.expiresAtIso === null, 'lifetime (days null) has no expiry');
+const signedRes = signLicenseTokenWithOwnerKey(signKeyPayload, { serial: 'HSB-ABCD-1234', activityCode: 'GYM', customerName: '  عميل اختبار  ', days: 365 });
+expect(signedRes.ok === true && typeof signedRes.token === 'string', 'signer issues token');
+const parts = (signedRes.token || '').split('.');
+expect(parts.length === 3 && parts[0] === 'HSB2', 'token shape HSB2.payload.sig');
+const payloadJson = JSON.parse(Buffer.from(parts[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8'));
+expect(payloadJson.v === 2 && payloadJson.ser === 'HSB-ABCD-1234' && payloadJson.act === 'GYM', 'payload fields');
+expect(payloadJson.name === 'عميل اختبار', 'payload name trimmed');
+expect(payloadJson.id.startsWith('LIC-'), 'payload id prefix');
+expect(typeof payloadJson.exp === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(payloadJson.exp) && payloadJson.exp === signedRes.expiresAtIso, 'payload expiry matches result');
+const verifiedNow = ed.verify(Buffer.from(parts[2].replace(/-/g, '+').replace(/_/g, '/'), 'base64'), new TextEncoder().encode('HESBA_LIC_V2|' + parts[1]), Buffer.from(signPubHex, 'hex'));
+expect(verifiedNow === true, 'signature verifies with owner public key');
+const forged = ed.verify(Buffer.from(parts[2].replace(/-/g, '+').replace(/_/g, '/'), 'base64'), new TextEncoder().encode('HESBA_LIC_V2|tampered'), Buffer.from(signPubHex, 'hex'));
+expect(forged === false, 'forged payload fails verification');
+const clampRes = signLicenseTokenWithOwnerKey(signKeyPayload, { serial: 'HSB-ABCD-1234', activityCode: 'RST', days: 99999 });
+const nowPlus10y = new Date(); nowPlus10y.setDate(nowPlus10y.getDate() + 3650);
+const clampExpected = nowPlus10y.getFullYear() + '-' + String(nowPlus10y.getMonth() + 1).padStart(2, '0') + '-' + String(nowPlus10y.getDate()).padStart(2, '0');
+expect(clampRes.expiresAtIso === clampExpected, 'days clamped to 3650 max');
+const oneDayRes = signLicenseTokenWithOwnerKey(signKeyPayload, { serial: 'HSB-ABCD-1234', activityCode: 'RST', days: 0.4 });
+expect(oneDayRes.ok === true && oneDayRes.expiresAtIso !== null, 'fractional days round up through clamp (min 1)');
 
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
