@@ -6,9 +6,12 @@ import type { Express, Request, Response, NextFunction } from 'express';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
-import { createServer as createViteServer } from 'vite';
+// PACKAGING (desktop build): vite is a development-only dependency. A static import here made the
+// packaged server require it at boot; the type-only reference below is erased at build time and
+// the real module is loaded lazily inside the `!IS_PROD` branch.
+export type ViteServerHandle = import('vite').ViteDevServer;
 
-export type ViteServerHandle = Awaited<ReturnType<typeof createViteServer>>;
+const loadVite = () => import('vite');
 
 export function registerFrontendServing(
   app: Express,
@@ -25,14 +28,18 @@ export function registerFrontendServing(
 // 4. FRONTEND STATIC / VITE MIDDLEWARE
 let activeViteServer: Awaited<ReturnType<typeof createViteServer>> | null = null;
 if (!IS_PROD) {
-  const vitePromise = createViteServer({
-    root: __dirname,
-    server: { middlewareMode: true, hmr: false, ws: false },
-    appType: 'mpa',
-  }).then((vite) => {
-    activeViteServer = vite;
-    return vite;
-  });
+  const vitePromise = loadVite()
+    .then(({ createServer }) =>
+      createServer({
+        root: __dirname,
+        server: { middlewareMode: true, hmr: false, ws: false },
+        appType: 'mpa',
+      })
+    )
+    .then((vite) => {
+      activeViteServer = vite;
+      return vite;
+    });
 
   vitePromise.catch((err) => {
     console.error('[Hesba Server] Fatal Vite startup error:', err);

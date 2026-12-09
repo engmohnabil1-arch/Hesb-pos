@@ -16,3 +16,7 @@ backups/
 developer-vault/Hesba-Private-Authority.html
 developer-vault/Hesba-Private-Authority.html
 developer-vault/Hesba-Private-Authority.html
+
+# Desktop packaging output
+release/
+electron-dist/

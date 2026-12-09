@@ -8,7 +8,6 @@ import { fileURLToPath } from 'url';
 import * as ed from '@noble/ed25519';
 import { sha512 } from '@noble/hashes/sha2.js';
 import { GoogleGenAI, Type } from '@google/genai';
-import { createServer as createViteServer } from 'vite';
 import {
   ensurePrivateCoreTemplateBuilt,
   inspectCoreVaultTemplate,
@@ -129,7 +128,11 @@ async function startServer() {
     }
     next();
   });
-  const LOCAL_HARDWARE_TOKEN = crypto.randomBytes(24).toString('hex');
+  // DESKTOP: the packaged app hands the renderer this token through its preload script, so the
+  // token must be minted by the shell (env) rather than randomly here — otherwise the two sides
+  // would disagree and every hardware call would 401. Falls back to a random per-boot token.
+  const LOCAL_HARDWARE_TOKEN =
+    String(process.env.HESBA_HW_TOKEN || '').trim() || crypto.randomBytes(24).toString('hex');
 
   // AgentMail signs every delivery, so the webhook must see the raw request body:
   // mount it before express.json() replaces req.body with a parsed object.

@@ -2,12 +2,18 @@
   "name": "hesba-pos",
   "private": true,
   "version": "2026.5.0",
+  "description": "Hesb POS — نظام نقاط بيع عربي يعمل بلا إنترنت",
+  "author": "Hesb",
   "type": "module",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "tsx server.ts",
     "dev:bun": "bun server.ts",
     "start": "NODE_ENV=production node server.ts",
     "build": "vite build",
+    "desktop:prepare": "vite build && node scripts/build-desktop.mjs",
+    "desktop:start": "electron .",
+    "desktop:dist": "bun run desktop:prepare && electron-builder --win --x64",
     "preview": "vite preview --port 3000 --host 0.0.0.0",
     "clean": "rm -rf dist private-vault server.js",
     "lint": "tsc --noEmit && eslint src",
@@ -51,14 +57,55 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.7.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "esbuild": "^0.25.12",
     "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
     "msedge-tts": "^2.1.1",
     "tailwindcss": "4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vite-plugin-pwa": "2.0.0",
-    "eslint-plugin-react-hooks": "^5.2.0"
+    "vite-plugin-pwa": "2.0.0"
+  },
+  "build": {
+    "appId": "com.hesba.pos",
+    "productName": "Hesb POS",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "asar": true,
+    "npmRebuild": false,
+    "asarUnpack": ["electron-dist/**"],
+    "files": [
+      "electron/**",
+      "electron-dist/**",
+      "firebase-applet-config.json",
+      "package.json",
+      "!node_modules/**",
+      "!**/*.map"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ],
+      "icon": "public/pwa-512x512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Hesb POS",
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "HesbPOS-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "HesbPOS-Portable-${version}.${ext}"
+    }
   },
   "overrides": {
     "@typescript-eslint/parser": {
