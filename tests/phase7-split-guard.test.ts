@@ -722,7 +722,25 @@ const serverAfterVault = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
 expect(!serverAfterVault.includes("app.get('/api/license/public-key'"), 'vault routes removed from server.ts');
 expect(serverAfterVault.includes('registerVaultRoutes(app,'), 'server registers vault module');
 expect(serverAfterVault.includes('const signingKeyResolver = new SigningKeyResolver'), 'signing resolver wiring stays in server.ts');
-expect(serverAfterVault.includes('injectPublicKeyIntoHtml(transformed)'), 'SPA public-key injection intact');
+expect(readFileSync(join(process.cwd(), 'server/frontendServing.ts'), 'utf8').includes('injectPublicKeyIntoHtml(transformed)'), 'SPA public-key injection intact in frontend module');
+
+// --- step 28: frontend serving module (verbatim guard block + registration shape) ---
+const feSrc = readFileSync(join(process.cwd(), 'server/frontendServing.ts'), 'utf8');
+expect(feSrc.includes('export function registerFrontendServing'), 'frontend registrar exported');
+expect(feSrc.includes("app.get('/@vite/client'"), 'vite client route preserved');
+expect(feSrc.includes("app.get('/owner-drive-sync'"), 'owner-drive-sync page preserved');
+expect(feSrc.includes("app.get('/preview-erp'"), 'preview-erp page preserved');
+expect(feSrc.includes("app.get('/owner-vault'"), 'owner-vault 404 preserved');
+expect(feSrc.includes('express.static(distDir'), 'prod static serving preserved');
+expect(feSrc.includes("app.get('*'"), 'prod SPA fallback preserved');
+expect(feSrc.includes('return activeViteServer;'), 'vite handle returned for shutdown');
+expect(feSrc.includes('HMR WebSocket disabled'), 'HMR-off patch preserved');
+const serverAfterFe = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
+expect(!serverAfterFe.includes("app.get('/@vite/client'"), 'frontend serving removed from server.ts');
+expect(serverAfterFe.includes('registerFrontendServing(app,'), 'server registers frontend module');
+expect(serverAfterFe.includes('const activeViteServer = registerFrontendServing(app,'), 'vite handle captured for graceful shutdown');
+expect(serverAfterFe.includes('app.use(apiErrorHandler);'), 'api error handler still last in server.ts');
+expect(serverAfterFe.includes("app.get('/api/health'"), 'health endpoint stays in server.ts bootstrap');
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);

@@ -50,6 +50,7 @@ import { registerHardwareRoutes } from './server/hardwareRoutes.ts';
 import { registerStoreSyncRoutes } from './server/storeSyncRoutes.ts';
 import { registerSaasRoutes } from './server/saasRoutes.ts';
 import { registerVaultRoutes } from './server/vaultRoutes.ts';
+import { registerFrontendServing } from './server/frontendServing.ts';
 import { verifyOwnerFirebaseIdToken, hasVerifiedOwnerToken, requireVerifiedOwner } from './server/ownerAuth.ts';
 import type { VerifiedOwnerUser } from './server/ownerAuth.ts';
 import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from './server/signingKeyResolver.ts';
@@ -301,191 +302,13 @@ async function startServer() {
     res.json({ ok: true, mode: IS_PROD ? 'production' : 'development' });
   });
 
-  // 4. FRONTEND STATIC / VITE MIDDLEWARE
-  let activeViteServer: Awaited<ReturnType<typeof createViteServer>> | null = null;
-  if (!IS_PROD) {
-    const vitePromise = createViteServer({
-      root: __dirname,
-      server: { middlewareMode: true, hmr: false, ws: false },
-      appType: 'mpa',
-    }).then((vite) => {
-      activeViteServer = vite;
-      return vite;
-    });
+  // Frontend serving (Vite dev / dist static) lives in server/frontendServing.ts (Phase 7 extraction).
+  const activeViteServer = registerFrontendServing(app, {
+    rootDir: __dirname,
+    isProd: IS_PROD,
+    injectPublicKeyIntoHtml,
+  });
 
-    vitePromise.catch((err) => {
-      console.error('[Hesba Server] Fatal Vite startup error:', err);
-      process.exit(1);
-    });
-
-    app.get('/@vite/client', async (_req: Request, res: Response, next: NextFunction) => {
-      try {
-        const vite = await vitePromise;
-        const result = await vite.transformRequest('/@vite/client');
-        if (!result || !result.code) {
-          next();
-          return;
-        }
-        const safeCode = result.code
-          .replace(
-            'transport.connect(createHMRHandler(handleMessage));',
-            '/* HMR WebSocket disabled */'
-          )
-          .replace(
-            'setupForwardConsoleHandler(transport, forwardConsole);',
-            '/* ForwardConsole disabled */'
-          )
-          .replaceAll(
-            'else throw new SendBeforeConnectError("send was called before connect");',
-            'else return;'
-          )
-          .replaceAll(
-            'else throw new SendBeforeConnectError("invoke was called before connect");',
-            'else return;'
-          );
-        res
-          .status(200)
-          .setHeader('Content-Type', 'application/javascript; charset=utf-8')
-          .end(safeCode);
-      } catch {
-        next();
-      }
-    });
-
-    app.get(['/', '/index.html'], async (_req: Request, res: Response, next: NextFunction) => {
-      try {
-        const vite = await vitePromise;
-        const htmlPath = path.resolve(__dirname, 'index.html');
-        const raw = fs.readFileSync(htmlPath, 'utf8');
-        const transformed = await vite.transformIndexHtml('/index.html', raw);
-        res
-          .status(200)
-          .setHeader('Content-Type', 'text/html; charset=utf-8')
-          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-          .end(injectPublicKeyIntoHtml(transformed));
-      } catch (e) {
-        next(e);
-      }
-    });
-
-    app.get('/owner-drive-sync', async (_req: Request, res: Response, next: NextFunction) => {
-      try {
-        const vite = await vitePromise;
-        const htmlPath = path.resolve(__dirname, 'owner-drive-sync.html');
-        const raw = fs.readFileSync(htmlPath, 'utf8');
-        const transformed = await vite.transformIndexHtml('/owner-drive-sync.html', raw);
-        res
-          .status(200)
-          .setHeader('Content-Type', 'text/html; charset=utf-8')
-          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-          .end(injectPublicKeyIntoHtml(transformed));
-      } catch (e) {
-        next(e);
-      }
-    });
-
-    app.get('/preview-erp', async (_req: Request, res: Response, next: NextFunction) => {
-      try {
-        const vite = await vitePromise;
-        const htmlPath = path.resolve(__dirname, 'erp-core.html');
-        const raw = fs.readFileSync(htmlPath, 'utf8');
-        const transformed = await vite.transformIndexHtml('/erp-core.html', raw);
-        res
-          .status(200)
-          .setHeader('Content-Type', 'text/html; charset=utf-8')
-          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-          .end(injectPublicKeyIntoHtml(transformed));
-      } catch (e) {
-        next(e);
-      }
-    });
-
-    app.get(['/app', '/app/'], async (_req: Request, res: Response, next: NextFunction) => {
-      try {
-        const vite = await vitePromise;
-        const htmlPath = path.resolve(__dirname, 'app.html');
-        const raw = fs.readFileSync(htmlPath, 'utf8');
-        const transformed = await vite.transformIndexHtml('/app.html', raw);
-        const cleanHtml = injectPublicKeyIntoHtml(
-          transformed.replace('<link rel="manifest" href="/manifest.webmanifest">', '')
-        );
-        res
-          .status(200)
-          .setHeader('Content-Type', 'text/html; charset=utf-8')
-          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-          .end(cleanHtml);
-      } catch (e) {
-        next(e);
-      }
-    });
-
-    app.get('/owner-vault', (_req: Request, res: Response) => {
-      res.status(404).type('text/plain').send('Not Found');
-    });
-
-    app.use(async (req: Request, res: Response, next: NextFunction) => {
-      try {
-        const vite = await vitePromise;
-        vite.middlewares(req, res, next);
-      } catch (e) {
-        next(e);
-      }
-    });
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.get(['/', '/index.html'], (_req: Request, res: Response) => {
-      const indexFile = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        const html = injectPublicKeyIntoHtml(fs.readFileSync(indexFile, 'utf8'));
-        res
-          .status(200)
-          .setHeader('Content-Type', 'text/html; charset=utf-8')
-          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-          .send(html);
-        return;
-      }
-      res.status(404).type('text/plain').send('Not Found');
-    });
-
-    app.get(['/app', '/app/'], (_req: Request, res: Response) => {
-      const appFile = path.join(distDir, 'app.html');
-      if (fs.existsSync(appFile)) {
-        const html = injectPublicKeyIntoHtml(fs.readFileSync(appFile, 'utf8'));
-        res
-          .status(200)
-          .setHeader('Content-Type', 'text/html; charset=utf-8')
-          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-          .send(html);
-        return;
-      }
-      res.status(404).type('text/plain').send('Not Found');
-    });
-
-    app.use(
-      express.static(distDir, {
-        index: false,
-        extensions: ['html'],
-      })
-    );
-
-    app.get('*', (req: Request, res: Response) => {
-      if (req.path.startsWith('/api/')) {
-        res.status(404).json({ ok: false, error: 'Endpoint not found' });
-        return;
-      }
-      const indexFile = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        const html = injectPublicKeyIntoHtml(fs.readFileSync(indexFile, 'utf8'));
-        res
-          .status(200)
-          .setHeader('Content-Type', 'text/html; charset=utf-8')
-          .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-          .send(html);
-        return;
-      }
-      res.status(404).type('text/plain').send('Not Found');
-    });
-  }
 
   app.use(apiErrorHandler);
 
