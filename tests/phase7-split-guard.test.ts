@@ -385,6 +385,23 @@ expect(!appAfterDevices.includes('const handleUpdatePairedDevices = (nextDevices
 expect(appAfterDevices.includes('useAppPairedDevices({'), 'App calls the devices hook');
 expect(appAfterDevices.includes("from './hooks/useAppPairedDevices'"), 'App imports the devices hook');
 
+
+// --- App branches hook extraction fidelity (switch rebase + add with dedupe) ---
+import { useAppBranches } from '../src/hooks/useAppBranches.ts';
+expect(typeof useAppBranches === 'function', 'useAppBranches is a function');
+const branchesHookSrc = readFileSync(join(process.cwd(), 'src/hooks/useAppBranches.ts'), 'utf8');
+expect(branchesHookSrc.includes('const handleSelectActiveBranch'), 'select handler lives in the hook');
+expect(branchesHookSrc.includes('const handleAddBranch'), 'add handler lives in the hook');
+expect(branchesHookSrc.includes('switchActiveBranchProducts({'), 'branch switch rebases stock');
+expect(branchesHookSrc.includes('persistProductsSafely(switched)'), 'switched products persisted');
+expect(branchesHookSrc.includes('prev.some((b) => b.name === trimmed)'), 'duplicate branch names rejected');
+expect(branchesHookSrc.includes("localStorage.setItem('hesba_branches_v3'"), 'branches persisted under the same key');
+expect(branchesHookSrc.includes('return { handleSelectActiveBranch, handleAddBranch };'), 'hook returns both handlers');
+const appAfterBranches = readFileSync(join(process.cwd(), 'src/App.tsx'), 'utf8');
+expect(!appAfterBranches.includes('const handleSelectActiveBranch = (nextBranch'), 'select handler removed from App.tsx');
+expect(appAfterBranches.includes('useAppBranches({'), 'App calls the branches hook');
+expect(appAfterBranches.includes("from './hooks/useAppBranches'"), 'App imports the branches hook');
+
 if (failures.length > 0) {
   console.error('phase7 split guard FAILED (' + failures.length + '):');
   for (const f of failures) console.error(' - ' + f);

@@ -64,6 +64,7 @@ import { Navigation } from './components/Navigation';
 import { ViewSuspenseFallback } from './components/ViewSuspenseFallback';
 import { useAppAuditLog } from './hooks/useAppAuditLog';
 import { useAppPairedDevices } from './hooks/useAppPairedDevices';
+import { useAppBranches } from './hooks/useAppBranches';
 // v2: شاشة انتظار التحميل السريع — هادئة، بلا تدرجات
 
 // v2 performance: الشاشات الإدارية الثقيلة تُحمّل عند الطلب (code-splitting) — الكاشير eager
@@ -500,44 +501,6 @@ export default function App() {
     return Array.isArray(saved) && saved.length > 0 ? saved[0] : INITIAL_BRANCHES[0];
   });
 
-  const handleSelectActiveBranch = (nextBranch: Branch) => {
-    if (!nextBranch || nextBranch.id === activeBranch.id) {
-      setActiveBranch(nextBranch);
-      return;
-    }
-    const prevId = activeBranch.id;
-    setProducts((prev) => {
-      const switched = switchActiveBranchProducts({
-        products: prev,
-        previousBranchId: prevId,
-        nextBranchId: nextBranch.id,
-      });
-      persistProductsSafely(switched);
-      return switched;
-    });
-    setActiveBranch(nextBranch);
-  };
-
-  const handleAddBranch = (name: string, city?: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return;
-    setBranches((prev) => {
-      if (prev.some((b) => b.name === trimmed)) return prev;
-      const newBranch: Branch = {
-        id: `b-${Date.now()}`,
-        name: trimmed,
-        city: city?.trim() || 'القاهرة الكبرى',
-        taxNumber: prev[0]?.taxNumber || '300-847-921',
-        phone: prev[0]?.phone || '+20 102 345 6789',
-        isMainRoastery: false,
-      };
-      const updated = [...prev, newBranch];
-      try {
-        localStorage.setItem('hesba_branches_v3', JSON.stringify(updated));
-      } catch (_e) {}
-      return updated;
-    });
-  };
   // Central license gate used by every mutating handler (declared before the state block so all
   // handlers below can guard uniformly — it only opens the activation modal and returns false).
   const requireActivatedLicenseForOperation = (): boolean => {
@@ -5955,6 +5918,14 @@ export default function App() {
       }
     }
   };
+
+  const { handleSelectActiveBranch, handleAddBranch } = useAppBranches({
+    activeBranch,
+    setActiveBranch,
+    setProducts,
+    setBranches,
+    persistProductsSafely: (next) => persistProductsSafely(next),
+  });
 
   const handleUpdateProductStock = (productId: string, newStock: number): boolean => {
     if (!requireActivatedLicenseForOperation()) return false;
