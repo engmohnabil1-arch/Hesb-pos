@@ -152,3 +152,11 @@
 - البناء الفعلي نُفّذ عبر Gradle 8.11.1 وJDK 21 وAndroid SDK 35، ونتج ملف `android/app/build/outputs/apk/debug/app-debug.apk` بحجم 41MB وتوقيع Debug تحقق منه `apksigner` (v1/v2). أضيفت أيضًا أوامر `android:sync` و`android:apk:debug` و`android:open`.
 - لم يُختبر APK على تابلت أو محاكٍ بعد؛ هذا بناء تجريبي فقط وليس إصدارًا عمليًا. المزامنة والطباعة والتخزين المستقل ما زالت مراحل لاحقة.
 - الحفظ محلي في الكوميت `65cc3cc` دون رفع على GitHub. ملف APK وأصول الويب المنسوخة و`local.properties` محسوسة داخل `.gitignore` الخاصة بأندرويد ولم تُحفظ.
+
+## ١٥) Phase 2 — PlatformBridge موحّد (Web/Electron/Android)
+
+- أُضيف `src/utils/platformBridge.ts` كحدّ منصات صريح وآمن: يكشف `electron` و`android` و`web` عبر Capacitor API و`window.electronAPI` دون لمس مفاتيح توقيع أو أي مواد خزنة.
+- وُجّه كشف Electron القائم في `src/utils/printTransport.ts` (`isDesktopShell`) وفي مفتاح درج النقود داخل `src/utils/biometricAndGateController.ts` عبر `isElectronShell()`؛ مسارات الطباعة والدرج الفعلية في Electron لم تتغير.
+- القدرات المعلنة بصراحة: الطباعة الأصلية وخادم API المحلي متاحان في Electron فقط الآن؛ بلوتوث الطباعة غير مفعّل بعد (`false`)؛ كاميرا الباركود تُعلن في أندرويد كقدرة واجهة فقط ولم تُختبر على جهاز.
+- التحقق: TypeScript نظيف، حارس التقسيم ومعمل الطابعات ناجحان، بناء إنتاج ناجح، `cap sync android` ناجح، وGradle أعاد بناء Debug APK بنجاح (41MB). لم يُختبر APK على تابلت حقيقي بعد.
+- الحفظ المحلي فقط وبلا رفع على GitHub.

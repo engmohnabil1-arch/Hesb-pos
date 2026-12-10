@@ -1,4 +1,5 @@
 import { Employee } from '../types';
+import { isElectronShell } from './platformBridge';
 import { getActiveBridgePort, getLocalBridgeAuthHeaders } from './directPrinter';
 import { notifySectorHubChanged } from './sectorHubSync';
 
@@ -192,9 +193,9 @@ export function playGateDeniedAlarm(): void {
 
 export function playCashDrawerKickSound(): void {
   // If running in Desktop wrapper container, trigger physical drawer RJ11 pulse!
-  if (typeof window !== 'undefined' && window.electronAPI?.isElectron) {
+  if (isElectronShell()) {
     try {
-      window.electronAPI.kickCashDrawer();
+      window.electronAPI?.kickCashDrawer();
     } catch (_e) {}
   }
 

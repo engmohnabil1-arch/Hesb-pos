@@ -8,6 +8,7 @@
 // It deliberately does NOT format receipts — the ESC/POS builders in directPrinter.ts already do
 // that. Transport stays dumb: bytes in, bytes out.
 import { getLocalBridgeAuthHeaders } from './directPrinter';
+import { isElectronShell } from './platformBridge';
 
 export type PrinterTransport = 'windows-driver' | 'windows-raw' | 'network' | 'system-print';
 
@@ -54,7 +55,7 @@ export function describePrintFailure(code: string | undefined, fallback = 'فش�
 }
 
 export function isDesktopShell(): boolean {
-  return typeof window !== 'undefined' && Boolean(window.electronAPI?.isElectron);
+  return isElectronShell();
 }
 
 export async function listAvailablePrinters(): Promise<AvailablePrinter[]> {
