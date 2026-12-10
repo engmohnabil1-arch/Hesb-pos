@@ -1,3 +1,5 @@
+// SECURITY (audit LIC-KEY-ROTATION): owner renewed the Ed25519 signing key; only its
+// public half is pinned here. Licenses signed by the retired key now fail verification.
 import * as ed from '@noble/ed25519';
 import { sha256, sha512 } from '@noble/hashes/sha2.js';
 import { BusinessActivityMode } from '../types';
@@ -20,7 +22,7 @@ ed.hashes.sha512 = sha512;
  */
 
 export const DEFAULT_HESBA_LICENSE_PUBLIC_KEY_HEX =
-  '8e662f5f2109cf05c716a2c49cb1fbe4dd315fb47c97ccd12b86fc439e03b6be';
+  'f36a99c5affcf056990a05d6dfec1d59fdc00a05949baef6636e9e0afa8bc6da';
 
 let _runtimePublicKeyHex: string | null = null;
 

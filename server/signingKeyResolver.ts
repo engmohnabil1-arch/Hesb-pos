@@ -1,3 +1,5 @@
+// SECURITY (audit LIC-KEY-ROTATION): owner renewed the Ed25519 signing key; only its
+// public half is pinned here. Licenses signed by the retired key now fail verification.
 // Owner signing-key resolution (Phase 7 extraction from server.ts).
 // Resolves the Ed25519 licence-signing key from the environment first, then
 // the local vault file; reports signing status; injects the public key (and
@@ -12,7 +14,7 @@ import * as ed from '@noble/ed25519';
 import { resolveActiveLicensePublicKeyHex } from '../scripts/privateCoreBuilder.ts';
 
 export const DEFAULT_HESBA_PUBLIC_KEY_HEX =
-  '8e662f5f2109cf05c716a2c49cb1fbe4dd315fb47c97ccd12b86fc439e03b6be';
+  'f36a99c5affcf056990a05d6dfec1d59fdc00a05949baef6636e9e0afa8bc6da';
 
 export interface OwnerPrivateKeyPayload {
   privateKeyHex: string;

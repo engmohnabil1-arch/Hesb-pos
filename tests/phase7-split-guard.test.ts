@@ -225,7 +225,7 @@ const savedEnvKey = process.env.HESBA_LICENSE_PRIVATE_KEY_HEX;
 delete process.env.HESBA_LICENSE_PRIVATE_KEY_HEX;
 const signTmp = mkdtempSync(join(tmpdir(), 'hesb-signing-'));
 const resolver = new SigningKeyResolver(signTmp, 'hw-token-test');
-expect(DEFAULT_HESBA_PUBLIC_KEY_HEX === '8e662f5f2109cf05c716a2c49cb1fbe4dd315fb47c97ccd12b86fc439e03b6be', 'default public key constant unchanged');
+expect(DEFAULT_HESBA_PUBLIC_KEY_HEX === 'f36a99c5affcf056990a05d6dfec1d59fdc00a05949baef6636e9e0afa8bc6da', 'default public key constant unchanged');
 expect(resolver.resolveOwnerPrivateKeyPayload() === null, 'no env/no file resolves null');
 const st0 = resolver.getSigningKeyStatus();
 expect(st0.signingKeyConfigured === false && st0.signingKeySource === 'none', 'unconfigured status');
