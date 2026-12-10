@@ -34,6 +34,30 @@ export default function PrinterLabPanel() {
   const [subnet, setSubnet] = useState('192.168.1');
   const [busy, setBusy] = useState('');
   const [log, setLog] = useState<LogEntry[]>([]);
+  const [copied, setCopied] = useState(false);
+
+  // A shop owner cannot describe a printer fault over the phone. One button produces the evidence a
+  // support call actually needs: what the machine sees, and what each attempt returned.
+  const copyDiagnostics = useCallback(async () => {
+    const platform = (window.electronAPI && window.electronAPI.platform) || 'browser';
+    const lines = [
+      'تقرير تشخيص الطباعة — حِسبة POS',
+      `التوقيت: ${new Date().toLocaleString('ar-EG')}`,
+      `المنصة: ${platform}`,
+      `مقاس الورق: ${paperWidth}`,
+      `الهدف الحالي: ${ip}:${port}`,
+      `الطابعات المثبتة: ${printers.length ? printers.map((p) => p.displayName).join(' | ') : 'لا يوجد'}`,
+      '--- آخر المحاولات ---',
+      ...(log.length ? log.map((entry) => `${entry.ok ? 'نجح' : 'فشل'} — ${entry.text}`) : ['لا محاولات بعد']),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  }, [ip, log, paperWidth, port, printers]);
 
   const push = useCallback((result: ProbeResult) => {
     setLog((previous) =>
@@ -207,6 +231,16 @@ export default function PrinterLabPanel() {
       </div>
 
       <div className="space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">3) سجل التشخيص</span>
+          <button
+            type="button"
+            onClick={() => void copyDiagnostics()}
+            className="px-2.5 py-1 rounded-lg text-[11px] border border-[var(--md-sys-color-outline-variant)]"
+          >
+            {copied ? 'تم النسخ ✓' : 'نسخ التقرير للدعم'}
+          </button>
+        </div>
         {busy && <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">جارٍ التنفيذ…</div>}
         {log.map((entry) => (
           <div
