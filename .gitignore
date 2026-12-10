@@ -20,3 +20,5 @@ developer-vault/Hesba-Private-Authority.html
 # Desktop packaging output
 release/
 electron-dist/
+
+.local-android/
