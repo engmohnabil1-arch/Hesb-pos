@@ -10,6 +10,7 @@ import {
 import { formatCurrency, generateSvgQrMatrix } from './formatters';
 import { multiplyMoney, roundQuantity } from './money';
 import { generateZatcaTlvBase64 } from './taxAndEInvoicingEngine';
+import { resolveApiUrl } from './lanClient';
 
 // ESC/POS Command Constants
 const ESC = 0x1b;
@@ -1288,7 +1289,8 @@ export async function sendToNetworkIpPrinter(
     typeof window !== 'undefined'
       ? String((window as unknown as { __HESBA_HW_TOKEN__?: string }).__HESBA_HW_TOKEN__ || '')
       : '';
-  for (const endpoint of ['/api/hardware/print-network', '/api/print-network-tcp']) {
+  // SECURITY (audit ANDROID-PHASE3): on the Android tablet these endpoints live on the shop PC.
+  for (const endpoint of ['/api/hardware/print-network', '/api/print-network-tcp'].map((p) => resolveApiUrl(p))) {
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 3000);

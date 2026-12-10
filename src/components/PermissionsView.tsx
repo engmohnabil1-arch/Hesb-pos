@@ -59,6 +59,7 @@ import {
   StatusIndicator,
   ModalShell,
 } from './ui/SaasPrimitives';
+import { LanServerSettingsCard } from './LanServerSettingsCard';
 
 interface PermissionsViewProps {
   permissions: AppPermissions;
@@ -1984,6 +1985,9 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
               })}
             </div>
           </div>
+
+          {/* SECURITY (audit ANDROID-PHASE3): Android tablet LAN client — shop-PC server address. */}
+          <LanServerSettingsCard />
         </div>
       )}
 

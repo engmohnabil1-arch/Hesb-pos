@@ -33,6 +33,7 @@ import {
   X,
 } from 'lucide-react';
 import { ALL_12_SECTORS_CATALOG } from '../data/sectorsCatalog';
+import { resolveApiUrl } from '../utils/lanClient';
 import {
   clearCachedDriveAccessToken,
   formatFirebaseAuthErrorAr,
@@ -1403,7 +1404,7 @@ export const OwnerDriveSyncApp: React.FC = () => {
           'مفتاح التوقيع Ed25519 غير مهيّأ على الخادم. رتّب المفتاح الخاص أولاً (متغير HESBA_* أو ملف المفتاح) ثم أعد الإصدار.'
         );
       }
-      const resp = await fetch('/api/vault/issue-license', {
+      const resp = await fetch(resolveApiUrl('/api/vault/issue-license'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

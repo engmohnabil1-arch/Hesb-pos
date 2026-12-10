@@ -16,6 +16,7 @@
  */
 
 import { getOrCreateLocalBridgeToken } from './directPrinter';
+import { resolveApiUrl } from './lanClient';
 import { computeBootModeSignature } from './securityEngine';
 import { auth } from './firebaseSync';
 import {
@@ -611,7 +612,7 @@ export async function fetchOwnerVaultStatus(
 ): Promise<OwnerVaultBackendStatus> {
   const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
   const query = options?.skipAutoBuild ? '?autoBuild=0' : '';
-  const res = await fetch(`/api/vault/status${query}`, {
+  const res = await fetch(resolveApiUrl(`/api/vault/status${query}`), {
     cache: 'no-store',
     headers,
   });
@@ -641,7 +642,7 @@ export async function initOwnerSigningKey(
   matchesDefaultPublicKey: boolean;
 }> {
   const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
-  const res = await fetch('/api/vault/init-signing-key', {
+  const res = await fetch(resolveApiUrl('/api/vault/init-signing-key'), {
     method: 'POST',
     headers: {
       ...headers,
@@ -673,7 +674,7 @@ export async function fetchProtectedCoreHtml(
   explicitIdToken?: string
 ): Promise<string> {
   const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
-  const res = await fetch('/api/vault/core-bundle', {
+  const res = await fetch(resolveApiUrl('/api/vault/core-bundle'), {
     cache: 'no-store',
     headers,
   });
@@ -703,7 +704,7 @@ export async function fetchPrivateAuthorityConsoleBytes(
   explicitIdToken?: string
 ): Promise<Uint8Array> {
   const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
-  const res = await fetch('/api/vault/authority-console', {
+  const res = await fetch(resolveApiUrl('/api/vault/authority-console'), {
     cache: 'no-store',
     headers,
   });
@@ -733,7 +734,7 @@ export async function downloadOwnerPrivateKeyJson(
   explicitIdToken?: string
 ): Promise<void> {
   const headers = await getOwnerVaultAuthHeaders(explicitIdToken);
-  const res = await fetch('/api/vault/private-key', {
+  const res = await fetch(resolveApiUrl('/api/vault/private-key'), {
     cache: 'no-store',
     headers,
   });

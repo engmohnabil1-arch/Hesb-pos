@@ -33,6 +33,14 @@ export const isAllowedAppCorsOrigin = (origin: string | undefined, req: Request)
   if (normalizedOrigin === 'capacitor://localhost') {
     return true;
   }
+  // SECURITY (audit ANDROID-PHASE3): the Android tablet app is served from https://localhost by
+  // Capacitor, while its API calls target the shop PC over the LAN. Allow that exact app origin
+  // (and the http variant some WebView builds send) so the tablet can use the shop server at all.
+  // Authorization is unchanged: every privileged route still needs its session/owner token, and
+  // hardware routes additionally require a private source address plus the per-boot token.
+  if (/^https?:\/\/localhost$/i.test(normalizedOrigin)) {
+    return true;
+  }
   if (/^https:\/\/ais-(?:dev|pre)-[a-z0-9-]+\.europe-west3\.run\.app$/i.test(normalizedOrigin)) {
     return true;
   }

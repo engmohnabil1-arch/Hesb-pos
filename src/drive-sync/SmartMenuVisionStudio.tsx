@@ -19,6 +19,7 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { ALL_12_SECTORS_CATALOG } from '../data/sectorsCatalog';
+import { resolveApiUrl } from '../utils/lanClient';
 import {
   DynamicMenuCategory,
   Product,
@@ -207,7 +208,7 @@ export const SmartMenuVisionStudio: React.FC<SmartMenuVisionStudioProps> = ({
     setGeminiHealthStatus('checking');
     const ctrl = new AbortController();
     const t = window.setTimeout(() => ctrl.abort(), 5000);
-    fetch('/api/menu/health', { cache: 'no-store', signal: ctrl.signal })
+    fetch(resolveApiUrl('/api/menu/health'), { cache: 'no-store', signal: ctrl.signal })
       .then((r) => r.json())
       .then((d: { ok?: boolean; geminiConfigured?: boolean }) => {
         if (d?.ok && d.geminiConfigured) {

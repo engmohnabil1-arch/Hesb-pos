@@ -19,6 +19,7 @@ import {
 } from '../types';
 import { getPublicShareableOrigin, isClientBundleLocked } from './licenseManager';
 import { auth as firebaseAuth } from './firebaseSync';
+import { getSavedLanServerOrigin } from './lanClient';
 
 export interface WebSyncDevicePresence {
   deviceId: string;
@@ -134,6 +135,11 @@ export function resolveWebSyncApiBase(customOrigin?: string): string {
   if (customOrigin && /^https?:\/\//i.test(customOrigin.trim())) {
     return customOrigin.trim().replace(/\/+$/, '');
   }
+  // SECURITY (audit ANDROID-PHASE3): the Android tablet app has no same-origin server, so its
+  // saved shop-PC LAN origin (Settings > LAN client card) is the sync base. Web/Electron return
+  // null here and keep the original same-origin/public-origin resolution below.
+  const lanOrigin = getSavedLanServerOrigin();
+  if (lanOrigin) return lanOrigin;
   const proto = window.location.protocol;
   if (!isClientBundleLocked() && (proto === 'http:' || proto === 'https:')) {
     return window.location.origin.replace(/\/+$/, '');

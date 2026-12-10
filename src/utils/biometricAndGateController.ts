@@ -2,6 +2,7 @@ import { Employee } from '../types';
 import { isElectronShell } from './platformBridge';
 import { getActiveBridgePort, getLocalBridgeAuthHeaders } from './directPrinter';
 import { notifySectorHubChanged } from './sectorHubSync';
+import { resolveApiUrl } from './lanClient';
 
 // ============================================================================
 // 1. REAL WEBSERIAL USB RELAY & NETWORK TURNSTILE CONTROLLER
@@ -319,7 +320,7 @@ export async function triggerTurnstileRelayPulse(
         typeof window !== 'undefined'
           ? String((window as unknown as { __HESBA_HW_TOKEN__?: string }).__HESBA_HW_TOKEN__ || '')
           : '';
-      const netRes = await fetch('/api/hardware/gate-test', {
+      const netRes = await fetch(resolveApiUrl('/api/hardware/gate-test'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -410,7 +411,7 @@ export async function testNetworkGateConnection(
       typeof window !== 'undefined'
         ? String((window as unknown as { __HESBA_HW_TOKEN__?: string }).__HESBA_HW_TOKEN__ || '')
         : '';
-    const res = await fetch('/api/hardware/gate-test', {
+    const res = await fetch(resolveApiUrl('/api/hardware/gate-test'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -791,7 +792,7 @@ export async function testBiometricDeviceConnection(
       typeof window !== 'undefined'
         ? String((window as unknown as { __HESBA_HW_TOKEN__?: string }).__HESBA_HW_TOKEN__ || '')
         : '';
-    const res = await fetch('/api/hardware/biometric-test', {
+    const res = await fetch(resolveApiUrl('/api/hardware/biometric-test'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

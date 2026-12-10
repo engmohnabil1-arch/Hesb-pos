@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { auth as firebaseAuth } from '../../utils/firebaseSync';
 import { getCartItemUnitPrice } from '../../types/Invoice';
 import type { Order } from '../../types';
+import { resolveApiUrl } from '../../utils/lanClient';
 
 export interface UseReportsDispatchDeps {
   flaggedReceipts: Order[];
@@ -69,7 +70,7 @@ export function useReportsDispatch(deps: UseReportsDispatchDeps) {
         .filter(([key]) => !key.startsWith('_'))
         .map(([key, value]) => `${key}: ${value}`)
         .join('\n');
-      const response = await fetch('/api/agentmail/send', {
+      const response = await fetch(resolveApiUrl('/api/agentmail/send'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

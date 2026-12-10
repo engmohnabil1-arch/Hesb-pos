@@ -9,6 +9,7 @@
 // that. Transport stays dumb: bytes in, bytes out.
 import { getLocalBridgeAuthHeaders } from './directPrinter';
 import { isElectronShell } from './platformBridge';
+import { resolveApiUrl } from './lanClient';
 
 export type PrinterTransport = 'windows-driver' | 'windows-raw' | 'network' | 'system-print';
 
@@ -75,7 +76,7 @@ export async function listAvailablePrinters(): Promise<AvailablePrinter[]> {
 }
 
 async function postHardware(path: string, body: unknown): Promise<Response> {
-  return fetch(path, {
+  return fetch(resolveApiUrl(path), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
     body: JSON.stringify(body),

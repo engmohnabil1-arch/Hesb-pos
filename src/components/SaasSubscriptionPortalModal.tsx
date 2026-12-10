@@ -28,6 +28,7 @@ import {
   signInWithGoogleCloud,
 } from '../utils/firebaseSync';
 import { ModalShell, StatusIndicator } from './ui/SaasPrimitives';
+import { resolveApiUrl } from '../utils/lanClient';
 
 interface SaasPlanDef {
   id: 'monthly_30' | 'quarterly_90' | 'annual_365' | 'lifetime';
@@ -137,7 +138,7 @@ export const SaasSubscriptionPortalModal: React.FC<SaasSubscriptionPortalModalPr
 
   useEffect(() => {
     if (!isOpen) return;
-    fetch('/api/saas/plans')
+    fetch(resolveApiUrl('/api/saas/plans'))
       .then((r) => r.json())
       .then((d) => {
         if (d?.ok && Array.isArray(d.plans)) setPlans(d.plans);
@@ -167,7 +168,7 @@ export const SaasSubscriptionPortalModal: React.FC<SaasSubscriptionPortalModalPr
         setAdminError('يلزم تسجيل الدخول بحساب المالك المعتمد (Google) لعرض طلبات التحويل وإدارة الأجهزة.');
         return;
       }
-      const resp = await fetch('/api/saas/admin/overview', {
+      const resp = await fetch(resolveApiUrl('/api/saas/admin/overview'), {
         headers: { Authorization: `Bearer ${idToken}` },
       });
       const data = await resp.json();
@@ -216,7 +217,7 @@ export const SaasSubscriptionPortalModal: React.FC<SaasSubscriptionPortalModalPr
     setBusy(true);
     try {
       const activityCode = ACTIVITY_LICENSE_CODES[businessType] || 'RST';
-      const resp = await fetch('/api/saas/checkout', {
+      const resp = await fetch(resolveApiUrl('/api/saas/checkout'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -261,7 +262,7 @@ export const SaasSubscriptionPortalModal: React.FC<SaasSubscriptionPortalModalPr
     setErrorMsg('');
     setBusy(true);
     try {
-      const resp = await fetch('/api/saas/submit-transfer-proof', {
+      const resp = await fetch(resolveApiUrl('/api/saas/submit-transfer-proof'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -343,7 +344,7 @@ export const SaasSubscriptionPortalModal: React.FC<SaasSubscriptionPortalModalPr
     setAdminError('');
     try {
       const idToken = await auth.currentUser?.getIdToken();
-      const resp = await fetch('/api/saas/admin/approve-payment', {
+      const resp = await fetch(resolveApiUrl('/api/saas/admin/approve-payment'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -375,7 +376,7 @@ export const SaasSubscriptionPortalModal: React.FC<SaasSubscriptionPortalModalPr
     setAdminError('');
     try {
       const idToken = await auth.currentUser?.getIdToken();
-      const resp = await fetch('/api/saas/admin/device-status', {
+      const resp = await fetch(resolveApiUrl('/api/saas/admin/device-status'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -404,7 +405,7 @@ export const SaasSubscriptionPortalModal: React.FC<SaasSubscriptionPortalModalPr
     setAdminError('');
     try {
       const idToken = await auth.currentUser?.getIdToken();
-      const resp = await fetch('/api/saas/admin/renew-device', {
+      const resp = await fetch(resolveApiUrl('/api/saas/admin/renew-device'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

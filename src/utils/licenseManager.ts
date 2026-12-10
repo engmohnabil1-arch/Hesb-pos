@@ -6,6 +6,7 @@ import { BusinessActivityMode } from '../types';
 import { getActiveBridgePort, getLocalBridgeAuthHeaders } from './directPrinter';
 import { auth as firebaseAuth, fetchCloudDeviceActivation } from './firebaseSync';
 import { deriveDeviceSealHex } from './securityEngine';
+import { resolveApiUrl } from './lanClient';
 
 ed.hashes.sha512 = sha512;
 
@@ -106,7 +107,7 @@ export async function refreshLicensePublicKeyFromServer(): Promise<string> {
     // trust, exactly as before.
     const idToken = await firebaseAuth.currentUser?.getIdToken().catch(() => '') || '';
     if (!idToken) return current;
-    const resp = await fetch('/api/license/public-key', {
+    const resp = await fetch(resolveApiUrl('/api/license/public-key'), {
       cache: 'no-store',
       headers: { Authorization: `Bearer ${idToken}` },
     });
@@ -1231,7 +1232,7 @@ export async function syncCloudActivationForDevice(
       portalHeaders['x-hesba-claim-token'] = claimToken;
     }
     const portalResp = await fetch(
-      `/api/saas/device-status?deviceSerial=${encodeURIComponent(cleanSerial)}`,
+      resolveApiUrl(`/api/saas/device-status?deviceSerial=${encodeURIComponent(cleanSerial)}`),
       { cache: 'no-store', headers: portalHeaders }
     );
     if (portalResp.ok) {

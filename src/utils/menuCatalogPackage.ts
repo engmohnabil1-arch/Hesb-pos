@@ -1,5 +1,6 @@
 // SECURITY (audit 2.5): the vision endpoint is authenticated with the device's local bridge token.
 import { getLocalBridgeAuthHeaders } from './directPrinter';
+import { getSavedLanServerOrigin } from './lanClient';
 import {
   BusinessActivityMode,
   DynamicMenuCategory,
@@ -501,6 +502,10 @@ function getMenuVisionEndpointCandidates(): string[] {
     __HESBA_API_ORIGIN__?: string;
   };
 
+  // SECURITY (audit ANDROID-PHASE3): the Android tablet's shop-PC LAN origin is tried first.
+  const lanOrigin = (() => {
+    try { return getSavedLanServerOrigin() || ''; } catch { return ''; }
+  })();
   let savedOrigin = '';
   try {
     savedOrigin = (localStorage.getItem('hisba_cloud_api_origin_v1') || '').trim();
@@ -509,6 +514,7 @@ function getMenuVisionEndpointCandidates(): string[] {
   }
 
   const rawOrigins = [
+    lanOrigin,
     savedOrigin,
     win.__HESBA_SHARED_ORIGIN__ || '',
     win.__HESBA_API_ORIGIN__ || '',

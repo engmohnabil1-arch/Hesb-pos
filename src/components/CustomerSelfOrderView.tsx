@@ -32,6 +32,7 @@ import { formatCurrency } from '../utils/formatters';
 import { resolveResolvedCategories } from '../utils/menuCatalogPackage';
 import { addMoney, multiplyMoney, sumMoney } from '../utils/money';
 import { readEncryptedOrPlainHubState } from '../utils/sectorHubSync';
+import { resolveApiUrl } from '../utils/lanClient';
 import {
   getBaseCatalogForMode,
   getModeStorageKeySuffix,
@@ -138,7 +139,7 @@ export const CustomerSelfOrderView: React.FC = () => {
         // If storeCode provided (guest scanning from phone on different device), load live public menu
         if (storeCode) {
           const resp = await fetch(
-            `/api/store-sync/public-menu?storeCode=${encodeURIComponent(storeCode)}&sectorKey=${encodeURIComponent(suffix)}`
+            resolveApiUrl(`/api/store-sync/public-menu?storeCode=${encodeURIComponent(storeCode)}&sectorKey=${encodeURIComponent(suffix)}`)
           );
           if (resp.ok) {
             const payload = await resp.json();
@@ -184,7 +185,7 @@ export const CustomerSelfOrderView: React.FC = () => {
             const trackingToken = String(activeTrackedOrder.trackingToken || '');
             if (!trackingToken) return;
             const resp = await fetch(
-              `/api/store-sync/qr-order-status?storeCode=${encodeURIComponent(storeCode)}&sectorKey=${encodeURIComponent(suffix)}&orderId=${encodeURIComponent(activeTrackedOrder.id)}&trackingToken=${encodeURIComponent(trackingToken)}`
+              resolveApiUrl(`/api/store-sync/qr-order-status?storeCode=${encodeURIComponent(storeCode)}&sectorKey=${encodeURIComponent(suffix)}&orderId=${encodeURIComponent(activeTrackedOrder.id)}&trackingToken=${encodeURIComponent(trackingToken)}`)
             );
             if (resp.ok) {
               const data = await resp.json();

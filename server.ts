@@ -211,6 +211,29 @@ async function startServer() {
   // (X-Hesba-Bridge-Token, minted in directPrinter.ts), falling back to the signed-in owner
   // for headless callers.
 
+  // SECURITY (audit ANDROID-PHASE3): one CORS preflight/response pass for every /api surface so
+  // the Android tablet (origin https://localhost, served by Capacitor) can call the shop PC over
+  // the LAN. Allowed app origins get CORS headers; disallowed cross-site origins still get 403 on
+  // the menu/einvoice/hardware surfaces below, which keep their own stricter checks and tokens.
+  app.use('/api', (req: Request, res: Response, next: NextFunction) => {
+    const origin = req.get('origin');
+    res.setHeader('Vary', 'Origin');
+    if (origin && isAllowedAppCorsOrigin(origin, req)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, x-hesba-sync-token, x-hesba-hw-token, x-hesba-bridge-token, x-hesba-claim-token'
+      );
+      res.setHeader('Access-Control-Max-Age', '86400');
+    }
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+  });
+
   app.use('/api/einvoice', (req: Request, res: Response, next: NextFunction) => {
     if (req.path === '/health') {
       next();

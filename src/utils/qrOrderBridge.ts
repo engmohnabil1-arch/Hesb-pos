@@ -13,6 +13,7 @@ import {
   sumMoney,
 } from './money';
 import { readSectorScopedHubState, writeSectorScopedHubState } from './sectorHubSync';
+import { resolveApiUrl } from './lanClient';
 
 export type QrOrderStatus =
   | 'pending_cashier'
@@ -336,7 +337,7 @@ export async function pushQrSelfOrderRemote(
 ): Promise<{ ok: boolean; order?: QrSelfOrderRequest; error?: string; isTransient?: boolean }> {
   if (!record.storeCode) return { ok: false, error: 'NO_STORE_CODE' };
   try {
-    const resp = await fetch('/api/store-sync/qr-order', {
+    const resp = await fetch(resolveApiUrl('/api/store-sync/qr-order'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
