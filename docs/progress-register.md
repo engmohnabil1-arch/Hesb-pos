@@ -144,3 +144,11 @@
 - اكتُشف أن إضافة AlphaCode Browser Agent **مثبّتة فعلًا ونشطة** في بروفايل `default-release` (يملك `alpha-agent@alpha-agent.local.xpi` وحالة active)، وأن Firefox لم يكن يعمل — تم تشغيله بالبروفايل الصحيح وفتح `localhost:3000`.
 - الـnative messaging host مسجّل في الريجستري باسميه، وملفاه سليمان ويشيران لنفس ملف الـhost الموجود، وكلاهما يسمح بهوية الإضافة.
 - مع ذلك الجسر ما زال `not responding / extension-bridge mismatch` وملف الـhost لا يُستدعى أصلًا — فالخلل داخل توصيل الإضافة بالجسر نفسه، لا في التثبيت. لا مزيد من المحاولات الآلية؛ الاختبار البصري يظل يدويًا أو بعد إصلاح الجسر من إعدادات AlphaCode.
+
+## ١٤) Phase 1 — Capacitor Android shell + أول APK (Debug)
+
+- أضيف Capacitor 7 حول واجهة Vite الحالية دون تغيير سلوك نسخة الويب أو ملفات الـEXE: حزم `@capacitor/core` و`@capacitor/android` و`@capacitor/cli`، ملف `capacitor.config.json` ومجلد `android/` المولّد.
+- الهوية: `com.hesba.pos`، اسم التطبيق `حِسبة POS`، إصدار 1.0 (versionCode 1)، `minSdk 23` (Android 7)، و`target/compileSdk 35`.
+- البناء الفعلي نُفّذ عبر Gradle 8.11.1 وJDK 21 وAndroid SDK 35، ونتج ملف `android/app/build/outputs/apk/debug/app-debug.apk` بحجم 41MB وتوقيع Debug تحقق منه `apksigner` (v1/v2). أضيفت أيضًا أوامر `android:sync` و`android:apk:debug` و`android:open`.
+- لم يُختبر APK على تابلت أو محاكٍ بعد؛ هذا بناء تجريبي فقط وليس إصدارًا عمليًا. المزامنة والطباعة والتخزين المستقل ما زالت مراحل لاحقة.
+- الحفظ محلي في الكوميت `65cc3cc` دون رفع على GitHub. ملف APK وأصول الويب المنسوخة و`local.properties` محسوسة داخل `.gitignore` الخاصة بأندرويد ولم تُحفظ.
