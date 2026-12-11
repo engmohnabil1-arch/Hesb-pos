@@ -57,3 +57,64 @@
 **السبب:** خطر تعارض ودمج عالٍ مع ملف بهذا الحجم، ولا توجد تغطية اختبارات كافية لحمايته.
 
 **الأثر:** الشاشات الجديدة تُبنى كملفات مستقلة، وربطها بـ App يبقى مهمة منفصلة يُقرّرها القائد لاحقًا.
+
+---
+
+## D-005 — خريطة جسر التوكنز الفعلية (تُصحّح D-002)
+
+**التاريخ:** 2026-12-11 · **الحالة:** ✅ نهائي · **يُطبَّق في T3**
+
+**المشكلة المكتشفة:** D-002 كان يقول «كل متغيرات shadcn تشير إلى `var(--md-sys-color-*)`» بصيغة عامة. الفحص الفعلي لـ `src/index.css` أثبت أن **ثلاثة توكنز غير موجودة أصلًا**:
+
+| توكن طلبته D-002 | الحالة الحقيقية | الأثر لو تُرك |
+|---|---|---|
+| `--md-sys-color-background` | ❌ غير موجود | `--background` يصبح فارغًا → خلفيات شفافة |
+| `--md-sys-color-secondary` | ❌ غير موجود (يوجد `secondary-container` فقط) | أزرار ثانوية بلا لون |
+| `--md-sys-color-tertiary` | ❌ غير موجود (يوجد `tertiary-container` فقط) | تمييز بلا لون |
+
+**القرار — الخريطة الملزمة (لا اجتهاد فيها):**
+
+```css
+@layer base {
+  :root {
+    --background: var(--md-sys-color-surface);
+    --foreground: var(--md-sys-color-on-surface);
+
+    --card: var(--md-sys-color-surface-container-lowest);
+    --card-foreground: var(--md-sys-color-on-surface);
+
+    --popover: var(--md-sys-color-surface-container-lowest);
+    --popover-foreground: var(--md-sys-color-on-surface);
+
+    --primary: var(--md-sys-color-primary);
+    --primary-foreground: var(--md-sys-color-on-primary);
+
+    --secondary: var(--md-sys-color-secondary-container);
+    --secondary-foreground: var(--md-sys-color-on-secondary-container);
+
+    --muted: var(--md-sys-color-surface-container);
+    --muted-foreground: var(--md-sys-color-on-surface-variant);
+
+    --accent: var(--md-sys-color-tertiary-container);
+    --accent-foreground: var(--md-sys-color-on-tertiary-container);
+
+    --destructive: var(--md-sys-color-error);
+    --destructive-foreground: var(--md-sys-color-surface-container-lowest);
+
+    --border: var(--md-sys-color-outline-variant);
+    --input: var(--md-sys-color-outline-variant);
+    --ring: var(--md-sys-color-primary);
+
+    --radius: var(--md-sys-shape-sm);
+  }
+}
+```
+
+**ملاحظات إلزامية:**
+- كل قيمة على يمين المعادلة **موجودة فعليًا** في `src/index.css` (تم التحقق سطرًا بسطر).
+- لا `hex` جديد، لا `--md-sys-color-background/secondary/tertiary`.
+- `--radius` يقرأ من `--md-sys-shape-sm` (10px) الموجود في السطر 62.
+
+**البديل المرفوض:** إنشاء التوكنز الناقصة كقيم hex جديدة — يخلق مصدر حقيقة ثانيًا ويناقض D-002.
+
+**التحقق المطلوب من T3:** بعد التطبيق، افتح أي زر shadcn وتأكد أن خلفيته `#0F6A5E` لا شفافة.

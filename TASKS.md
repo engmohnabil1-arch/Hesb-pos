@@ -183,13 +183,15 @@
 [مهمة T3 · المسؤول: المتوسط (Builder)]
 المشروع: Hesb-pos — C:\Users\mmnnn\GitHub\Hesb-pos · React 19.3.1 · Vite 8.3.8 · Tailwind v4 (@tailwindcss/vite) · TypeScript strict.
 
-اقرأ أولًا: PROGRESS.md · DECISIONS.md (D-001, D-002, D-003) · src/index.css (خصوصًا بلوك M3) · src/components/ui/SaasPrimitives.tsx.
+اقرأ أولًا: PROGRESS.md · DECISIONS.md (D-001, D-002, D-003, **D-005 ملزمة**) · src/index.css (خصوصًا بلوك M3) · src/components/ui/SaasPrimitives.tsx.
 
 المطلوب:
 1. أنشئ components.json لإعداد shadcn/ui على Tailwind v4 (style: new-york، rsc: false، tsx: true، aliases: @/components و @/lib/utils).
 2. ثبّت الحزم الأساسية فقط: clsx, tailwind-merge, class-variance-authority, @radix-ui/react-slot.
 3. أنشئ src/lib/utils.ts بدالة cn().
-4. ابنِ جسر التوكنز: في نهاية src/index.css (في @layer base) عرّف متغيرات shadcn (--background, --foreground, --card, --popover, --primary, --secondary, --muted, --accent, --destructive, --border, --input, --ring, --radius) — كلها var(--md-sys-color-*) حسب D-002. لا تكتب أي hex جديد.
+4. ابنِ جسر التوكنز: انسخ خريطة D-005 من DECISIONS.md **حرفيًا** إلى نهاية src/index.css داخل @layer base.
+   ⚠️ تحذير مُتحقَّق منه: --md-sys-color-background و --md-sys-color-secondary و --md-sys-color-tertiary **غير موجودة** في src/index.css. لا تخترعها ولا تستخدمها. الخريطة في D-005 تستخدم البدائل الموجودة (surface / secondary-container / tertiary-container / md-sys-shape-sm).
+   لا تكتب أي hex جديد.
 5. أضف الكومبوننتات الأساسية فقط: button, input, label, card, dialog, dropdown-menu, select, tabs, badge, table, toast/sonner, scroll-area, separator, skeleton. ضعها في src/components/ui/.
 6. تأكد أن كل كومبوننت يستخدم خصائص منطقية (ms-/me-/ps-/pe-) لا left/right.
 
