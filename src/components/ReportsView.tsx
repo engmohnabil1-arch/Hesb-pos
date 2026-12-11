@@ -802,41 +802,46 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const { exportToExcel } = useReportsExport({ filteredOrders });
 
-  // SECURITY (audit T8-wiring): زر تبديل لوحة التقارير الجديدة اختيارية فقط.
-  // اللوحة الجديدة عرض فقط قيّم محسوبة أصلًا هنا (totalGrossWithTaxAndDelivery
-  // وscaledOrdersCount وavgTicketValue وrefundedOrders) وتصديرها نفس
-  // exportToExcel الحالي — لا حساب ولا export جديد داخل المكون المعروض.
-  const [useNewReportsUi, setUseNewReportsUi] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('hisba_ui_reports_v2') !== '0';
-    } catch {
-      return false;
-    }
-  });
-  const toggleNewReportsUi = () => {
-    setUseNewReportsUi((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('hisba_ui_reports_v2', next ? '1' : '0');
-      } catch {
-        // التخزين غير متاح — التبديل يبقى في الذاكرة فقط
-      }
-      return next;
-    });
-  };
+  // SECURITY (audit UI-finalize): التبديل الصامت فقط — لا زر ظاهر. القيمة تُقرأ من localStorage عند أول تحميل فقط.
+  // SECURITY (audit UI-finalize2): الواجهة الجديدة للتقارير دائمًا — لا قراءة من التخزين (نفس سبب الكاشير).
+  const [useNewReportsUi] = useState<boolean>(true);
   if (useNewReportsUi) {
+    const newReportsTabs = [
+      { id: 'Enterprise_channels', label: 'المبيعات والأقسام والضرائب' },
+      {
+        id: 'Enterprise_variance',
+        label: isGym
+          ? 'جرد البروتين بار والمستهلكات'
+          : isElectrical
+          ? 'مطابقة قص الكابلات والمخزون'
+          : isBookstore
+          ? 'جرد ورق التصوير والأحبار'
+          : 'انحراف الخامات والهدر والطيارين',
+      },
+      { id: 'five_receipts', label: 'تنبيهات الإدارة والفواتير الموقوفة' },
+      { id: 'forensic_rates', label: 'رقابة المرتجعات والخصومات' },
+      { id: 'z_reports', label: 'إغلاق الورديات', count: scopedZReports.length },
+      { id: 'audit_log', label: 'السجل الرقابي', count: scopedAuditLogs.length },
+      { id: 'pnl', label: 'قائمة الدخل والأرباح (P&L)' },
+      { id: 'menu_engineering', label: 'تحليل ربحية الأصناف' },
+      { id: 'general_ledger', label: 'دفتر الأستاذ والقيد المزدوج' },
+      { id: 'trial_balance', label: 'ميزان المراجعة' },
+      { id: 'balance_sheet', label: 'المركز المالي والميزانية' },
+      { id: 'einvoice_queue', label: 'الفوترة الإلكترونية (ZATCA / ETA)' },
+      { id: 'advanced_analytics', label: 'تحليلات المخاطر والنفاد والريسبي' },
+    ].filter(
+      (tab) =>
+        userRole !== 'cashier' ||
+        (tab.id !== 'pnl' &&
+          tab.id !== 'menu_engineering' &&
+          tab.id !== 'general_ledger' &&
+          tab.id !== 'trial_balance' &&
+          tab.id !== 'balance_sheet' &&
+          tab.id !== 'einvoice_queue' &&
+          tab.id !== 'advanced_analytics')
+    );
     return (
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
-          <span>واجهة التقارير — الجديدة (shadcn)</span>
-          <button
-            type="button"
-            onClick={toggleNewReportsUi}
-            className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-          >
-            العودة للواجهة الحالية
-          </button>
-        </div>
         <ReportsPanel
           kpis={{
             totalSales: totalGrossWithTaxAndDelivery,
@@ -844,6 +849,15 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             averageTicket: avgTicketValue,
             refundsCount: refundedOrders.length,
             refundsAmount: sumMoney(refundedOrders.map((invoice) => invoice.total)),
+            netSales,
+            cogs: estimatedCogs,
+            expenses: totalExpenses,
+            operatingProfit: netOperatingProfit,
+            taxCollected: totalTaxCollected,
+            grossSales,
+            discounts: totalDiscountValue,
+            deliveryFees: totalDeliveryFees,
+            growthPct: realGrowthPct,
           }}
           chartData={[
             { id: 'dine-in', label: 'صالة وطاولات', value: dineInRevenue, ordersCount: dineInOrders.length, amount: dineInRevenue },
@@ -856,6 +870,150 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             { id: 'takeaway', label: 'استلام', sales: takeawayRevenue, ordersCount: takeawayOrders.length, amount: takeawayRevenue },
             { id: 'delivery', label: 'توصيل', sales: deliveryRevenue, ordersCount: deliveryOrders.length, amount: deliveryRevenue },
           ].filter((row) => row.ordersCount > 0)}
+          categoriesRows={categoryAnalytics.map((cat) => ({
+            id: cat.id,
+            label: cat.name,
+            sales: cat.revenue,
+            ordersCount: cat.soldQty,
+            amount: cat.profit,
+            note: `تكلفة ${formatCurrency(cat.cogs, currency, dialect)} · ${cat.foodCostPct.toFixed(1)}%`,
+          }))}
+          taxRows={[
+            { id: 'gross', label: 'إجمالي المبيعات قبل الخصم والضريبة', amount: grossSales },
+            { id: 'discounts', label: 'إجمالي الخصومات الممنوحة', amount: -totalDiscountValue },
+            { id: 'net', label: 'صافي المبيعات الخاضعة للضريبة', amount: netSales },
+            { id: 'tax', label: 'ضريبة القيمة المضافة المحصلة (VAT 14%)', amount: totalTaxCollected },
+            { id: 'delivery', label: 'إجمالي رسوم توصيل الدليفري', amount: totalDeliveryFees },
+            { id: 'total', label: 'الإجمالي الشامل المحصل', amount: totalGrossWithTaxAndDelivery },
+          ]}
+          paymentsRows={[
+            { id: 'cash', label: 'النقدية بالدرج (كاش)', amount: cashSalesTotal },
+            { id: 'card', label: 'بطاقات بنكية وفيزا', amount: cardSalesTotal },
+            { id: 'instapay', label: 'إنستا باي ومحافظ إلكترونية', amount: instapaySalesTotal },
+            { id: 'credit', label: 'مبيعات آجلة على الحساب (ذمم)', amount: creditDueTotal },
+          ]}
+          productRows={starProducts.map((item) => ({
+            id: item.product.id,
+            label: item.product.nameEg || item.product.nameAr,
+            sales: item.totalProfitGenerated,
+            ordersCount: item.soldQty,
+            amount: item.totalProfitGenerated,
+            note: `${item.product.unit} · هامش ${item.profitMarginPct}%`,
+          }))}
+          slowProductRows={slowProducts.map((item) => ({
+            id: item.product.id,
+            label: item.product.nameEg || item.product.nameAr,
+            sales: 0,
+            ordersCount: item.soldQty,
+            amount: item.profitMarginPct,
+            note: `الرصيد بالمخزن ${item.product.stock}`,
+          }))}
+          cashierRows={cashierStats.map((cs) => ({
+            id: cs.name,
+            label: cs.name,
+            sales: cs.totalSales,
+            ordersCount: cs.ordersCount,
+            amount: cs.totalDiscounts,
+            note: `إلغاء ${cs.voidsCount} · ${formatCurrency(cs.voidsValue, currency, dialect)} · إعادة طباعة ${cs.reprintsCount}`,
+          }))}
+          cancellationRows={[
+            ...refundedOrders.map((ord) => ({
+              id: ord.id,
+              label: `#${ord.orderNumber} · ${ord.refundReason || 'مرتجع فاتورة'}`,
+              sales: ord.total,
+              ordersCount: 1,
+              amount: ord.total,
+              note: ord.cashierName,
+            })),
+            ...voidAuditEntries.map((log) => ({
+              id: log.id,
+              label: log.title || log.description || log.orderNumber || 'حركة إلغاء',
+              sales: log.amountImpact || 0,
+              ordersCount: 1,
+              amount: log.amountImpact || 0,
+              note: `${log.cashierName} · ${log.reason || 'بدون سبب'}`,
+            })),
+            {
+              id: 'summary',
+              label: 'إجمالي الملغي',
+              sales: totalCancelledMoneyValue,
+              ordersCount: totalCancellationEventsCount,
+              amount: totalCancelledMoneyValue,
+              note: `معدل ${cancellationRatePct.toFixed(1)}% · حد الإنذار ${voidOrdersThreshold} · خصومات ${discountRatePct.toFixed(1)}% (حد ${discountPctThreshold}%)`,
+            },
+          ]}
+          discountRows={[
+            ...discountedOrders.map((ord) => ({
+              id: ord.id,
+              label: `#${ord.orderNumber}`,
+              sales: ord.subtotal,
+              ordersCount: 1,
+              amount: ord.discountAmount,
+              note: `${ord.cashierName} · ${ord.customerName || 'موافقة المدير (PIN)'}`,
+            })),
+            ...discountAuditEntries.map((log) => ({
+              id: log.id,
+              label: log.title || log.description || 'خصم من السجل الرقابي',
+              sales: log.amountImpact || 0,
+              ordersCount: 1,
+              amount: log.amountImpact || 0,
+              note: log.cashierName,
+            })),
+          ]}
+          varianceRows={[
+            ...inventoryVarianceItems.map((v) => ({
+              id: v.id,
+              label: v.item,
+              sales: v.unitCost,
+              ordersCount: v.actualQty,
+              amount: Math.max(0, v.actualQty - v.theoreticalQty) * v.unitCost,
+              note: `نظري ${v.theoreticalQty} ${v.unit} · سبب: ${v.reason}`,
+            })),
+            { id: 'waste', label: 'هالك بعد التحضير', amount: totalWasteCostValue, note: 'خصم نهائي من المخزون' },
+            { id: 'return', label: 'مرتجع سليم للمخزن', amount: totalReturnToStockValue, note: 'إلغاء قبل التحضير' },
+          ]}
+          driverRows={driverSettlements.map((drv) => ({
+            id: drv.driverName,
+            label: drv.driverName,
+            sales: drv.ordersRevenue,
+            ordersCount: drv.ordersCount,
+            amount: drv.cashToCollect,
+            note: `رسوم توصيل ${formatCurrency(drv.deliveryFeesTotal, currency, dialect)}`,
+          }))}
+          zReportRows={scopedZReports.map((rep) => ({
+            id: rep.id,
+            label: `${rep.shiftNumber} · ${rep.cashierName} · ${rep.date}`,
+            sales: rep.totalShiftSales,
+            ordersCount: rep.ordersCount,
+            amount: rep.difference,
+            note: `متوقع ${formatCurrency(rep.expectedCash, currency, dialect)} · فعلي ${formatCurrency(rep.actualCashCounted, currency, dialect)}`,
+          }))}
+          auditRows={scopedAuditLogs.map((log) => ({
+            id: log.id,
+            label: log.title || log.description || log.actionType,
+            sales: log.amountImpact || 0,
+            ordersCount: 1,
+            amount: log.amountImpact || 0,
+            note: `${log.timestamp} · ${log.cashierName} · ${log.reason || '—'}`,
+          }))}
+          recentInvoices={filteredOrders.slice(0, 50).map((invoice) => ({
+            id: invoice.id,
+            orderNumber: invoice.orderNumber,
+            timestamp: invoice.timestamp,
+            cashierName: invoice.cashierName,
+            channelLabel:
+              invoice.orderType === 'dine_in'
+                ? 'صالة'
+                : invoice.orderType === 'delivery'
+                ? 'دليفري'
+                : 'تيك أواي',
+            paymentMethod: invoice.paymentMethod,
+            total: invoice.total,
+            status: invoice.status,
+          }))}
+          invoiceTotalCount={filteredOrders.length}
+          canInspectInvoice={true}
+          canDeleteInvoice={canUserDeleteInvoice(userRole) && Boolean(onDeleteInvoice)}
           periodStart={(() => {
             const start = new Date();
             start.setHours(0, 0, 0, 0);
@@ -868,26 +1026,150 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             return start.toISOString().slice(0, 10);
           })()}
           periodEnd={new Date().toISOString().slice(0, 10)}
+          periodValue={periodFilter}
+          periodOptions={[
+            { value: 'today', label: 'اليوم' },
+            { value: 'yesterday', label: 'الأمس' },
+            { value: 'week', label: 'هذا الأسبوع' },
+            { value: 'month', label: 'هذا الشهر' },
+          ]}
+          onPeriodSelect={(value) =>
+            setPeriodFilter(value as 'today' | 'yesterday' | 'week' | 'month')
+          }
+          channelValue={channelFilter}
+          channelOptions={[
+            { value: 'all', label: 'كل قنوات البيع (شامل)' },
+            ...(showDineIn ? [{ value: 'dine_in', label: 'الصالة والطاولات (Dine-In)' }] : []),
+            { value: 'takeaway', label: 'التيك أواي السريع (Takeaway)' },
+            { value: 'delivery', label: 'الدليفري والتوصيل (Delivery)' },
+          ]}
+          onChannelChange={(value) =>
+            setChannelFilter(value as 'all' | 'dine_in' | 'takeaway' | 'delivery')
+          }
+          paymentValue={paymentFilter}
+          paymentOptions={[
+            { value: 'all', label: 'كل طرق الدفع' },
+            { value: 'cash', label: 'كاش فقط' },
+            { value: 'card', label: 'فيزا / ماستر كارد' },
+            { value: 'instapay', label: 'إنستا باي ومحافظ' },
+            { value: 'credit', label: 'مبيعات آجلة (ذمم)' },
+          ]}
+          onPaymentChange={(value) =>
+            setPaymentFilter(value as 'all' | 'cash' | 'card' | 'instapay' | 'credit')
+          }
+          branchValue={branchScope}
+          branchOptions={
+            branches.length > 1
+              ? [
+                  { value: 'current_branch', label: `الفرع الحالي (${activeBranch?.name || 'الرئيسي'})` },
+                  { value: 'all_branches', label: `كل الفروع (${branches.length})` },
+                ]
+              : undefined
+          }
+          onBranchChange={(value) =>
+            setBranchScope(value as 'current_branch' | 'all_branches')
+          }
+          tabs={newReportsTabs}
+          activeTab={activeReportSubTab}
+          onTabChange={(id) =>
+            setActiveReportSubTab(
+              id as
+                | 'Enterprise_channels'
+                | 'Enterprise_variance'
+                | 'five_receipts'
+                | 'forensic_rates'
+                | 'z_reports'
+                | 'audit_log'
+                | 'pnl'
+                | 'menu_engineering'
+                | 'general_ledger'
+                | 'trial_balance'
+                | 'balance_sheet'
+                | 'einvoice_queue'
+                | 'advanced_analytics'
+            )
+          }
           formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
           onExport={exportToExcel}
+          onPrint={() => window.print()}
+          onInspectInvoice={(id) => {
+            const found = filteredOrders.find((invoice) => invoice.id === id);
+            if (found) setSelectedInvoice(found);
+          }}
+          onDeleteInvoice={(id) => onDeleteInvoice?.(id)}
           exportDisabled={filteredOrders.length === 0}
-        />
+        >
+          {activeReportSubTab === 'pnl' && userRole !== 'cashier' ? (
+            <div className="space-y-4">
+              <ExecutiveFinancialCharts
+                orders={scopedOrders}
+                expenses={scopedExpenses}
+                products={products}
+                currency={currency}
+                dialect={dialect}
+              />
+              <p className="text-xs text-muted-foreground">
+                صافي التشغيل {formatCurrency(netOperatingProfit, currency, dialect)} · مجمل الربح{' '}
+                {formatCurrency(grossProfit, currency, dialect)} · خسارة هالك{' '}
+                {formatCurrency(wastageLossCost, currency, dialect)} · المعدل بعد الهالك{' '}
+                {formatCurrency(netProfitAfterWastage, currency, dialect)}
+              </p>
+            </div>
+          ) : null}
+          {(activeReportSubTab === 'general_ledger' ||
+            activeReportSubTab === 'trial_balance' ||
+            activeReportSubTab === 'balance_sheet') &&
+          userRole !== 'cashier' ? (
+            <GeneralLedgerView
+              key={activeReportSubTab}
+              businessType={businessType}
+              salonGenderMode={salonGenderMode}
+              orders={orders}
+              expenses={expenses}
+              products={products}
+              zReports={zReports}
+              activeBranch={activeBranch}
+              branches={branches}
+              currency={currency}
+              dialect={dialect}
+              initialSubView={
+                activeReportSubTab === 'trial_balance'
+                  ? 'trial_balance'
+                  : activeReportSubTab === 'balance_sheet'
+                  ? 'balance_sheet'
+                  : 'journal'
+              }
+            />
+          ) : null}
+          {activeReportSubTab === 'einvoice_queue' && userRole !== 'cashier' ? (
+            <EInvoiceQueueView
+              businessType={businessType}
+              salonGenderMode={salonGenderMode}
+              orders={orders}
+              receiptSettings={receiptSettings}
+              currency={currency}
+              dialect={dialect}
+            />
+          ) : null}
+          {activeReportSubTab === 'advanced_analytics' && userRole !== 'cashier' ? (
+            <AdvancedAnalyticsPanel
+              orders={orders}
+              products={products}
+              recipes={recipes}
+              auditLogs={auditLogs}
+              zReports={zReports}
+              branchId={branchScope === 'all_branches' ? undefined : activeBranch?.id}
+              branchName={branchScope === 'all_branches' ? undefined : activeBranch?.name}
+              currency={currency}
+              dialect={dialect}
+            />
+          ) : null}
+        </ReportsPanel>
       </div>
     );
   }
-
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
-        <span>واجهة التقارير — الحالية</span>
-        <button
-          type="button"
-          onClick={toggleNewReportsUi}
-          className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          تجربة الواجهة الجديدة
-        </button>
-      </div>
       {/* LIVE SYNC BAR FOR MOBILE & OWNER REPORTING */}
       <div className="rounded-2xl border border-slate-800 bg-[#0F172A] dark:bg-[#0D131D] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2.5">

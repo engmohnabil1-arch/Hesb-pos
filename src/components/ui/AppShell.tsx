@@ -93,6 +93,10 @@ export interface AppShellProps {
   /** Optional footer action (e.g. shift closing) — caller keeps its own license gate. */
   footerActionLabel?: string;
   onFooterAction?: () => void;
+  /** SECURITY (audit UI-finalize3): وضع الشاشة الممتلئة (POS) — ارتفاع 100dvh ومنطقة محتوى بلا سكرول خارجي. */
+  fillHeight?: boolean;
+  /** التنقّل (السايدبار/السفلي) اختياري — يُخفى في الوضع المخصص pos/kds. */
+  showNavigation?: boolean;
   children: React.ReactNode;
   className?: string;
 }
@@ -108,10 +112,20 @@ export const AppShell: React.FC<AppShellProps> = ({
   items = APP_SHELL_NAV_ITEMS,
   footerActionLabel,
   onFooterAction,
+  fillHeight = false,
+  showNavigation = true,
   children,
   className,
 }) => (
-  <div className={cn('flex min-h-screen bg-background text-foreground', className)}>
+  <div
+    className={cn(
+      fillHeight
+        ? 'flex h-[100dvh] min-h-0 overflow-hidden bg-background text-foreground'
+        : 'flex min-h-screen bg-background text-foreground',
+      className,
+    )}
+  >
+    {showNavigation ? (
     <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-e bg-card md:flex">
       <div className="flex h-16 items-center gap-2 border-b px-4">
         <LayoutDashboard className="h-6 w-6 text-primary" />
@@ -190,8 +204,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       ) : null}
     </aside>
+    ) : null}
 
-    <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex min-w-0 min-h-0 flex-1 flex-col">
       <header className="sticky top-0 z-10 flex h-16 items-center gap-2 border-b bg-card px-4 md:hidden">
         <LayoutDashboard className="h-6 w-6 text-primary" />
         <div className="min-w-0 flex-1">
@@ -213,8 +228,9 @@ export const AppShell: React.FC<AppShellProps> = ({
         ) : null}
       </header>
 
-      <main className="min-w-0 flex-1 pb-20 md:pb-0">{children}</main>
+      <main className={cn('min-w-0 min-h-0 flex-1 md:pb-0', fillHeight ? 'overflow-hidden' : 'pb-20')}>{children}</main>
 
+      {showNavigation && !fillHeight ? (
       <nav
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
         aria-label="التنقل السفلي"
@@ -241,6 +257,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           </Button>
         ))}
       </nav>
+      ) : null}
     </div>
   </div>
 );

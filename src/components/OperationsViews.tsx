@@ -89,24 +89,9 @@ export function OperationsViews(props: OperationsViewsProps) {
   // SECURITY (audit T7-wiring): زر تبديل واجهة المطبخ الجديدة اختيارية فقط.
     const canSwitchKdsBranches =
     userRole !== 'cashier' || Boolean(permissions?.cashier?.canAccessCallCenter);
-  const [useNewKdsUi, setUseNewKdsUi] = React.useState<boolean>(() => {
-    try {
-      return localStorage.getItem('hisba_ui_kds_v2') !== '0';
-    } catch {
-      return false;
-    }
-  });
-  const toggleNewKdsUi = () => {
-    setUseNewKdsUi((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('hisba_ui_kds_v2', next ? '1' : '0');
-      } catch {
-        // التخزين غير متاح — التبديل يبقى في الذاكرة فقط
-      }
-      return next;
-    });
-  };
+  // SECURITY (audit UI-finalize2): واجهة المطبخ الجديدة دائمًا — لا قراءة من التخزين (نفس سبب الكاشير).
+  const [useNewKdsUi] = React.useState<boolean>(true);
+  // SECURITY (audit UI-finalize): التبديل الصامت فقط — لا زر ظاهر. القيمة تُقرأ من localStorage عند أول تحميل فقط.
   // زمن الانتظار: نفس معادلة KdsView الحالية بالحرف (createdAtIso، وإلا القيمة المخزنة)
   const kdsNowMs = React.useMemo(() => Date.now(), [kdsTickets]);
   const toLiveKdsTicket = (ticket: KdsTicket): KdsTicket => {
@@ -179,16 +164,6 @@ export function OperationsViews(props: OperationsViewsProps) {
 
         {activeTab === 'kds' && (
           <>
-            <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
-              <span>واجهة المطبخ — {useNewKdsUi ? 'الجديدة (shadcn)' : 'الحالية'}</span>
-              <button
-                type="button"
-                onClick={toggleNewKdsUi}
-                className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-              >
-                {useNewKdsUi ? 'العودة للواجهة الحالية' : 'تجربة الواجهة الجديدة'}
-              </button>
-            </div>
             {useNewKdsUi ? (
               <KdsBoard
                 tickets={kdsTickets

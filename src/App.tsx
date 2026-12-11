@@ -58,7 +58,6 @@ import {
 import { LoginScreen } from './components/LoginScreen';
 import { PosSessionLockScreen } from './components/PosSessionLockScreen';
 import { Header } from './components/Header';
-import { Navigation } from './components/Navigation';
 import { AppShell, APP_SHELL_NAV_ITEMS } from './components/ui/AppShell';
 import { getVisibleTabsForRole } from './utils/tabVisibility';
 import { ViewSuspenseFallback } from './components/ViewSuspenseFallback';
@@ -6534,16 +6533,11 @@ export default function App() {
       o.orderType === 'delivery' && o.deliveryDetails?.status !== 'delivered'
   ).length;
 
-  // SECURITY (audit T4b): optional shadcn AppShell — visible items reuse the same
-  // getVisibleTabsForRole source of truth as Navigation. Opt-IN (legacy stays default).
+  // SECURITY (audit T4b): شل التنقّل shadcn — العناصر المرئية بنفس getVisibleTabsForRole كمصدر واحد.
   // Placed AFTER the counters above on purpose (TDZ crash otherwise).
-  const [useNewUiShell, setUseNewUiShell] = React.useState<boolean>(() => {
-    try { return localStorage.getItem('hisba_ui_shell_v2') === '1'; } catch { return false; }
-  });
-  const handleToggleUiShell = (next: boolean) => {
-    setUseNewUiShell(next);
-    try { localStorage.setItem('hisba_ui_shell_v2', next ? '1' : '0'); } catch {}
-  };
+  // SECURITY (audit UI-finalize3): الشكل الجديد دائمًا لكل التبويبات بما فيها نقطة البيع — لا قراءة من التخزين.
+  // كان useManagementSidebar يُطفئ الشل عند pos فيرجع شكل الإدارة القديم؛ الآن المنفصل وفق dedicatedMode فقط (pos/kds).
+
   const appShellItems = React.useMemo(() => {
     const businessType = systemSetup.businessType;
     const hasKitchenKds = businessType === 'cafe_only' || businessType === 'patisserie_sweets' || businessType === 'coffee_mill_only' || (businessType as string) === 'both';
@@ -6743,11 +6737,8 @@ export default function App() {
     !isPosSessionUnlocked;
 
   // 2. AUTHENTICATED APP VIEW
-  const useManagementSidebar =
-    dedicatedMode !== 'pos' &&
-    dedicatedMode !== 'kds' &&
-    userRole !== 'cashier' &&
-    activeTab !== 'pos';
+  // SECURITY (audit UI-finalize3): المغلّف الإداري الجديد ثابت لكل التبويبات؛ يُطفأ فقط في الوضع المخصص pos/kds.
+  const useManagementSidebar = dedicatedMode !== 'pos' && dedicatedMode !== 'kds';
 
   const isPosOperationalTab = (tab: ActiveTab): boolean =>
     tab === 'pos' ||
@@ -6856,33 +6847,14 @@ export default function App() {
         dedicatedMode={dedicatedMode}
         permissions={permissions}
         useManagementSidebar={useManagementSidebar}
+        useManagementShell={useManagementSidebar}
         onSelectTab={handleNavTabSelect}
         onNavigateTab={(tab) => setActiveTab(tab)}
       />
 
       {/* Workspace Body: Enterprise Sidebar (lg+ Back-Office) + Main Viewport */}
       <div className={`flex-1 flex min-h-0 ${activeTab === 'pos' ? 'overflow-hidden' : ''}`}>
-        {useManagementSidebar && !useNewUiShell && (
-          <Navigation
-            variant="sidebar"
-            activeTab={resolvedNavTab}
-            onSelectTab={handleNavTabSelect}
-            dialect={dialect}
-            lowStockCount={lowStockCount}
-            kdsCount={activeKdsCount}
-            userRole={userRole}
-            dedicatedMode={dedicatedMode}
-            occupiedTablesCount={occupiedTablesCount}
-            activeDeliveriesCount={activeDeliveriesCount}
-            kitchenWorkflow={systemSetup.kitchenWorkflow}
-            businessType={systemSetup.businessType}
-            permissions={permissions}
-            onOpenShiftClosing={() => {
-              if (!requireActivatedLicenseForOperation()) return;
-              setIsShiftClosingOpen(true);
-            }}
-          />
-        )}
+        {/* SECURITY (audit UI-finalize3): سايدبار Navigation القديم أُلغي — الشل الجديد وحده في الإدارة العادية. */}
 
         {/* Viewport Content Area — extracted to a variable (T4b) so the optional
             AppShell can wrap it without duplicating ~390 lines. */}
@@ -7278,9 +7250,11 @@ export default function App() {
                   </Suspense>
         </main>
           );
-          if (!(useManagementSidebar && useNewUiShell)) return viewport;
+          if (!useManagementSidebar) return viewport;
           return (
             <AppShell
+              fillHeight={activeTab === 'pos'}
+              showNavigation={useManagementSidebar}
               storeName={receiptSettings.cafeName || 'Hesb POS'}
               userName={cashierName}
               activeTab={resolvedNavTab}
@@ -7299,12 +7273,7 @@ export default function App() {
             </AppShell>
           );
         })()}
-        {useManagementSidebar && !useNewUiShell ? (
-          <button type="button" onClick={() => handleToggleUiShell(true)} className="fixed bottom-24 md:bottom-4 start-4 z-50 h-11 rounded-full border bg-card px-4 text-xs font-bold shadow-sm">تجربة التنقل الجديد</button>
-        ) : null}
-        {useManagementSidebar && useNewUiShell ? (
-          <button type="button" onClick={() => handleToggleUiShell(false)} className="fixed bottom-24 md:bottom-4 start-4 z-50 h-11 rounded-full border bg-card px-4 text-xs font-bold shadow-sm">رجوع للتنقل القديم</button>
-        ) : null}
+        {/* SECURITY (audit UI-finalize): التبديل الصامت فقط — لا زر ظاهر للتنقل الجديد/القديم. */}
       </div>
 
       {/* Thermal Receipt Modal */}

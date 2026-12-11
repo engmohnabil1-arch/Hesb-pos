@@ -417,47 +417,16 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   // الجدول الجديد عرض فقط على نفس filteredProducts، وزر «تعديل» فيه يفتح
   // نموذج الحفظ الحالي نفسه (ProductFormModal) — لا حفظ ولا كتابة رصيد من
   // الواجهة الجديدة؛ وكتابة الرصيد المباشرة تبقى في الشاشة الحالية فقط.
-  const [useNewInventoryUi, setUseNewInventoryUi] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('hisba_ui_inventory_v2') !== '0';
-    } catch {
-      return false;
-    }
-  });
-  const toggleNewInventoryUi = () => {
-    setUseNewInventoryUi((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('hisba_ui_inventory_v2', next ? '1' : '0');
-      } catch {
-        // التخزين غير متاح — التبديل يبقى في الذاكرة فقط
-      }
-      return next;
-    });
-  };
+  // SECURITY (audit UI-finalize2): الجدول الجديد دائمًا — لا قراءة من التخزين (نفس سبب الكاشير).
+  const [useNewInventoryUi] = useState<boolean>(true);
+  // SECURITY (audit UI-finalize): التبديل الصامت فقط — لا زر ظاهر. القيمة تُقرأ من localStorage عند أول تحميل فقط.
   const [newUiDialogProduct, setNewUiDialogProduct] = useState<Product | null>(null);
   const [newUiDialogOpen, setNewUiDialogOpen] = useState(false);
   // SECURITY (audit T5b-wiring): كتالوج المنتجات الجديد اختياري ومضاف فوق الشاشة الحالية.
   // الافتراضي الحالي كما هو؛ التعديل/الإضافة من الكتالوج تُفوَّض لنفس ProductFormModal
   // ومسارَي onAddProduct/onEditProduct الحاليين — لا حفظ ولا حساب سعر/مخزون جديد هنا.
-  const [useNewProductCatalogUi, setUseNewProductCatalogUi] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('hisba_ui_product_catalog_v2') !== '0';
-    } catch {
-      return false;
-    }
-  });
-  const toggleNewProductCatalogUi = () => {
-    setUseNewProductCatalogUi((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('hisba_ui_product_catalog_v2', next ? '1' : '0');
-      } catch {
-        // التخزين غير متاح — التبديل يبقى في الذاكرة فقط
-      }
-      return next;
-    });
-  };
+  // SECURITY (audit UI-finalize2): كتالوج المنتجات الجديد دائمًا — لا قراءة من التخزين (نفس سبب الكاشير).
+  const [useNewProductCatalogUi] = useState<boolean>(true);
   const handleNewInventoryDialogSave = (draft: ProductFormDraft, productId: string | null) => {
     const existing = productId ? products.find((prod) => prod.id === productId) || null : null;
     // التفويض للحوار القديم: لا نبني Product جديدًا هنا — نفس مسار
@@ -604,23 +573,6 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
-        <span>قائمة الأصناف — {useNewInventoryUi ? 'الواجهة الجديدة (shadcn)' : 'الحالية'}</span>
-        <button
-          type="button"
-          onClick={toggleNewProductCatalogUi}
-          className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          {useNewProductCatalogUi ? 'إخفاء كتالوج المنتجات الجديد' : 'تجربة كتالوج المنتجات'}
-        </button>
-        <button
-          type="button"
-          onClick={toggleNewInventoryUi}
-          className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          {useNewInventoryUi ? 'العودة للقائمة الحالية' : 'تجربة الواجهة الجديدة'}
-        </button>
-      </div>
       {useNewProductCatalogUi && (
         <section aria-label="كتالوج المنتجات الجديد" className="space-y-2">
           <ProductCatalog

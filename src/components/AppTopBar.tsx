@@ -57,6 +57,8 @@ export interface AppTopBarProps {
   dedicatedMode: AppDedicatedMode | null;
   permissions: AppPermissions;
   useManagementSidebar: boolean;
+  /** SECURITY (audit UI-finalize3): الشل الجديد يعمل متى كان التنقّل الإداري ظاهرًا — عندها يُخفى شريط Navigation القديم. */
+  useManagementShell?: boolean;
   onSelectTab: (tab: ActiveTab) => void;
   onNavigateTab: (tab: ActiveTab) => void;
 }
@@ -108,6 +110,7 @@ export function AppTopBar(props: AppTopBarProps) {
   const dedicatedMode = props.dedicatedMode;
   const permissions = props.permissions;
   const useManagementSidebar = props.useManagementSidebar;
+  const useManagementShell = props.useManagementShell ?? false;
   const onSelectTab = props.onSelectTab;
   const onNavigateTab = props.onNavigateTab;
 
@@ -199,8 +202,8 @@ export function AppTopBar(props: AppTopBarProps) {
           onToggleColorMode={toggleColorMode}
         />
 
-        {/* Top Navigation Rail (Shown always on POS/Cashier, or on Mobile/Tablet for Back-Office) */}
-        <div className={useManagementSidebar ? 'lg:hidden' : ''}>
+        {/* SECURITY (audit UI-finalize3): الشريط القديم يظهر فقط خارج الإدارة العادية (وضع pos/kds المخصص)؛ في الإدارة العادية يحل الشل الجديد. */}
+        <div className={useManagementSidebar && !useManagementShell ? 'lg:hidden' : 'hidden'}>
           <Navigation
             variant="topbar"
             activeTab={resolvedNavTab}

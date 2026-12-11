@@ -1914,24 +1914,10 @@ export const PosView: React.FC<PosViewProps> = ({
   // الحالية (subtotal/discountAmount/taxAmount/deliveryAmount/total)،
   // والدفع بنفس handleFastCash/handleFastCard/handleCheckout.
   // لا حساب ولا طباعة جديدة هنا — finalizeOrderCreation الحالي هو المنفذ.
-  const [useNewPosUi, setUseNewPosUi] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('hisba_ui_pos_v2') !== '0';
-    } catch {
-      return false;
-    }
-  });
-  const toggleNewPosUi = () => {
-    setUseNewPosUi((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('hisba_ui_pos_v2', next ? '1' : '0');
-      } catch {
-        // التخزين غير متاح — التبديل يبقى في الذاكرة فقط
-      }
-      return next;
-    });
-  };
+  // SECURITY (audit UI-finalize2): الواجهة الجديدة للكاشير دائمًا — لا قراءة من التخزين.
+  // القيمة القديمة المخزنة (hisba_ui_pos_v2=0) كانت تحبس من جرّب القديم على القديم بلا رجعة بعد إزالة الزرار.
+  const [useNewPosUi] = useState<boolean>(true);
+  // SECURITY (audit UI-finalize): التبديل الصامت فقط — لا زر ظاهر. القيمة تُقرأ من localStorage عند أول تحميل فقط.
 
   // SECURITY (audit T5-best): الأكثر مبيعًا من الطلبات المكتملة الحالية فقط — كميات مباعة بلا أي مبلغ.
   const bestSellerIds = React.useMemo(() => {
@@ -1947,16 +1933,6 @@ export const PosView: React.FC<PosViewProps> = ({
 
   return (
     <div className="flex flex-col flex-1 min-h-0 min-w-0 gap-2 overflow-hidden">
-      <div className="shrink-0 flex items-center justify-between gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
-        <span>شاشة الكاشير — {useNewPosUi ? 'الواجهة الجديدة (shadcn)' : 'الحالية'}</span>
-        <button
-          type="button"
-          onClick={toggleNewPosUi}
-          className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          {useNewPosUi ? 'العودة للشاشة الحالية' : 'تجربة الواجهة الجديدة'}
-        </button>
-      </div>
       {/* Mobile-Only Segmented Top Switcher (Catalog vs Cart) */}
       <div className="lg:hidden shrink-0 md3-segmented w-full">
         <button
