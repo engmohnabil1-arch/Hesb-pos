@@ -210,16 +210,16 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                   disabled={outOfStock}
                   onClick={() => onActivateProduct(product)}
                   className={cn(
-                    'group flex min-h-28 flex-col justify-between gap-2 rounded-xl border bg-card p-3 text-start shadow-sm transition-[transform,border-color,background-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary hover:shadow-md active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55',
+                    'group flex min-h-24 flex-col justify-between gap-1.5 rounded-xl border bg-card p-2.5 text-start shadow-sm transition-[transform,border-color,background-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary hover:shadow-md active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55',
                     outOfStock && 'bg-muted/60',
                   )}
                 >
                   <span className="flex items-start justify-between gap-2">
                     <span className="min-w-0">
-                      <span className="block truncate text-sm font-bold leading-snug text-card-foreground">
+                      <span className="block text-[13px] font-bold leading-snug text-card-foreground [overflow-wrap:anywhere]">
                         {displayName}
                       </span>
-                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                      <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
                         {product.categoryNameAr || product.category}
                       </span>
                     </span>
@@ -257,7 +257,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                             }
                           }}
                           className={cn(
-                            'flex h-8 w-8 items-center justify-center rounded-full border transition-transform duration-150 active:scale-90',
+                            'flex h-7 w-7 items-center justify-center rounded-full border transition-transform duration-150 active:scale-90',
                             favoriteIdSet.has(product.id)
                               ? 'border-amber-400 bg-amber-50 text-amber-500 dark:bg-amber-950/40'
                               : 'border-[var(--md-sys-color-outline-variant)] bg-card text-muted-foreground hover:text-amber-500',
@@ -265,7 +265,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                         >
                           <Star
                             className={cn(
-                              'h-4 w-4',
+                              'h-3.5 w-3.5',
                               favoriteIdSet.has(product.id) && 'fill-amber-400',
                             )}
                           />
@@ -278,20 +278,20 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                     <img
                       src={product.imageUrl}
                       alt=""
-                      className="h-16 w-full rounded-lg object-cover"
+                      className="h-12 w-full rounded-lg object-cover"
                       loading="lazy"
                     />
                   ) : (
-                    <span className="flex h-16 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                      <Package className="h-7 w-7" />
+                    <span className="flex h-12 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                      <Package className="h-5 w-5" />
                     </span>
                   )}
 
                   <span className="flex items-end justify-between gap-2">
-                    <span className="text-base font-extrabold text-primary">
+                    <span className="text-sm font-extrabold text-primary">
                       {formatCurrency(product.price, currency, dialect)}
                     </span>
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-[11px] text-muted-foreground">
                       {outOfStock ? 'ناقص' : `المخزون: ${product.stock}`}
                     </span>
                   </span>

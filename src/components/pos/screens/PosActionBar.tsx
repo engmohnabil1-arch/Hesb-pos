@@ -34,29 +34,29 @@ export const PosActionBar: React.FC<PosActionBarProps> = ({
 }) => (
   <div
     className={cn(
-      'grid grid-cols-2 gap-2 sm:grid-cols-4',
+      'grid grid-cols-2 gap-1.5 sm:grid-cols-4',
       className,
     )}
   >
     <Button
       type="button"
       variant="outline"
-      className="h-14 text-base"
+      className="h-11 px-2 text-[13px] whitespace-normal leading-tight"
       onClick={onHoldOrder}
       disabled={holdDisabled || !onHoldOrder}
     >
-      <PauseCircle className="h-5 w-5" />
+      <PauseCircle className="h-4 w-4 shrink-0" />
       تعليق الطلب
     </Button>
 
     <Button
       type="button"
       variant="outline"
-      className="relative h-14 text-base"
+      className="relative h-11 px-2 text-[13px] whitespace-normal leading-tight"
       onClick={onResumeOrders}
       disabled={resumeDisabled || !onResumeOrders}
     >
-      <PlayCircle className="h-5 w-5" />
+      <PlayCircle className="h-4 w-4 shrink-0" />
       الطلبات المعلّقة
       {heldCount > 0 ? (
         <span className="absolute -top-1.5 end-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
@@ -68,21 +68,21 @@ export const PosActionBar: React.FC<PosActionBarProps> = ({
     <Button
       type="button"
       variant="outline"
-      className="h-14 text-base"
+      className="h-11 px-2 text-[13px] whitespace-normal leading-tight"
       onClick={onPrint}
       disabled={printDisabled || !onPrint}
     >
-      <Printer className="h-5 w-5" />
+      <Printer className="h-4 w-4 shrink-0" />
       طباعة
     </Button>
 
     <Button
       type="button"
-      className="h-14 rounded-xl text-base font-extrabold shadow-sm"
+      className="h-11 rounded-xl px-2 text-[13px] font-extrabold whitespace-normal leading-tight shadow-sm"
       onClick={onPay}
       disabled={payDisabled || isPaying || !onPay}
     >
-      <Wallet className="h-5 w-5" />
+      <Wallet className="h-4 w-4 shrink-0" />
       {isPaying ? 'جارٍ الدفع…' : payLabel}
     </Button>
   </div>

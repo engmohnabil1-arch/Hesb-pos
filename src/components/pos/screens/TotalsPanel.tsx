@@ -68,47 +68,47 @@ export const TotalsPanel: React.FC<TotalsPanelProps> = ({
 
   return (
     <Card>
-      <CardContent className="space-y-2 p-4">
+      <CardContent className="space-y-1.5 p-3">
         {showSubtotal && typeof subtotal === 'number' ? (
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>{labels.subtotal ?? 'الإجمالي قبل الخصم والضريبة'}</span>
             <span className="tabular-nums">{fmt(subtotal)}</span>
           </div>
         ) : null}
 
         {hasDiscount ? (
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>{labels.discount ?? 'الخصم'}</span>
             <span className="tabular-nums">‏−{fmt(discountAmount ?? 0)}</span>
           </div>
         ) : null}
 
         {showTax && typeof taxAmount === 'number' ? (
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>{labels.tax ?? 'الضريبة'}</span>
             <span className="tabular-nums">{fmt(taxAmount)}</span>
           </div>
         ) : null}
 
         {hasServiceCharge ? (
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>{labels.serviceCharge ?? 'رسوم الخدمة'}</span>
             <span className="tabular-nums">{fmt(serviceChargeAmount ?? 0)}</span>
           </div>
         ) : null}
 
         {hasDeliveryFee ? (
-          <div className="flex items-center justify-between text-sm text-muted-foreground">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
             <span>{labels.deliveryFee ?? 'رسوم التوصيل'}</span>
             <span className="tabular-nums">{fmt(deliveryFeeAmount ?? 0)}</span>
           </div>
         ) : null}
 
-        <div className="flex items-center justify-between border-t pt-3">
-          <span className="text-base font-extrabold text-foreground">
+        <div className="flex items-center justify-between gap-3 border-t pt-2">
+          <span className="text-sm font-extrabold text-foreground">
             {labels.grandTotal ?? 'الإجمالي المستحق'}
           </span>
-          <span className="text-2xl font-extrabold tabular-nums text-primary">
+          <span className="text-xl font-extrabold tabular-nums text-primary">
             {fmt(grandTotal)}
           </span>
         </div>

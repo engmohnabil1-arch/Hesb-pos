@@ -2222,118 +2222,124 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* LEFT SIDE (RTL الأخير): M3 Cart & Payment Ticket — العربة في أقصى اليسار حسب v2 */}
       <div
         id="pos-checkout-panel"
-        className={`lg:order-2 lg:col-span-5 xl:col-span-4 md3-pos-cart-dock p-2.5 sm:p-3 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
+        className={`lg:order-2 lg:col-span-5 xl:col-span-4 md3-pos-cart-dock p-2 flex flex-col gap-1.5 min-h-0 min-w-0 h-full overflow-hidden ${
           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
         }`}
       >
         {useNewPosUi ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
             {/* SECURITY (audit T5-complete): الحقول مربوطة بحالة ومعالجات PosView الحالية حرفيًا — صفر منطق جديد. الخصم يمر بنفس handleOpenDiscountPanel (PIN مدير + سقف). */}
-            <div className="shrink-0 space-y-2 rounded-xl border bg-card p-2.5">
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="نوع الطلب">
+            <div className="shrink-0 space-y-1.5 rounded-xl border bg-card p-2">
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="نوع الطلب">
                 {([['dine_in', 'صالة'], ['takeaway', 'استلام'], ['delivery', 'توصيل']] as const).map(([value, label]) => (
-                  <button key={value} type="button" onClick={() => setOrderType(value)} className={`h-11 rounded-full px-4 text-xs font-bold transition-transform duration-150 active:scale-95 ${orderType === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
+                  <button key={value} type="button" onClick={() => setOrderType(value)} className={`h-9 rounded-full px-3 text-[11px] font-bold leading-tight whitespace-normal transition-transform duration-150 active:scale-95 ${orderType === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
                 ))}
                 {orderType === 'dine_in' && tables.length > 0 ? (
-                  <select value={selectedTableId} onChange={(e) => setSelectedTableId(e.target.value)} className="h-10 rounded-full border bg-background px-3 text-xs font-bold" aria-label="اختيار الطاولة">
+                  <select value={selectedTableId} onChange={(e) => setSelectedTableId(e.target.value)} className="h-9 max-w-full rounded-full border bg-background px-2 text-[11px] font-bold" aria-label="اختيار الطاولة">
                     {tables.map((t) => (<option key={t.id} value={t.id}>{t.tableNumber}{t.activeOrder ? ' (مشغولة)' : ''}</option>))}
                   </select>
                 ) : null}
                 {orderType === 'dine_in' ? (
-                  <input type="number" min={1} value={guestCount} onChange={(e) => setGuestCount(Math.max(1, Number(e.target.value) || 1))} className="h-10 w-20 rounded-full border bg-background px-3 text-center text-xs" aria-label="عدد الضيوف" />
+                  <input type="number" min={1} value={guestCount} onChange={(e) => setGuestCount(Math.max(1, Number(e.target.value) || 1))} className="h-9 w-16 rounded-full border bg-background px-2 text-center text-[11px]" aria-label="عدد الضيوف" />
                 ) : null}
               </div>
               {orderType === 'delivery' ? (
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  <select value={selectedDriverId} onChange={(e) => setSelectedDriverId(e.target.value)} className="h-11 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow" aria-label="اختيار السائق">
+                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                  <select value={selectedDriverId} onChange={(e) => setSelectedDriverId(e.target.value)} className="h-9 min-w-0 rounded-xl border bg-background px-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow" aria-label="اختيار السائق">
                     {drivers.map((d) => (<option key={d.id} value={d.id}>{d.name}</option>))}
                   </select>
-                  <input type="number" min={0} step="0.5" value={deliveryFee} onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value) || 0))} className="h-11 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow tabular-nums" aria-label="رسوم التوصيل" placeholder="رسوم التوصيل" />
-                  <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="h-11 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow" placeholder="اسم عميل التوصيل" aria-label="اسم العميل" />
-                  <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="h-11 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow tabular-nums" placeholder="رقم هاتف العميل" aria-label="هاتف العميل" />
-                  <input type="text" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} className="h-11 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow sm:col-span-2" placeholder="عنوان التوصيل" aria-label="عنوان التوصيل" />
+                  <input type="number" min={0} step="0.5" value={deliveryFee} onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value) || 0))} className="h-9 min-w-0 rounded-xl border bg-background px-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow tabular-nums" aria-label="رسوم التوصيل" placeholder="رسوم التوصيل" />
+                  <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="h-9 min-w-0 rounded-xl border bg-background px-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow" placeholder="اسم عميل التوصيل" aria-label="اسم العميل" />
+                  <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="h-9 min-w-0 rounded-xl border bg-background px-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow tabular-nums" placeholder="رقم هاتف العميل" aria-label="هاتف العميل" />
+                  <input type="text" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} className="h-9 min-w-0 rounded-xl border bg-background px-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow sm:col-span-2" placeholder="عنوان التوصيل" aria-label="عنوان التوصيل" />
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="طريقة الدفع">
+              <div className="flex flex-wrap items-center gap-1" role="group" aria-label="طريقة الدفع">
                 {([['cash', 'نقدي'], ['card', 'كارت'], ['split', 'مقسّم'], ['credit', 'آجل'], ['instapay', 'انستاباي'], ['mobile_wallet', 'محفظة']] as const).map(([value, label]) => (
-                  <button key={value} type="button" onClick={() => setPaymentMethod(value)} className={`h-11 rounded-full px-4 text-xs font-bold transition-transform duration-150 active:scale-95 ${paymentMethod === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
+                  <button key={value} type="button" onClick={() => setPaymentMethod(value)} className={`h-9 rounded-full px-3 text-[11px] font-bold leading-tight whitespace-normal transition-transform duration-150 active:scale-95 ${paymentMethod === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
                 ))}
               </div>
               {paymentMethod === 'cash' ? (
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <input type="number" min={0} step="0.5" value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} className="h-10 w-36 rounded-lg border bg-background px-2.5 tabular-nums" placeholder="المستلم من العميل" aria-label="المبلغ المستلم" />
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <input type="number" min={0} step="0.5" value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} className="h-9 w-32 rounded-lg border bg-background px-2 tabular-nums" placeholder="المستلم من العميل" aria-label="المبلغ المستلم" />
                   {isCashUnderpaid ? (<span className="font-bold text-destructive">ناقص {formatCurrency(cashShortfall, currency, dialect)}</span>) : hasCashInput ? (<span className="font-bold text-primary">الباقي {formatCurrency(cashChange, currency, dialect)}</span>) : null}
                 </div>
               ) : null}
               {paymentMethod === 'split' ? (
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <input type="number" min={0} step="0.5" value={splitCashInput} onChange={(e) => setSplitCashInput(e.target.value)} className="h-10 rounded-lg border bg-background px-2.5 tabular-nums" placeholder="جزء نقدي" aria-label="الجزء النقدي من الدفع المقسّم" />
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <input type="number" min={0} step="0.5" value={splitCashInput} onChange={(e) => setSplitCashInput(e.target.value)} className="h-9 rounded-lg border bg-background px-2 tabular-nums" placeholder="جزء نقدي" aria-label="الجزء النقدي من الدفع المقسّم" />
                   <span className={isSplitValid ? 'font-bold text-primary' : 'font-bold text-destructive'}>كارت: {formatCurrency(calculatedSplitCard, currency, dialect)}</span>
                 </div>
               ) : null}
               {paymentMethod === 'credit' ? (
-                <div className="space-y-1.5 text-xs">
-                  <input type="number" min={0} step="0.5" value={creditPaidNowInput} onChange={(e) => setCreditPaidNowInput(e.target.value)} className="h-10 w-44 rounded-lg border bg-background px-2.5 tabular-nums" placeholder="المدفوع الآن" aria-label="المدفوع الآن في البيع الآجل" />
+                <div className="space-y-1 text-[11px]">
+                  <input type="number" min={0} step="0.5" value={creditPaidNowInput} onChange={(e) => setCreditPaidNowInput(e.target.value)} className="h-9 w-40 rounded-lg border bg-background px-2 tabular-nums" placeholder="المدفوع الآن" aria-label="المدفوع الآن في البيع الآجل" />
                   <p className="text-xs text-muted-foreground">متبقي آجل: {formatCurrency(creditRemainingDebt, currency, dialect)} — يحتاج اسم وهاتف العميل وموافقة المدير عند الكاشير.</p>
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={handleOpenDiscountPanel} className="h-10 rounded-full border bg-background px-3.5 text-xs font-bold">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
-                {discountPercent > 0 ? (<span className="text-xs font-bold text-primary">خصم {discountPercent}% مطبق</span>) : null}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button type="button" onClick={handleOpenDiscountPanel} className="h-9 rounded-full border bg-background px-3 text-[11px] font-bold leading-tight whitespace-normal">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
+                {discountPercent > 0 ? (<span className="text-[11px] font-bold text-primary">خصم {discountPercent}% مطبق</span>) : null}
               </div>
               {showDiscountPanel ? (
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <input type="number" min={0} max={100} step="1" value={discountPercent || ''} onChange={(e) => { const v = Number(e.target.value) || 0; setDiscountPercent(Math.max(0, Math.min(maxDiscountAllowed, v))); }} className="h-10 w-28 rounded-lg border bg-background px-2.5 tabular-nums" placeholder="نسبة الخصم %" aria-label="نسبة الخصم" />
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                  <input type="number" min={0} max={100} step="1" value={discountPercent || ''} onChange={(e) => { const v = Number(e.target.value) || 0; setDiscountPercent(Math.max(0, Math.min(maxDiscountAllowed, v))); }} className="h-9 w-24 rounded-lg border bg-background px-2 tabular-nums" placeholder="نسبة الخصم %" aria-label="نسبة الخصم" />
                   <span className="text-muted-foreground">الحد الأقصى المسموح: {maxDiscountAllowed}%</span>
                 </div>
               ) : null}
             </div>
-            <TotalsPanel
-              subtotal={subtotal}
-              discountAmount={discountAmount}
-              taxAmount={taxAmount}
-              deliveryFeeAmount={orderType === 'delivery' ? deliveryAmount : 0}
-              grandTotal={total}
-              currency={currency}
-              dialect={dialect}
-            />
-            <CartPanel
-              items={cart}
-              formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
-              onIncrement={(lineKey) => updateQuantity(lineKey, 1)}
-              onDecrement={(lineKey) => updateQuantity(lineKey, -1)}
-              onRemove={(lineKey) => removeFromCart(lineKey)}
-              onSetExactQuantity={(lineKey, qty) => setExactQuantity(lineKey, qty)}
-              onUpdateNotes={(lineKey, notes) => updateItemDetails(lineKey, { notes })}
-              onUpdateItemDetails={updateItemDetails}
-              onAppendNoteTag={appendNoteTag}
-            />
-            <PosActionBar
-              onHoldOrder={handleHoldCurrentOrder}
-              onResumeOrders={() => setShowHeldOrdersModal(true)}
-              onPay={() => {
-                if (paymentMethod === 'cash') handleFastCash();
-                else if (paymentMethod === 'card') handleFastCard();
-                else handleCheckout();
-              }}
-              onPrint={() => {
-                if (lastOrder && onPreviewLastOrder) onPreviewLastOrder(lastOrder);
-              }}
-              holdDisabled={cart.length === 0}
-              resumeDisabled={heldOrders.length === 0}
-              payDisabled={cart.length === 0 || !canProceedToCheckout}
-              printDisabled={!lastOrder}
-              heldCount={heldOrders.length}
-              payLabel="تحصيل وطباعة"
-            />
-            <button
-              type="button"
-              onClick={handleClearEntireCart}
-              disabled={cart.length === 0}
-              className="shrink-0 text-xs font-bold text-destructive disabled:opacity-40"
-            >
-              تفريغ السلة بالكامل
-            </button>
+            <div className="shrink-0">
+                <TotalsPanel
+                  subtotal={subtotal}
+                  discountAmount={discountAmount}
+                  taxAmount={taxAmount}
+                  deliveryFeeAmount={orderType === 'delivery' ? deliveryAmount : 0}
+                  grandTotal={total}
+                  currency={currency}
+                  dialect={dialect}
+                />
+            </div>
+            <div className="min-h-0 flex-1 overflow-hidden">
+                <CartPanel
+                  items={cart}
+                  formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
+                  onIncrement={(lineKey) => updateQuantity(lineKey, 1)}
+                  onDecrement={(lineKey) => updateQuantity(lineKey, -1)}
+                  onRemove={(lineKey) => removeFromCart(lineKey)}
+                  onSetExactQuantity={(lineKey, qty) => setExactQuantity(lineKey, qty)}
+                  onUpdateNotes={(lineKey, notes) => updateItemDetails(lineKey, { notes })}
+                  onUpdateItemDetails={updateItemDetails}
+                  onAppendNoteTag={appendNoteTag}
+                />
+            </div>
+            <div className="shrink-0 space-y-1 border-t bg-card pt-1.5">
+                <PosActionBar
+                  onHoldOrder={handleHoldCurrentOrder}
+                  onResumeOrders={() => setShowHeldOrdersModal(true)}
+                  onPay={() => {
+                    if (paymentMethod === 'cash') handleFastCash();
+                    else if (paymentMethod === 'card') handleFastCard();
+                    else handleCheckout();
+                  }}
+                  onPrint={() => {
+                    if (lastOrder && onPreviewLastOrder) onPreviewLastOrder(lastOrder);
+                  }}
+                  holdDisabled={cart.length === 0}
+                  resumeDisabled={heldOrders.length === 0}
+                  payDisabled={cart.length === 0 || !canProceedToCheckout}
+                  printDisabled={!lastOrder}
+                  heldCount={heldOrders.length}
+                  payLabel="تحصيل وطباعة"
+                />
+                <button
+                  type="button"
+                  onClick={handleClearEntireCart}
+                  disabled={cart.length === 0}
+                  className="block w-full py-0.5 text-center text-[11px] font-bold leading-tight text-destructive disabled:opacity-40"
+                >
+                  تفريغ السلة بالكامل
+                </button>
+            </div>
           </div>
         ) : (
         <Cart
