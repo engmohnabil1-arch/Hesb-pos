@@ -184,7 +184,7 @@
 [مهمة T3 · المسؤول: المتوسط (Builder)]
 المشروع: Hesb-pos — C:\Users\mmnnn\GitHub\Hesb-pos · React 19.3.1 · Vite 8.3.8 · Tailwind v4 (@tailwindcss/vite) · TypeScript strict.
 
-اقرأ أولًا: PROGRESS.md · DECISIONS.md (D-001, D-002, D-003, **D-005 و D-006 ملزمتان**) · src/index.css (خصوصًا بلوك M3) · src/components/ui/SaasPrimitives.tsx.
+اقرأ أولًا: PROGRESS.md · DECISIONS.md (D-001, D-002, D-003, **D-005 و D-006 و D-007 ملزمة**) · src/index.css (خصوصًا بلوك M3) · src/components/ui/SaasPrimitives.tsx.
 
 المطلوب:
 1. أنشئ components.json لإعداد shadcn/ui على Tailwind v4 (style: new-york، rsc: false، tsx: true).
@@ -200,7 +200,9 @@
 6. تأكد أن كل كومبوننت يستخدم خصائص منطقية (ms-/me-/ps-/pe-) لا left/right.
 
 قواعد صارمة:
-- ممنوع تلمس src/App.tsx.
+- ⛔ ممنوع تلمس src/App.tsx.
+- ⛔ **ممنوع تلمس src/components/ui/SaasPrimitives.tsx نهائيًا — لا تعديل ولا إعادة تسمية ولا نقل ولا حذف.** السبب المتحقَّق: **50 ملفًا** يستورد منه (منها src/App.tsx وLoginScreen.tsx وAppTopBar.tsx). أنت تنشئ ملفات جديدة فقط بجانبه.
+- ⛔ ممنوع تعيد تسمية أي ملف موجود في src/components/ui/.
 - ممنوع تعدّل منطق أي شاشة موجودة.
 - ممنوع تحذف أو تعيد تسمية أي متغير M3 موجود.
 - لا تلمس منطق الفلوس.
