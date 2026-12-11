@@ -250,6 +250,18 @@ export const PosView: React.FC<PosViewProps> = ({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  // SECURITY (audit POS-favorites): مفضلة الكاشير الحالي — قايمة معرّفات منتجات
+  // لكل كاشير لوحده (المفتاح يشمل الاسم)، قراءة أولية من التخزين ثم حفظ عند كل تبديل.
+  // عرض فقط: لا تمس السلة ولا السعر ولا المخزون.
+  const [favoriteProductIds, setFavoriteProductIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(`hisba_pos_favorites_v1_${cashierName || 'cashier'}`);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const [layoutMode, setLayoutMode] = useState<'tiles' | 'grid' | 'compact' | 'list'>('tiles');
   const [mobilePosTab, setMobilePosTab] = useState<'catalog' | 'cart'>('catalog');
   const [isSpecialHubOpen, setIsSpecialHubOpen] = useState<boolean>(false);
@@ -1919,6 +1931,31 @@ export const PosView: React.FC<PosViewProps> = ({
   const [useNewPosUi] = useState<boolean>(true);
   // SECURITY (audit UI-finalize): التبديل الصامت فقط — لا زر ظاهر. القيمة تُقرأ من localStorage عند أول تحميل فقط.
 
+  // SECURITY (audit POS-favorites): منتجات مفضلة الكاشير من القايمة الحالية (ids فقط — بلا بيانات مخترعة).
+  const favoriteProducts = React.useMemo(
+    () => products.filter((prod) => favoriteProductIds.includes(prod.id)),
+    [products, favoriteProductIds],
+  );
+  const handleToggleFavorite = React.useCallback(
+    (product: Product) => {
+      setFavoriteProductIds((prev) => {
+        const next = prev.includes(product.id)
+          ? prev.filter((id) => id !== product.id)
+          : [...prev, product.id];
+        try {
+          localStorage.setItem(
+            `hisba_pos_favorites_v1_${cashierName || 'cashier'}`,
+            JSON.stringify(next),
+          );
+        } catch {
+          // التخزين غير متاح — القايمة تبقى في الذاكرة لهذه الجلسة فقط.
+        }
+        return next;
+      });
+    },
+    [cashierName],
+  );
+
   // SECURITY (audit T5-best): الأكثر مبيعًا من الطلبات المكتملة الحالية فقط — كميات مباعة بلا أي مبلغ.
   const bestSellerIds = React.useMemo(() => {
     const qty = new Map<string, number>();
@@ -2502,6 +2539,8 @@ export const PosView: React.FC<PosViewProps> = ({
 
         {useNewPosUi ? (
           <ProductTileGrid
+            favorites={favoriteProducts}
+            onToggleFavorite={handleToggleFavorite}
             bestSellerIds={bestSellerIds}
             products={filteredProducts}
             categories={categories}

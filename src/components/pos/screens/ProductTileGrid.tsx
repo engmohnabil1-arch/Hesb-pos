@@ -18,11 +18,13 @@ export interface ProductTileGridProps {
   products: Product[];
   categories: ProductTileGridCategory[];
   /**
-   * Optional favorites source. The app currently has NO favorites data source
-   * (verified: no favorite flag/list in types/services), so PosView does not
-   * pass this prop and the tab stays hidden. Wire a real source here later.
+   * SECURITY (audit POS-favorites): مفضلة الكاشير الحالية (ids من PosView).
+   * PosView يمرّر المنتجات المفضلة كاملةً؛ والنجمة على البلاطة تبدّل العضوية
+   * عبر onToggleFavorite. التبويب يظهر فقط عند وجود مفضلة واحدة على الأقل.
    */
   favorites?: Product[];
+  /** SECURITY (audit POS-favorites): تبديل منتج من/إلى مفضلة الكاشير. غيابه يُخفي النجمة. */
+  onToggleFavorite?: (product: Product) => void;
   bestSellerIds?: string[];
   currency?: Currency;
   dialect?: Dialect;
@@ -62,6 +64,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
   products,
   categories,
   favorites,
+  onToggleFavorite,
   bestSellerIds,
   currency = 'EGP',
   dialect = 'ar',
@@ -88,7 +91,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
 
   const filterTabs = useMemo(() => {
     const tabs: ProductTileGridCategory[] = [];
-    // Hidden by design until a real favorites source exists (no invented data).
+    // SECURITY (audit POS-favorites): يظهر التبويب فقط مع مفضلة فعلية للكاشير.
     if ((favorites?.length ?? 0) > 0) {
       tabs.push({
         id: FAVORITES_CATEGORY_ID,
@@ -158,7 +161,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                   className="h-11 shrink-0 rounded-full px-3.5 transition-transform duration-150 active:scale-95"
                   onClick={() => handleSelectCategory(tab.id)}
                 >
-                  {tab.id === BEST_SELLERS_CATEGORY_ID ? (
+                  {tab.id === BEST_SELLERS_CATEGORY_ID || tab.id === FAVORITES_CATEGORY_ID ? (
                     <Star className="h-4 w-4" />
                   ) : null}
                   <span>{tab.label}</span>
@@ -207,12 +210,55 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                         {product.categoryNameAr || product.category}
                       </span>
                     </span>
-                    {isBestSeller ? (
-                      <Badge className="shrink-0">
-                        <Star className="h-3 w-3" />
-                        الأكثر مبيعًا
-                      </Badge>
-                    ) : null}
+                    <span className="flex shrink-0 items-center gap-1">
+                      {isBestSeller ? (
+                        <Badge className="shrink-0">
+                          <Star className="h-3 w-3" />
+                          الأكثر مبيعًا
+                        </Badge>
+                      ) : null}
+                      {onToggleFavorite ? (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          aria-label={
+                            favoriteIdSet.has(product.id)
+                              ? 'إزالة من المفضلة'
+                              : 'إضافة للمفضلة'
+                          }
+                          aria-pressed={favoriteIdSet.has(product.id)}
+                          title={
+                            favoriteIdSet.has(product.id)
+                              ? 'إزالة من المفضلة'
+                              : 'إضافة للمفضلة'
+                          }
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onToggleFavorite(product);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' || event.key === ' ') {
+                              event.preventDefault();
+                              event.stopPropagation();
+                              onToggleFavorite(product);
+                            }
+                          }}
+                          className={cn(
+                            'flex h-8 w-8 items-center justify-center rounded-full border transition-transform duration-150 active:scale-90',
+                            favoriteIdSet.has(product.id)
+                              ? 'border-amber-400 bg-amber-50 text-amber-500 dark:bg-amber-950/40'
+                              : 'border-[var(--md-sys-color-outline-variant)] bg-card text-muted-foreground hover:text-amber-500',
+                          )}
+                        >
+                          <Star
+                            className={cn(
+                              'h-4 w-4',
+                              favoriteIdSet.has(product.id) && 'fill-amber-400',
+                            )}
+                          />
+                        </span>
+                      ) : null}
+                    </span>
                   </span>
 
                   {product.imageUrl ? (
