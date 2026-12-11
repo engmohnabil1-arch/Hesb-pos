@@ -219,3 +219,35 @@ clsx  tailwind-merge  class-variance-authority  @radix-ui/react-slot
 **البديل المرفوض:** ترك المتوسط يثبّت «ما يحتاجه أثناء العمل» — يفتح باب إضافة حزم بلا مراجعة، ويناقض ممنوعات 3.2.
 
 **ملاحظة توفير:** `clsx` و`tailwind-merge` مطلوبتان لدالة `cn()`. بدونهما لن يعمل أي كومبوننت. لا مجال لاختصارهما.
+
+---
+
+## D-009 — «إنشاء مجلد» ≠ «ملف جديد»: خريطة الأسماء المحجوزة
+
+**التاريخ:** 2026-12-11 · **الحالة:** ✅ نهائي · **يسري على T5 وما بعدها**
+
+**العيب المكتشف (بالفحص الفعلي، أخطر عيوب الخطة):**
+
+المهام كانت تقول «أنشئ شاشة في `src/components/pos/`». لكن المجلد **موجود وفيه 15 ملفًا**، وأحدها `ProductGrid.tsx` بحجم **46 كيلوبايت** يستورده `PosView.tsx` (2,739 سطرًا). لو نفّذ المتوسط التعليمات حرفيًا، كان سيكتب ملفًا بنفس الاسم — **يمسح كودًا شغّالًا** جوهره 46KB، وسيظهر الخطأ في `PosView.tsx` لا في الملف الجديد.
+
+**الخريطة المتحقَّق منها:**
+
+| المجلد | الحالة | الملفات المحجوزة (ممنوع لمسها) |
+|---|---|---|
+| `src/components/pos/` | **موجود — 15 ملفًا** | ProductGrid.tsx (46KB) · Cart.tsx · Payment.tsx · CashierToolsModals.tsx · PartialRefundModal.tsx · DrawerPayoutModal.tsx · QrOrdersInboxModal.tsx · SalonBookingsModal.tsx · SalonCommissionModal.tsx · SectorHubPanel.tsx · VariantPickerModal.tsx · posViewTypes.ts · usePosFinalize.ts · usePosScanWiring.ts · usePosSplitPayment.ts |
+| `src/components/inventory/` | موجود — ملف | useInventoryWastage.ts (يستورده InventoryView.tsx) |
+| `src/components/reports/` | موجود — 3 ملفات | useReportsDispatch.ts · useReportsEmail.ts · useReportsExport.ts |
+| `src/components/products/` | **جديد** | — |
+| `src/components/kds/` | **جديد** | — |
+| `src/components/settings/` | **جديد** | — |
+| `src/components/auth/` | **جديد** | — |
+
+**القرار:**
+1. T5 ينشئ في **مجلد فرعي جديد** `src/components/pos/screens/` — لا في `pos/` مباشرة.
+2. الاسم `ProductGrid` **محجوز**؛ البديل الإلزامي `ProductTileGrid`.
+3. كل مهمة تحمل تحذيرًا صريحًا بأسماء الملفات المحجوزة في مجلدها.
+4. تحقق مسبق: لا يوجد تعارض أسماء بين T5b وT7 وT9 والكود الحالي (تم الفحص: `ProductCatalog/ProductFilters/ProductFormDialog/CategoryChips/ProductCard` كلها غير موجودة).
+
+**البديل المرفوض:** إعادة استخدام ملفات موجودة وتعديلها — يخالف D-004 (حماية الملفات الكبيرة) ويجعل كل شاشة تهديدًا لكود شغّال.
+
+**قاعدة عامة ملزمة للفريق كله:** قبل إنشاء أي ملف، شغّل `ls` على المجلد المستهدف. لو الاسم موجود، **غيّر الاسم أو المجلد**، وأبلغ القائد. لا تكتب فوق ملف موجود أبدًا.

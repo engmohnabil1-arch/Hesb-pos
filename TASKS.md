@@ -83,7 +83,7 @@
 4. **لا يكتب في Git** — لا commit، لا branch، لا push، لا حذف ملفات.
 5. **لا يشغّل أي أمر يعدّل الحالة** (build / install / migration / dev server). القراءة والكتابة في ملفاته المُسلَّمة فقط.
 
-### 3.2 الستة الممنوعة على **المتوسط** (Builder) بدون إذن كتابي من القوي
+### 3.2 السبعة الممنوعة على **المتوسط** (Builder) بدون إذن كتابي من القوي
 
 1. **لا يعدّل متغيرات التصميم الموجودة** في `src/index.css` (`--md-sys-color-*`, `--md-sys-shape-*`) — **استثناء T3 وحده**: يضيف بلوك `--background`/`--primary`/... في نهايته دون تغيير أي سطر قديم.
 2. **لا يضيف dependency** ولا يرقّي إصدار أي حزمة موجودة — **استثناء T3 وحده**: القائمة المحددة في بند 2 من T3 حصرًا. أي حزمة خارجها = رفض.
@@ -91,6 +91,7 @@
 4. **لا يعدّل منطق الفلوس** (ضريبة/خصم/إجمالي/مخزون) — **قراءة فقط**، وأي خطأ يحسبه يبلّغ عنه لا يصلحه.
 5. **لا يفصل ملفات كبيرة** (split) ولا ينقل كومبوننت بين مجلدات، حتى لو شايف إن ده أنضف.
 6. **لا يعدّل `vite.config.ts` ولا `tsconfig.json`** (alias `@` وسياسة البناء) — لو احتاج، يبلّغ القائد.
+7. **لا يكتب فوق أي ملف موجود.** قبل إنشاء أي ملف، شغّل `ls` على المجلد. لو الاسم موجود، غيّره أو غيّر المجلد وأبلغ القائد. راجع D-009 لخريطة الأسماء المحجوزة.
 
 ### 3.3 الممنوع على **القوي**
 
@@ -248,13 +249,17 @@
 [مهمة T5 · المسؤول: المتوسط (Builder)]
 السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
 اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
-اقرأ: PROGRESS.md · DECISIONS.md · src/components/PosView.tsx (اقرأه للفهم فقط، لا تعدّله) · src/components/pos/Cart.tsx · src/components/ui/AppShell.tsx.
+اقرأ: PROGRESS.md · DECISIONS.md (**D-009 ملزم**) · src/components/PosView.tsx (اقرأه للفهم فقط، لا تعدّله) · src/components/pos/Cart.tsx · src/components/ui/AppShell.tsx.
 
-المطلوب: ابنِ شاشة كاشير جديدة في src/components/pos/ تتكوّن من:
-1. شبكة منتجات (ProductGrid) — بلاطات ≥ 96px، صور/أيقونة، اسم، سعر. فلترة بالكتيجوري + بحث فوري.
-2. سلة (CartPanel) — عناصر، +/- كمية، حذف، ملاحظات.
-3. لوحة الإجمالي (TotalsPanel) — **قراءة فقط**: تعرض قيمًا تُمرَّر كـ props (subtotal, discount, tax, total). لا تحسب أي شيء بنفسك.
-4. شريط إجراءات: تعليق الطلب، استئناف، دفع، طباعة.
+⛔ **تحذير حرج — ملفات موجودة ممنوع لمسها في src/components/pos/:**
+`ProductGrid.tsx` (46KB، يستورده PosView.tsx) · `Cart.tsx` · `Payment.tsx` · `CashierToolsModals.tsx` · `PartialRefundModal.tsx` · `DrawerPayoutModal.tsx` · `QrOrdersInboxModal.tsx` · `SalonBookingsModal.tsx` · `SalonCommissionModal.tsx` · `SectorHubPanel.tsx` · `VariantPickerModal.tsx` · `posViewTypes.ts` · `usePosFinalize.ts` · `usePosScanWiring.ts` · `usePosSplitPayment.ts`
+**ممنوع تعديلها أو إعادة كتابتها أو حذفها.** أنت تنشئ ملفات بأسماء جديدة فقط.
+
+المطلوب: ابنِ شاشة كاشير جديدة في **مجلد جديد `src/components/pos/screens/`** بأسماء لا تتعارض:
+1. `ProductTileGrid.tsx` — بلاطات ≥ 96px، صور/أيقونة، اسم، سعر. فلترة بالكتيجوري + بحث فوري. (لا تسمّه ProductGrid — الاسم محجوز)
+2. `CartPanel.tsx` — عناصر، +/- كمية، حذف، ملاحظات.
+3. `TotalsPanel.tsx` — **قراءة فقط**: تعرض قيمًا تُمرَّر كـ props (subtotal, discount, tax, total). لا تحسب أي شيء بنفسك.
+4. `PosActionBar.tsx` — تعليق الطلب، استئناف، دفع، طباعة.
 
 قواعد صارمة:
 - ⛔ ممنوع تكتب أي حساب فلوس. أي رقم (ضريبة/خصم/إجمالي) يوصلك كـ prop. القراءة من src/utils منطق الفلوس ممنوعة عليك.
@@ -303,6 +308,8 @@
 اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · src/components/InventoryView.tsx (فهم فقط) · src/components/inventory/* · src/components/ui/AppShell.tsx.
 
+⛔ **تحذير:** `src/components/inventory/useInventoryWastage.ts` موجود ويستورده InventoryView.tsx — **ممنوع لمسه**. أنشئ ملفات جديدة بجانبه فقط.
+
 المطلوب:
 1. جدول مخزون (Table من shadcn) — اسم، سعر، كمية، حد أدنى، حالة. RTL صحيح.
 2. شارات حالة: طبيعي / قارب على النفاد / ناقص / منتهي (badge بألوان من M3).
@@ -345,6 +352,8 @@
 السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
 اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · src/components/ReportsView.tsx (فهم فقط) · src/components/reports/*.
+
+⛔ **تحذير:** `src/components/reports/` فيه بالفعل: `useReportsDispatch.ts` · `useReportsEmail.ts` · `useReportsExport.ts` — كلها مستوردة من ReportsView.tsx، **ممنوع لمسها**. أنشئ ملفات جديدة فقط.
 
 المطلوب: أنشئ src/components/reports/ فيه:
 1. بطاقات مؤشرات (KPI) — مبيعات، عدد طلبات، متوسط فاتورة. القيم props فقط.
