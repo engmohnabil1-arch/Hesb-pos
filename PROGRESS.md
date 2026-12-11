@@ -87,3 +87,11 @@
 - **تحقق إضافي:** T5b/T7/T9 مجلداتها جديدة فعلًا، وأسماؤها (ProductCatalog/ProductFilters/ProductFormDialog/CategoryChips/ProductCard) غير موجودة في المشروع.
 - **ملفات لمستها:** `TASKS.md` · `DECISIONS.md` · `PROGRESS.md`.
 - **المشكلة التالية لمن بعدي:** الضعيف يبدأ **T1**. T3 محصّن بـ D-005/006/007/008، وT5–T9 محصّنة بـ D-009.
+
+## [T0-pre6] عيب عاشر: مدير الحزم (bun vs npm) — قوي — 2026-12-11
+- **العيب:** T3 كان يأمر بـ `npm install`، و9 مهام بـ `npx tsc --noEmit`، وT15 بـ `npm run lint`. الفحص أثبت أن المشروع يستخدم **bun حصرياً**: `bun.lock` موجود، و`package-lock.json` غير موجود.
+- **الأثر:** `npm install` يُنشئ `package-lock.json` ثانياً → قفلان متعارضان وبناء غير حتمي.
+- **الإصلاح:** قرار **D-010** + توحيد كل الأوامر: `bun add` · `bun x tsc --noEmit` · `bun run lint`. صفر أوامر npm/npx في TASKS.md (تحقق: count = 0).
+- **تحقق فعلي:** `bun x tsc --noEmit` → EXIT=0.
+- **ملفات لمستها:** `TASKS.md` · `DECISIONS.md` · `PROGRESS.md`.
+- **المشكلة التالية لمن بعدي:** الضعيف يبدأ **T1**. T3 محصّن بـ D-005/006/007/008/010.

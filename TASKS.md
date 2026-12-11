@@ -185,7 +185,7 @@
 [مهمة T3 · المسؤول: المتوسط (Builder)]
 المشروع: Hesb-pos — C:\Users\mmnnn\GitHub\Hesb-pos · React 19.3.1 · Vite 8.3.8 · Tailwind v4 (@tailwindcss/vite) · TypeScript strict.
 
-اقرأ أولًا: PROGRESS.md · DECISIONS.md (D-001, D-002, D-003, **D-005, D-006, D-007, D-008 ملزمة**) · src/index.css (خصوصًا بلوك M3) · src/components/ui/SaasPrimitives.tsx.
+اقرأ أولًا: PROGRESS.md · DECISIONS.md (D-001, D-002, D-003, **D-005, D-006, D-007, D-008, D-010 ملزمة**) · src/index.css (خصوصًا بلوك M3) · src/components/ui/SaasPrimitives.tsx.
 
 المطلوب:
 1. أنشئ components.json لإعداد shadcn/ui على Tailwind v4 (style: new-york، rsc: false، tsx: true).
@@ -196,7 +196,8 @@
    الأساس: clsx · tailwind-merge · class-variance-authority · @radix-ui/react-slot
    radix المطلوبة: @radix-ui/react-dialog · @radix-ui/react-dropdown-menu · @radix-ui/react-select · @radix-ui/react-tabs · @radix-ui/react-scroll-area · @radix-ui/react-separator · @radix-ui/react-label
    الإشعارات: sonner
-   ⚠️ لا تنزّل أي حزمة أخرى. ⚠️ استخدم `npm install` لا `npm install -D` (كلها runtime).
+   ⚠️ لا تنزّل أي حزمة أخرى.
+   ⚠️ **استخدم `bun add` لا `npm install`** — المشروع يستخدم bun حصريًا (`bun.lock` موجود، `package-lock.json` غير موجود). تشغيل npm يُنشئ `package-lock.json` ثانيًا → قفلان متعارضان وبناء غير حتمي. كلها runtime dependencies (بلا `-d`).
    ⚠️ **لا تستخدم كومبوننت toast القديم من shadcn — استخدم `sonner` فقط.**
 3. أنشئ src/lib/utils.ts بدالة cn().
 4. ابنِ جسر التوكنز: انسخ خريطة D-005 من DECISIONS.md **حرفيًا** إلى نهاية src/index.css داخل @layer base.
@@ -213,7 +214,7 @@
 - ممنوع تحذف أو تعيد تسمية أي متغير M3 موجود.
 - لا تلمس منطق الفلوس.
 
-التحقق قبل التسليم: شغّل `npx tsc --noEmit` وسلّم نتيجته. لو فيه أخطاء من كودك أنت، أصلحها.
+التحقق قبل التسليم: شغّل `node_modules/.bin/tsc --noEmit` (أو `bun x tsc --noEmit`) وسلّم نتيجته. خط الأساس الحالي **0 أخطاء** — أي خطأ يظهر هو من كودك أنت، فأصلحه.
 سلّم: الملفات + نتيجة tsc + بلوك في PROGRESS.md.
 ```
 
@@ -237,7 +238,7 @@
 6. RTL أصلي: start/end فقط.
 
 قواعد: ممنوع تلمس src/App.tsx. ممنوع تضيف routing library. الكومبوننت يستقبل activeTab و onNavigate كـ props فقط.
-التحقق: `npx tsc --noEmit`.
+التحقق: `bun x tsc --noEmit`.
 سلّم: AppShell.tsx + tsc + بلوك PROGRESS.md.
 ```
 
@@ -266,7 +267,7 @@
 - ⛔ ممنوع تلمس src/App.tsx أو PosView.tsx.
 - استخدم كومبوننتات shadcn من T3 فقط.
 
-التحقق: `npx tsc --noEmit`.
+التحقق: `bun x tsc --noEmit`.
 سلّم: ملفات src/components/pos/* + tsc + بلوك PROGRESS.md يذكر بالحرف أي props مالية تتوقعها من الأعلى.
 ```
 
@@ -294,7 +295,7 @@
 - استخدم كومبوننتات shadcn من T3 فقط (Table, Dialog, Input, Badge, Button).
 - RTL أصلي: ms-/me-/ps-/pe- فقط.
 
-التحقق: `npx tsc --noEmit` — سلّم نتيجته.
+التحقق: `bun x tsc --noEmit` — سلّم نتيجته.
 سلّم: ملفات src/components/products/* + tsc + بلوك PROGRESS.md.
 ```
 
@@ -318,7 +319,7 @@
 5. تنبيه بصري للعناصر تحت الحد الأدنى.
 
 قواعد: ⛔ ممنوع أي حساب مخزون أو خصم تلقائي. القيم تُمرَّر كـ props. ممنوع تلمس App.tsx.
-التحقق: `npx tsc --noEmit`.
+التحقق: `bun x tsc --noEmit`.
 سلّم: ملفات src/components/inventory/* + tsc + بلوك PROGRESS.md.
 ```
 
@@ -339,7 +340,7 @@
 4. تصميم يصلح لشاشة تابلت مثبتة — أزرار كبيرة، تباين عالي، بدون hover-only interactions.
 
 قواعد: ⛔ ممنوع تلمس App.tsx. ⛔ منطق الوقت/التأخير يوصلك محسوبًا كـ prop.
-التحقق: `npx tsc --noEmit`.
+التحقق: `bun x tsc --noEmit`.
 سلّم: src/components/kds/* + tsc + بلوك PROGRESS.md.
 ```
 
@@ -363,7 +364,7 @@
 5. زر تصدير — يعرض فقط، لا تنفّذ التصدير.
 
 قواعد: ⛔ ممنوع أي تجميع أو حساب أرقام. كل رقم prop. ممنوع تلمس App.tsx.
-التحقق: `npx tsc --noEmit`.
+التحقق: `bun x tsc --noEmit`.
 سلّم: src/components/reports/* + tsc + بلوك PROGRESS.md.
 ```
 
@@ -382,7 +383,7 @@
 2. src/components/auth/ — شاشة دخول: PIN/كلمة مرور، رسائل خطأ، حالة تحميل. **بدون منطق تحقق حقيقي** — الدالة تُمرَّر كـ prop.
 
 قواعد: ⛔ ممنوع تكتب منطق مصادقة أو تخزين كلمات سر. ⛔ ممنوع تلمس App.tsx.
-التحقق: `npx tsc --noEmit`.
+التحقق: `bun x tsc --noEmit`.
 سلّم: الملفات + tsc + بلوك PROGRESS.md.
 ```
 
@@ -426,7 +427,7 @@
 قواعد: ⛔ كل ملف يبدأ بتعليق: `// بيانات وهمية للتجربة فقط — ليست بيانات حقيقية`.
 ⛔ ممنوع تحسب أي فلوس (لا إجماليات، لا ضرائب). قيم جاهزة فقط.
 ⛔ ممنوع تلمس src/types/ أو initialData.ts.
-⛔ لازم يمر `npx tsc --noEmit`.
+⛔ لازم يمر `bun x tsc --noEmit`.
 سلّم: الملفات + بلوك PROGRESS.md.
 ```
 
@@ -487,7 +488,7 @@
 السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
 اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md + كل تقارير T10–T14.
-نفّذ: تحقق من `npx tsc --noEmit` و`npm run lint` نظيفين. راجع الـ diff كاملًا. تأكد أن كل ممنوعات TASKS.md لم تُخترق.
+نفّذ: تحقق من `bun x tsc --noEmit` و`bun run lint` نظيفين. راجع الـ diff كاملًا. تأكد أن كل ممنوعات TASKS.md لم تُخترق.
 ثم: commit واحد محلي (لا push) برسالة `feat(ui): shadcn foundation + 7 screens (POS, products, inventory, KDS, reports, settings, auth)`.
 سلّم: PROGRESS.md محدَّث بالحالة النهائية + قائمة ما تبقّى.
 ```
