@@ -1,0 +1,21 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: PROGRESS.md · DECISIONS.md (**D-009 ملزم**) · src/components/PosView.tsx (اقرأه للفهم فقط، لا تعدّله) · src/components/pos/Cart.tsx · src/components/ui/AppShell.tsx.
+
+⛔ **تحذير حرج — ملفات موجودة ممنوع لمسها في src/components/pos/:**
+`ProductGrid.tsx` (46KB، يستورده PosView.tsx) · `Cart.tsx` · `Payment.tsx` · `CashierToolsModals.tsx` · `PartialRefundModal.tsx` · `DrawerPayoutModal.tsx` · `QrOrdersInboxModal.tsx` · `SalonBookingsModal.tsx` · `SalonCommissionModal.tsx` · `SectorHubPanel.tsx` · `VariantPickerModal.tsx` · `posViewTypes.ts` · `usePosFinalize.ts` · `usePosScanWiring.ts` · `usePosSplitPayment.ts`
+**ممنوع تعديلها أو إعادة كتابتها أو حذفها.** أنت تنشئ ملفات بأسماء جديدة فقط.
+
+المطلوب: ابنِ شاشة كاشير جديدة في **مجلد جديد `src/components/pos/screens/`** بأسماء لا تتعارض:
+1. `ProductTileGrid.tsx` — بلاطات ≥ 96px، صور/أيقونة، اسم، سعر. فلترة بالكتيجوري + بحث فوري. (لا تسمّه ProductGrid — الاسم محجوز)
+2. `CartPanel.tsx` — عناصر، +/- كمية، حذف، ملاحظات.
+3. `TotalsPanel.tsx` — **قراءة فقط**: تعرض قيمًا تُمرَّر كـ props (subtotal, discount, tax, total). لا تحسب أي شيء بنفسك.
+4. `PosActionBar.tsx` — تعليق الطلب، استئناف، دفع، طباعة.
+
+قواعد صارمة:
+- ⛔ ممنوع تكتب أي حساب فلوس. أي رقم (ضريبة/خصم/إجمالي) يوصلك كـ prop. القراءة من src/utils منطق الفلوس ممنوعة عليك.
+- ⛔ ممنوع تلمس src/App.tsx أو PosView.tsx.
+- استخدم كومبوننتات shadcn من T3 فقط.
+
+التحقق: `bun x tsc --noEmit`.
+سلّم: ملفات src/components/pos/* + tsc + بلوك PROGRESS.md يذكر بالحرف أي props مالية تتوقعها من الأعلى.

@@ -1,0 +1,20 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: PROGRESS.md · DECISIONS.md · src/components/ui/* (من T3) · src/components/ui/AppShell.tsx (من T4) · src/types/ (افهم شكل Product فقط).
+
+المطلوب: أنشئ src/components/products/ فيه:
+1. ProductCatalog — شبكة/جدول قابل للتبديل: صورة/أيقونة، اسم، سعر، كتيجوري، باركود، حالة (نشط/موقوف).
+2. ProductFilters — بحث فوري + فلتر كتيجوري + فلتر حالة + فرز بالسعر/الاسم.
+3. ProductFormDialog — إضافة/تعديل منتج (اسم، سعر، كتيجوري، باركود، وصف، صورة). حقول فقط.
+4. CategoryChips — شريط تصنيفات أفقي قابل للتمرير (RTL: يبدأ من اليمين).
+5. ProductCard — بلاطة ≥ 96px تصلح للمس على تابلت.
+
+قواعد صارمة:
+- ⛔ ممنوع أي حساب سعر أو ضريبة أو خصم داخل هذه الشاشة. السعر يُعرض كما وصله.
+- ⛔ ممنوع تلمس src/App.tsx أو src/components/ui/SaasPrimitives.tsx.
+- ⛔ ممنوع تعديل src/types/ — استخدم الأنواع الموجودة كما هي. لو ناقص نوع، بلّغ القائد ولا تخترع.
+- استخدم كومبوننتات shadcn من T3 فقط (Table, Dialog, Input, Badge, Button).
+- RTL أصلي: ms-/me-/ps-/pe- فقط.
+
+التحقق: `bun x tsc --noEmit` — سلّم نتيجته.
+سلّم: ملفات src/components/products/* + tsc + بلوك PROGRESS.md.

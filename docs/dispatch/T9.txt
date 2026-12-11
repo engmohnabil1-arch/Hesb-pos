@@ -1,0 +1,11 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: PROGRESS.md · src/components/PermissionsView.tsx (فهم فقط) · src/components/ui/AppShell.tsx.
+
+المطلوب:
+1. src/components/settings/ — شاشة إعدادات بمجموعات: المتجر، الطباعة، الضريبة (عرض فقط)، المستخدمون، النسخ الاحتياطي. كلها نماذج عرض، لا تنفيذ.
+2. src/components/auth/ — شاشة دخول: PIN/كلمة مرور، رسائل خطأ، حالة تحميل. **بدون منطق تحقق حقيقي** — الدالة تُمرَّر كـ prop.
+
+قواعد: ⛔ ممنوع تكتب منطق مصادقة أو تخزين كلمات سر. ⛔ ممنوع تلمس App.tsx.
+التحقق: `bun x tsc --noEmit`.
+سلّم: الملفات + tsc + بلوك PROGRESS.md.

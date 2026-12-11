@@ -1,0 +1,5 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: كل ملفات T3, T4, T5, T5b, T6–T9.
+راجع: XSS عبر dangerouslySetInnerHTML، تسريب أسرار في الكلاينت، تخزين توكنات، صلاحيات مخفية بالواجهة فقط، CSRF على نماذج جديدة، تسريب بيانات في console، حقن عبر أسماء منتجات/ملاحظات.
+سلّم: docs/reports/security-review-ui.md بنفس صيغة T13.

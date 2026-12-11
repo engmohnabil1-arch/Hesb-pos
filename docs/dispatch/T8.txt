@@ -1,0 +1,16 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: PROGRESS.md · src/components/ReportsView.tsx (فهم فقط) · src/components/reports/*.
+
+⛔ **تحذير:** `src/components/reports/` فيه بالفعل: `useReportsDispatch.ts` · `useReportsEmail.ts` · `useReportsExport.ts` — كلها مستوردة من ReportsView.tsx، **ممنوع لمسها**. أنشئ ملفات جديدة فقط.
+
+المطلوب: أنشئ src/components/reports/ فيه:
+1. بطاقات مؤشرات (KPI) — مبيعات، عدد طلبات، متوسط فاتورة. القيم props فقط.
+2. تاريخ/فترة كفلتر (date picker من shadcn).
+3. جدول تفصيلي قابل للفرز + RTL.
+4. حالات فارغة (empty state) واضحة.
+5. زر تصدير — يعرض فقط، لا تنفّذ التصدير.
+
+قواعد: ⛔ ممنوع أي تجميع أو حساب أرقام. كل رقم prop. ممنوع تلمس App.tsx.
+التحقق: `bun x tsc --noEmit`.
+سلّم: src/components/reports/* + tsc + بلوك PROGRESS.md.

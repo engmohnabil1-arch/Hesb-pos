@@ -1,0 +1,6 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: PROGRESS.md + كل تقارير T10–T14.
+نفّذ: تحقق من `bun x tsc --noEmit` و`bun run lint` نظيفين. راجع الـ diff كاملًا. تأكد أن كل ممنوعات TASKS.md لم تُخترق.
+ثم: commit واحد محلي (لا push) برسالة `feat(ui): shadcn foundation + 7 screens (POS, products, inventory, KDS, reports, settings, auth)`.
+سلّم: PROGRESS.md محدَّث بالحالة النهائية + قائمة ما تبقّى.

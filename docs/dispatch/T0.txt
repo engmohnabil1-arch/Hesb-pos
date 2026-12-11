@@ -1,0 +1,4 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos.
+نفّذ: أنشئ PROGRESS.md و DECISIONS.md و TASKS.md في جذر المشروع.
+لا تنفّذ كود مشروع.
+سلّم: الملفات الثلاثة.

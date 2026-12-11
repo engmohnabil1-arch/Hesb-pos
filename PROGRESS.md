@@ -95,3 +95,18 @@
 - **تحقق فعلي:** `bun x tsc --noEmit` → EXIT=0.
 - **ملفات لمستها:** `TASKS.md` · `DECISIONS.md` · `PROGRESS.md`.
 - **المشكلة التالية لمن بعدي:** الضعيف يبدأ **T1**. T3 محصّن بـ D-005/006/007/008/010.
+
+## [T0-pre7] جعل التوزيع قابلًا للتنفيذ الآلي — قوي — 2026-12-11
+- **تم:**
+  1. اكتشفت أن `alphacode run` يدعم `--prompt-file` و`--tool-profile`، أي أن التوزيع لا يحتاج نسخًا يدويًا.
+  2. **اختبرت الأدوار الثلاثة فعليًا:**
+     - الضعيف (`openrouter` / `meta/muse-ember-1.1:free` / `--tool-profile none`) → رد DISPATCH_OK ✅
+     - المتوسط (`openai-compatible` / `deepseek/deepseek-v4.1-flash` / `--tool-profile full`) → رد + **نفّذ ls حقيقي وأعاد 3 ملفات** ✅
+     - القوي (`openai-compatible` / `moonshotai/kimi-k3.1-pro`) → رد LEAD_OK ✅
+  3. **قيد مكتشف:** `scaledown/toolcall:free` يعيد ردًا **فارغًا** في المحادثة العادية — مرفوض كدور محادثة رغم نجاحه في اختبار الأدوات.
+  4. **قيد مكتشف:** `--provider-profile openai-compatible` يفشل (لا يوجد `[providers.openai-compatible]`)؛ الصحيح `-p openai-compatible`.
+  5. استخرجت **17 ملف برومبت** في `docs/dispatch/` (T0..T15 + T5b)، كل ملف مكتمل السياق (مسار + قراءة + تسليم).
+  6. قرار **D-011** يوثّق الأوامر المُتحقَّق منها.
+- **ملفات لمستها:** `DECISIONS.md` · `PROGRESS.md` · إنشاء `docs/dispatch/*.txt` (17 ملفًا).
+- **المشكلة التالية لمن بعدي:** القائد يرسل T1 بأمر واحد:
+  `alphacode run -p openrouter -m "meta/muse-ember-1.1:free" --tool-profile none --quiet --no-update --prompt-file docs/dispatch/T1.txt`

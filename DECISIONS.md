@@ -282,3 +282,28 @@ clsx  tailwind-merge  class-variance-authority  @radix-ui/react-slot
 **التحقق المنجز:** `bun x tsc --noEmit` → EXIT=0 فعلياً (لا افتراض).
 
 **قاعدة عامة:** أي أمر يُثبّت أو يشغّل حزمة، يُكتب بـ bun. ممنوع npm/npx في أي مهمة.
+
+---
+
+## D-011 — التنفيذ الآلي للفريق: أوامر alphacode run المُتحقَّق منها
+
+**التاريخ:** 2026-12-11 · **الحالة:** ✅ نهائي · **مُختبَر فعليًا**
+
+**السياق:** كان التوزيع يعتمد على نسخ/لصق يدوي. تبيّن أن `alphacode run` يدعم `--prompt-file` و`--tool-profile`، أي أن كل دور قابل للتنفيذ آليًا.
+
+**الأوامر المُتحقَّق منها (كل واحد نُفِّذ فعليًا ونجح):**
+
+| الدور | الأمر | الاختبار | النتيجة |
+|---|---|---|---|
+| **الضعيف** | `alphacode run -p openrouter -m "meta/muse-ember-1.1:free" --tool-profile none --quiet --no-update --prompt-file <file>` | رد نصي | ✅ DISPATCH_OK |
+| **المتوسط** | `alphacode run -p openai-compatible -m "deepseek/deepseek-v4.1-flash" --tool-profile full --quiet --no-update --prompt-file <file>` | رد + تنفيذ `ls` حقيقي | ✅ MEDIUM_OK + أدوات تعمل |
+| **القوي** | `alphacode run -p openai-compatible -m "moonshotai/kimi-k3.1-pro" --quiet --no-update --prompt-file <file>` | رد نصي | ✅ LEAD_OK |
+
+**قيد مكتشف بالاختبار — مرفوض:** `scaledown/toolcall:free` **لا يصلح** للقوي/المتوسط؛ يعيد ردًا فارغًا في المحادثة العادية (متخصص في tool-call فقط). ممنوع استخدامه كدور محادثة.
+
+**قيود تقنية مؤكدة:**
+1. `--provider-profile openai-compatible` **يفشل**: لا يوجد `[providers.openai-compatible]` في config.toml. استخدم `-p openai-compatible` بدلًا منه.
+2. `--tool-profile none` للضعيف: يمنعه تقنيًا من تعديل أي ملف — أفضل من الاعتماد على التعليمات وحدها.
+3. `--tool-profile full` للمتوسط: يمنحه bash/read/write كما يجب.
+
+**الأثر:** التوزيع لا يحتاج تدخلًا يدويًا. القائد يستطيع إرسال كل مهمة بملف برومبت، والتحقق من التسليم بـ git.

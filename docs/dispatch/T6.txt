@@ -1,0 +1,16 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: PROGRESS.md · src/components/InventoryView.tsx (فهم فقط) · src/components/inventory/* · src/components/ui/AppShell.tsx.
+
+⛔ **تحذير:** `src/components/inventory/useInventoryWastage.ts` موجود ويستورده InventoryView.tsx — **ممنوع لمسه**. أنشئ ملفات جديدة بجانبه فقط.
+
+المطلوب:
+1. جدول مخزون (Table من shadcn) — اسم، سعر، كمية، حد أدنى، حالة. RTL صحيح.
+2. شارات حالة: طبيعي / قارب على النفاد / ناقص / منتهي (badge بألوان من M3).
+3. فلترة + بحث + فرز.
+4. Dialog إضافة/تعديل صنف (حقول فقط، لا منطق خصم مخزون).
+5. تنبيه بصري للعناصر تحت الحد الأدنى.
+
+قواعد: ⛔ ممنوع أي حساب مخزون أو خصم تلقائي. القيم تُمرَّر كـ props. ممنوع تلمس App.tsx.
+التحقق: `bun x tsc --noEmit`.
+سلّم: ملفات src/components/inventory/* + tsc + بلوك PROGRESS.md.

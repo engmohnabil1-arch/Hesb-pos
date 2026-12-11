@@ -1,0 +1,13 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: PROGRESS.md · src/components/KdsView.tsx (فهم فقط) · src/components/ui/AppShell.tsx.
+
+المطلوب: أنشئ src/components/kds/ فيه:
+1. أعمدة حالة: جديد / قيد التحضير / جاهز / تم التسليم.
+2. كارت طلب: رقم، وقت الانتظار (يُمرَّر كـ prop، لا تحسبه)، عناصر، ملاحظات.
+3. تحذير لوني للطلبات المتأخرة.
+4. تصميم يصلح لشاشة تابلت مثبتة — أزرار كبيرة، تباين عالي، بدون hover-only interactions.
+
+قواعد: ⛔ ممنوع تلمس App.tsx. ⛔ منطق الوقت/التأخير يوصلك محسوبًا كـ prop.
+التحقق: `bun x tsc --noEmit`.
+سلّم: src/components/kds/* + tsc + بلوك PROGRESS.md.

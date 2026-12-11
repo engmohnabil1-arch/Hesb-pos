@@ -1,0 +1,6 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: docs/research/competitor-ui-2026-12.md + PROGRESS.md + DECISIONS.md + واقع الكود الحالي.
+نفّذ: أكّد أو عدّل D-001 في DECISIONS.md. أضف قرار جسر التوكنز D-002 نهائيًا.
+استخدم REALITY: المشروع على Tailwind v4 CSS-first، فيه M3 tokens في src/index.css، وReact 19.
+سلّم: DECISIONS.md محدَّث + بلوك في PROGRESS.md يأمر T3 بالبدء.

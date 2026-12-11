@@ -1,0 +1,12 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: PROGRESS.md · DECISIONS.md (D-003) · كل ملفات الشاشات الجديدة.
+
+المطلوب: اكتب docs/reports/rtl-audit.md:
+1. جدول: الملف / السطر / المشكلة / الشدة (حرج/متوسط/خفيف) / الإصلاح المقترح.
+2. ابحث عن: left/right بدل start/end · margin-left/right · padding-left/right · text-align: left · transform: scaleX · direction على عنصر فرعي · أرقام لاتينية داخل نص عربي · أيقونات غير معكوسة.
+3. راجع كل الشاشات السبع: الكاشير، المنتجات، المخزون، المطبخ، التقارير، الإعدادات، الدخول.
+4. أعطِ حكمًا نهائيًا لكل شاشة: سليم / يحتاج إصلاح.
+
+قواعد: ⛔ اكتب تقريرًا فقط. لا تعدّل أي كود. ⛔ ممنوع تلمس ملفات الشاشات.
+سلّم: docs/reports/rtl-audit.md + بلوك PROGRESS.md.

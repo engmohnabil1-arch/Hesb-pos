@@ -1,0 +1,16 @@
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
+اقرأ: PROGRESS.md · DECISIONS.md · src/components/ui/* (كل اللي عملته في T3).
+
+المطلوب: أنشئ src/components/ui/AppShell.tsx يحتوي:
+1. Sidebar للتابلت/الديسكتوب + Bottom nav للموبايل (نفس العناصر، visibility متبادل).
+2. 6 وجهات تنقّل فقط: الكاشير، المنتجات، المخزون، المطبخ، التقارير، الإعدادات.
+   ⚠️ «الدخول» ليست وجهة تنقّل — شاشة الدخول تُعرض قبل الدخول للبرنامج، خارج الـ Shell. ممنوع تحطها في الـ Sidebar أو Bottom nav.
+3. Header فيه: اسم المتجر، اسم المستخدم، زر الوضع الليلي، مؤشر الاتصال.
+4. تمرير المحتوى كـ children. لا تحط منطق أعمال جوه.
+5. مساحات لمس ≥ 48px على الموبايل والتابلت.
+6. RTL أصلي: start/end فقط.
+
+قواعد: ممنوع تلمس src/App.tsx. ممنوع تضيف routing library. الكومبوننت يستقبل activeTab و onNavigate كـ props فقط.
+التحقق: `bun x tsc --noEmit`.
+سلّم: AppShell.tsx + tsc + بلوك PROGRESS.md.
