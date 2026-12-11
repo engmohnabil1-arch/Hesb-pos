@@ -78,7 +78,7 @@ export const PosActionBar: React.FC<PosActionBarProps> = ({
 
     <Button
       type="button"
-      className="h-14 text-base font-extrabold"
+      className="h-14 rounded-xl text-base font-extrabold shadow-sm"
       onClick={onPay}
       disabled={payDisabled || isPaying || !onPay}
     >

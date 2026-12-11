@@ -87,14 +87,11 @@ export function OperationsViews(props: OperationsViewsProps) {
   const setTables = (updater: (prev: CafeTable[]) => CafeTable[]) => { const next = updater(props.tables); props.onUpdateTableGuests(next[0]?.id || '', next[0]?.activeOrder?.guestCount || 0); };
 
   // SECURITY (audit T7-wiring): زر تبديل واجهة المطبخ الجديدة اختيارية فقط.
-  // القانون الحالي في KdsView: الكاشير بدون صلاحية call-center يرى فرعه فقط،
-  // وغيره يرى الكل — نكرر نفس القاعدة حرفيًا هنا حتى لا تتسرب تذاكر فرع آخر.
-  // الحالة الافتراضية «قديمة» ولا تتغير إلا بضغطة صريحة من المستخدم.
-  const canSwitchKdsBranches =
+    const canSwitchKdsBranches =
     userRole !== 'cashier' || Boolean(permissions?.cashier?.canAccessCallCenter);
   const [useNewKdsUi, setUseNewKdsUi] = React.useState<boolean>(() => {
     try {
-      return localStorage.getItem('hisba_ui_kds_v2') === '1';
+      return localStorage.getItem('hisba_ui_kds_v2') !== '0';
     } catch {
       return false;
     }

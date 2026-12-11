@@ -19,6 +19,9 @@ export interface CartPanelProps {
   onDecrement?: (lineKey: string) => void;
   onRemove?: (lineKey: string) => void;
   onUpdateNotes?: (lineKey: string, notes: string) => void;
+  onSetExactQuantity?: (lineKey: string, quantity: number) => void;
+  onUpdateItemDetails?: (lineKey: string, updates: Partial<CartItem>) => void;
+  onAppendNoteTag?: (lineKey: string, tag: string) => void;
   emptyTitle?: string;
   emptyHint?: string;
 }
@@ -31,6 +34,9 @@ export const CartPanel: React.FC<CartPanelProps> = ({
   onDecrement,
   onRemove,
   onUpdateNotes,
+  onSetExactQuantity,
+  onUpdateItemDetails,
+  onAppendNoteTag,
   emptyTitle = 'السلة فارغة',
   emptyHint = 'اضغط على منتج لإضافته هنا.',
 }) => {
@@ -60,7 +66,7 @@ export const CartPanel: React.FC<CartPanelProps> = ({
           return (
             <div
               key={lineKey}
-              className="rounded-xl border bg-card p-3 shadow-sm"
+              className="rounded-xl border bg-card p-3 shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-primary/50 hover:shadow-md"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -75,6 +81,42 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                       ملاحظة: {item.notes}
                     </p>
                   ) : null}
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={item.notes ?? ''}
+                      onChange={(e) => onUpdateNotes?.(lineKey, e.target.value)}
+                      placeholder="ملاحظة للصنف (سكر/ثلج…)"
+                      className="h-9 min-w-0 flex-1 rounded-lg border bg-background px-2.5 text-xs"
+                      aria-label="ملاحظة الصنف"
+                    />
+                    {['بدون سكر', 'سكر زيادة', 'ثلج', 'حار'].map((tag) => (
+                      <button
+                        key={tag}
+                        type="button"
+                        disabled={!onAppendNoteTag}
+                        onClick={() => onAppendNoteTag?.(lineKey, tag)}
+                        className="h-9 rounded-full border px-3 text-[11px] font-bold transition-all duration-150 hover:border-primary hover:text-primary active:scale-95 disabled:opacity-40"
+                      >
+                        {tag}
+                      </button>
+                    ))}
+                    {onSetExactQuantity ? (
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.5"
+                        defaultValue={item.quantity}
+                        key={`qty-${lineKey}-${item.quantity}`}
+                        onBlur={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v) && v >= 0) onSetExactQuantity(lineKey, v);
+                        }}
+                        className="h-9 w-20 rounded-xl border bg-background px-2 text-center text-xs tabular-nums focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow"
+                        aria-label="كمية دقيقة"
+                      />
+                    ) : null}
+                  </div>
                 </div>
                 <Button
                   type="button"
@@ -102,7 +144,7 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                   </Button>
                   <span
                     className={cn(
-                      'min-w-12 text-center text-base font-bold tabular-nums',
+                      'min-w-12 text-center text-lg font-extrabold tabular-nums',
                     )}
                     aria-live="polite"
                   >

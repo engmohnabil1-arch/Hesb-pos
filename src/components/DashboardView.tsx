@@ -843,7 +843,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span>مبيعات اليوم</span>
                 <Coins className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] shrink-0" />
               </div>
-              <div className="text-xl sm:text-2xl font-extrabold font-mono text-white tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-extrabold font-mono text-white tabular-nums tracking-tight">
                 {formatCurrency(todayRevenue, currency, dialect)}
               </div>
               <div className="text-[11px] text-slate-400">
@@ -856,7 +856,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span>المتوقع بالدرج الآن</span>
                 <Wallet className="h-4 w-4 text-[var(--hesba-accent-on-dark)] shrink-0" />
               </div>
-              <div className="text-xl sm:text-2xl font-extrabold font-mono text-white tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-extrabold font-mono text-white tabular-nums tracking-tight">
                 {formatCurrency(expectedDrawerCash, currency, dialect)}
               </div>
               <div className="text-[11px] text-slate-400 tabular-nums truncate">
@@ -869,7 +869,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span>عدد الفواتير</span>
                 <ShoppingBag className="h-4 w-4 text-slate-400 shrink-0" />
               </div>
-              <div className="text-xl sm:text-2xl font-extrabold font-mono text-white tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-extrabold font-mono text-white tabular-nums tracking-tight">
                 {todayOrders.length}
               </div>
               <div className="text-[11px] text-slate-400">
@@ -882,7 +882,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span>متوسط الفاتورة</span>
                 <Activity className="h-4 w-4 text-slate-400 shrink-0" />
               </div>
-              <div className="text-xl sm:text-2xl font-extrabold font-mono text-white tabular-nums tracking-tight">
+              <div className="text-2xl sm:text-3xl font-extrabold font-mono text-white tabular-nums tracking-tight">
                 {formatCurrency(todayTicketValue, currency, dialect)}
               </div>
               <div className="text-[11px] text-slate-400">
@@ -896,7 +896,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <Clock className="h-4 w-4 text-[var(--hesba-warn)] shrink-0" />
               </div>
               <div
-                className={`text-xl sm:text-2xl font-extrabold font-mono tabular-nums tracking-tight ${
+                className={`text-2xl sm:text-3xl font-extrabold font-mono tabular-nums tracking-tight ${
                   creditOutstanding > 0 ? 'text-[var(--hesba-warn)]' : 'text-white'
                 }`}
               >
@@ -1065,7 +1065,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {completedOrders.length} طلب
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums tracking-tight">
+          <div className="text-2xl sm:text-3xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums tracking-tight">
             {formatCurrency(totalRevenue, currency, dialect)}
           </div>
           <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
@@ -1089,7 +1089,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {profitMarginPct.toFixed(0)}% هامش
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] tabular-nums tracking-tight">
+          <div className="text-2xl sm:text-3xl font-extrabold font-mono text-[var(--md-sys-color-on-primary-container)] dark:text-[var(--md-sys-color-on-primary-container)] tabular-nums tracking-tight">
             {formatCurrency(netProfit, currency, dialect)}
           </div>
           <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
@@ -1113,7 +1113,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               العهدة: {openingFloat}
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums tracking-tight">
+          <div className="text-2xl sm:text-3xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums tracking-tight">
             {formatCurrency(cashCollected + openingFloat, currency, dialect)}
           </div>
           <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">
@@ -1143,7 +1143,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {lowStockItems.length > 0 ? `${lowStockItems.length} نواقص` : 'مكتمل'}
             </span>
           </div>
-          <div className="text-xl sm:text-2xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums tracking-tight">
+          <div className="text-2xl sm:text-3xl font-extrabold font-mono text-[var(--md-sys-color-on-surface)] tabular-nums tracking-tight">
             {products.length} صنف مسجل
           </div>
           <div className="w-full text-xs text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-between pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]">

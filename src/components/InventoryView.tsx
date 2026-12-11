@@ -419,7 +419,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   // الواجهة الجديدة؛ وكتابة الرصيد المباشرة تبقى في الشاشة الحالية فقط.
   const [useNewInventoryUi, setUseNewInventoryUi] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('hisba_ui_inventory_v2') === '1';
+      return localStorage.getItem('hisba_ui_inventory_v2') !== '0';
     } catch {
       return false;
     }
@@ -442,7 +442,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   // ومسارَي onAddProduct/onEditProduct الحاليين — لا حفظ ولا حساب سعر/مخزون جديد هنا.
   const [useNewProductCatalogUi, setUseNewProductCatalogUi] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('hisba_ui_product_catalog_v2') === '1';
+      return localStorage.getItem('hisba_ui_product_catalog_v2') !== '0';
     } catch {
       return false;
     }
@@ -644,6 +644,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             currency={currency}
             dialect={dialect}
             formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
+            onTransferProduct={(prod) => { setTransferProductId(prod.id); setActiveSubTab('transfer'); }}
+            onCountProduct={(prod) => { setPhysicalCounts((prev) => ({ ...prev, [prod.id]: prod.stock })); setActiveSubTab('stocktake'); }}
+            onAdjustStock={(prod) => { openEditProductModal(prod); }}
             onEditProduct={(prod) => {
               setNewUiDialogProduct(prod);
               setNewUiDialogOpen(true);
@@ -659,7 +662,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
             onSave={handleNewInventoryDialogSave}
           />
           <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-            الجدول الجديد للعرض والتعديل عبر النموذج الكامل الحالي؛ تعديل الرصيد المباشر والجرد والتحويلات ما زالت من الشاشة الحالية بالأسفل.
+            الجدول الجديد للعرض والتعديل عبر النموذج الكامل الحالي؛ أزرار التحويل والجرد وتعديل الرصيد تفتح نفس تبويبات/نماذج الشاشة الحالية بالأسفل بنفس منطق الحفظ.
           </p>
         </div>
       )}

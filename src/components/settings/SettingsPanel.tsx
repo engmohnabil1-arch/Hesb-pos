@@ -69,6 +69,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <div className="space-y-1.5">
             <Label htmlFor="set-store-name">اسم المتجر</Label>
             <Input
+              className="h-11 rounded-xl"
               id="set-store-name"
               value={storeName}
               onChange={(e) => onStoreNameChange?.(e.target.value)}
@@ -101,6 +102,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <div className="space-y-1.5">
             <Label htmlFor="set-printer">اسم الطابعة</Label>
             <Input
+              className="h-11 rounded-xl"
               id="set-printer"
               value={printerName}
               onChange={(e) => onPrinterNameChange?.(e.target.value)}

@@ -149,7 +149,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                   key={tab.id}
                   type="button"
                   variant={isActive ? 'default' : 'outline'}
-                  className="h-11 shrink-0 px-3"
+                  className="h-11 shrink-0 rounded-full px-3.5 transition-transform duration-150 active:scale-95"
                   onClick={() => handleSelectCategory(tab.id)}
                 >
                   {tab.id === BEST_SELLERS_CATEGORY_ID ? (
@@ -183,11 +183,12 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
               return (
                 <button
                   key={product.id}
+                  data-ui-motion
                   type="button"
                   disabled={outOfStock}
                   onClick={() => onActivateProduct(product)}
                   className={cn(
-                    'group flex min-h-28 flex-col justify-between gap-2 rounded-xl border bg-card p-3 text-start shadow-sm transition-colors hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55',
+                    'group flex min-h-28 flex-col justify-between gap-2 rounded-xl border bg-card p-3 text-start shadow-sm transition-[transform,border-color,background-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary hover:shadow-md active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55',
                     outOfStock && 'bg-muted/60',
                   )}
                 >

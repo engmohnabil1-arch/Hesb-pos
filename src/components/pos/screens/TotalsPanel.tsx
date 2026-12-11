@@ -105,10 +105,10 @@ export const TotalsPanel: React.FC<TotalsPanelProps> = ({
         ) : null}
 
         <div className="flex items-center justify-between border-t pt-3">
-          <span className="text-base font-bold text-foreground">
+          <span className="text-base font-extrabold text-foreground">
             {labels.grandTotal ?? 'الإجمالي المستحق'}
           </span>
-          <span className="text-xl font-extrabold tabular-nums text-primary">
+          <span className="text-2xl font-extrabold tabular-nums text-primary">
             {fmt(grandTotal)}
           </span>
         </div>

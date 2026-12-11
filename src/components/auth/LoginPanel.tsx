@@ -67,6 +67,10 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
   const appendPinDigit = (digit: string) => {
     if (isSubmitting) return;
     setSecret((prev) => (prev.length >= 12 ? prev : prev + digit));
+    // SECURITY (audit T9-pin): فتح تلقائي عند 4 أرقام مثل لوحة PIN الحالية بالحرف — التحقق نفسه في الأعلى.
+    if (pinMode && secret.length + 1 === 4) {
+      window.setTimeout(() => onSubmit?.(identifier, `${secret}${digit}`), 100);
+    }
   };
 
   const clearPin = () => {
@@ -75,7 +79,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
   };
 
   return (
-    <Card className="mx-auto w-full max-w-md">
+    <Card className="mx-auto w-full max-w-md rounded-2xl shadow-sm">
       {showHeader ? (
         <CardHeader className="text-center">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground">
@@ -94,7 +98,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
             onChange={(e) => setIdentifier(e.target.value)}
             placeholder="مثال: EMP-001"
             autoComplete="username"
-            className="h-12 text-base"
+            className="h-[52px] rounded-xl text-base"
             disabled={isSubmitting}
           />
         </div>
@@ -106,7 +110,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
           {pinMode ? (
             <div
               id="login-secret"
-              className="flex h-12 items-center justify-center gap-1.5 rounded-md border bg-muted/40 text-xl tracking-[0.4em]"
+              className="flex h-14 items-center justify-center gap-1.5 rounded-2xl border bg-muted/40 text-xl tracking-[0.4em] shadow-inner"
               aria-live="polite"
             >
               {secret.length > 0 ? '●'.repeat(secret.length) : '—'}
@@ -123,7 +127,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
                 }}
                 placeholder="••••••"
                 autoComplete="current-password"
-                className="h-12 pe-11 text-base"
+                className="h-[52px] rounded-xl pe-11 text-base"
                 disabled={isSubmitting}
               />
               <button
@@ -140,13 +144,13 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
         </div>
 
         {pinMode ? (
-          <div className="grid grid-cols-3 gap-2" aria-label="لوحة أرقام الرمز السري">
+          <div dir="ltr" className="grid grid-cols-3 gap-2.5" aria-label="لوحة أرقام الرمز السري">
             {PIN_DIGITS.map((digit) => (
               <Button
                 key={digit}
                 type="button"
                 variant="outline"
-                className="h-14 text-xl font-extrabold"
+                className="h-14 text-xl font-extrabold transition-transform duration-150 hover:border-primary hover:text-primary active:scale-95"
                 onClick={() => appendPinDigit(digit)}
                 disabled={isSubmitting}
               >
@@ -157,7 +161,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
             <Button
               type="button"
               variant="outline"
-              className="h-14 text-xl font-extrabold"
+              className="h-14 text-xl font-extrabold transition-transform duration-150 hover:border-primary hover:text-primary active:scale-95"
               onClick={() => appendPinDigit('0')}
               disabled={isSubmitting}
             >
@@ -188,7 +192,7 @@ export const LoginPanel: React.FC<LoginPanelProps> = ({
 
         <Button
           type="button"
-          className={cn('h-14 w-full text-base font-extrabold')}
+          className={cn('h-14 w-full rounded-xl text-base font-extrabold shadow-sm')}
           onClick={handleSubmit}
           disabled={isSubmitting || !onSubmit}
         >

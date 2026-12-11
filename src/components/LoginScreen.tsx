@@ -1021,9 +1021,9 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
       {/* MAIN M3 SPLIT AUTH TERMINAL FRAME */}
       <main className="relative z-10 flex-1 w-full max-w-4xl mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center items-center">
-        <div className="w-full rounded-3xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] shadow-[var(--md-sys-elevation-2)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
+        <div className="w-full rounded-[28px] bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] shadow-[0_2px_6px_rgba(var(--hesba-shadow-rgb),0.06),0_24px_48px_-24px_rgba(var(--hesba-shadow-rgb),0.28)] overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
           {/* RIGHT PANEL: STATION LEDGER & SHIFT SETUP (5 Cols) */}
-          <div className="lg:col-span-5 bg-[var(--md-sys-color-surface-container-low)] p-6 sm:p-7 border-b lg:border-b-0 lg:border-l border-[var(--md-sys-color-outline-variant)] flex flex-col justify-between gap-6">
+          <div className="lg:col-span-5 bg-[var(--md-sys-color-surface-container-low)] p-6 sm:p-8 border-b lg:border-b-0 lg:border-l border-[var(--md-sys-color-outline-variant)] flex flex-col justify-between gap-6">
             <div className="space-y-5">
               {/* Gate Heading */}
               <div className="space-y-1.5">
@@ -1039,10 +1039,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                       : 'بوابة الدخول الموحدة'}
                   </span>
                 </div>
-                <h1 className="text-lg sm:text-xl font-extrabold text-[var(--md-sys-color-on-surface)] leading-snug">
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)] leading-snug">
                   {cafeName || brandInfo.nameAr}
                 </h1>
-                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
+                <p className="text-sm text-[var(--md-sys-color-on-surface-variant)] leading-relaxed">
                   {dedicatedMode === 'admin'
                     ? 'دخول مباشر إلى الإدارة المالية، المخازن، المشتريات، والتقارير المعتمدة للمالك ومدير الفرع.'
                     : dedicatedMode === 'pos'
@@ -1123,14 +1123,14 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                                   });
                                   setErrorMsg('');
                                 }}
-                                className={`p-2.5 rounded-2xl border text-right transition-all cursor-pointer flex items-center gap-2.5 ${
+                                className={`min-h-12 p-3 rounded-2xl border text-right transition-[transform,background-color,border-color,box-shadow] duration-150 hover:-translate-y-0.5 active:scale-[0.98] cursor-pointer flex items-center gap-2.5 ${
                                   isSelected
                                     ? 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] border-[var(--md-sys-color-primary)] shadow-2xs'
                                     : 'bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
                                 }`}
                               >
                                 <div
-                                  className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
+                                  className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-sm shrink-0 ${
                                     isSelected
                                       ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
                                       : 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)]'
@@ -1179,7 +1179,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                               value={openingFloatInput}
                               onChange={(e) => setOpeningFloatInput(e.target.value)}
                               aria-label="العهدة الافتتاحية"
-                              className="w-24 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-2.5 py-1.5 text-left font-mono font-bold text-xs text-[var(--md-sys-color-on-surface)] tabular-nums focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                              className="w-28 h-11 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3 text-left font-mono font-bold text-sm text-[var(--md-sys-color-on-surface)] tabular-nums focus:outline-none focus:border-[var(--md-sys-color-primary)] focus:ring-2 focus:ring-[var(--md-sys-color-primary)]/25 transition-shadow"
                             />
                             <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">ج.م</span>
                           </>
@@ -1194,7 +1194,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                             key={amt}
                             type="button"
                             onClick={() => handleAddFloatAmount(amt)}
-                            className="py-1 px-2.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-mono font-bold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0"
+                            className="min-h-9 py-1.5 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-primary)] active:scale-95 transition-transform hover:text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-mono font-bold text-[var(--md-sys-color-on-surface)] transition-colors cursor-pointer tabular-nums whitespace-nowrap shrink-0"
                           >
                             +{amt}
                           </button>
@@ -1238,7 +1238,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   <BadgeCheck className="h-4 w-4 shrink-0" />
                   <span>تحقق أمني فوري</span>
                 </div>
-                <h2 className="text-lg sm:text-xl font-extrabold text-[var(--md-sys-color-on-surface)]">
+                <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--md-sys-color-on-surface)]">
                   {showTextLoginForm ? 'الدخول بكلمة المرور للإدارة' : 'أدخل رمز الدخول السريع'}
                 </h2>
               </div>
@@ -1289,103 +1289,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
 
             {!showTextLoginForm ? (
               <div className="flex-1 flex flex-col justify-center items-center gap-4">
-                <div className="w-full max-w-[340px] space-y-3.5">
-                  {/* Compact M3 Tonal PIN Readout Module */}
-                  <div
-                    className={`rounded-2xl border px-5 py-3.5 flex items-center justify-between transition-colors ${
-                      isPinShaking
-                        ? 'animate-shake border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)]'
-                        : 'bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)]'
-                    }`}
-                  >
-                    <span className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface-variant)]">
-                      رمز PIN
-                    </span>
-                    <div className="flex items-center gap-3.5" dir="ltr">
-                      {[0, 1, 2, 3].map((idx) => {
-                        const isFilled = pinDigits.length > idx;
-                        return (
-                          <div
-                            key={idx}
-                            className={`h-3.5 w-3.5 rounded-full transition-all duration-150 ${
-                              isFilled
-                                ? 'scale-110 bg-[var(--md-sys-color-primary)]'
-                                : 'bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline)]'
-                            }`}
-                          />
-                        );
-                      })}
-                    </div>
-                    <span className="text-[11px] font-mono tabular-nums text-[var(--md-sys-color-on-surface-variant)]">
-                      {Math.min(pinDigits.length, 4)}/4
-                    </span>
-                  </div>
-
-                  {/* Tactile Material 3 Numeric Keypad */}
-                  <div className="grid grid-cols-3 gap-2.5" dir="ltr">
-                    {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
-                      <button
-                        key={digit}
-                        type="button"
-                        disabled={lockoutRemaining > 0}
-                        onClick={() => handlePinDigitPress(digit)}
-                        className={`h-14 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)] active:scale-[0.97] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-2xl font-mono font-bold tabular-nums flex items-center justify-center transition-all select-none shadow-2xs ${
-                          lockoutRemaining > 0 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
-                        }`}
-                      >
-                        {digit}
-                      </button>
-                    ))}
-
-                    <button
-                      type="button"
-                      disabled={lockoutRemaining > 0}
-                      onClick={handlePinClear}
-                      className={`h-14 rounded-2xl bg-[var(--md-sys-color-error-container)] hover:bg-[var(--md-sys-color-error)] text-[var(--md-sys-color-on-error-container)] hover:text-white border border-[var(--md-sys-color-error-container)] dark:border-[var(--md-sys-color-error)] font-bold text-xs transition-colors flex items-center justify-center select-none whitespace-nowrap ${
-                        lockoutRemaining > 0 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
-                      }`}
-                    >
-                      مسح
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={lockoutRemaining > 0}
-                      onClick={() => handlePinDigitPress('0')}
-                      className={`h-14 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)] active:scale-[0.97] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-2xl font-mono font-bold tabular-nums flex items-center justify-center transition-all select-none shadow-2xs ${
-                        lockoutRemaining > 0 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
-                      }`}
-                    >
-                      0
-                    </button>
-
-                    <button
-                      type="button"
-                      disabled={lockoutRemaining > 0}
-                      onClick={handlePinBackspace}
-                      aria-label="حذف رقم"
-                      title="حذف رقم"
-                      className={`h-14 rounded-2xl bg-[var(--md-sys-color-surface-container-high)] hover:bg-[var(--md-sys-color-surface-container-highest)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] transition-colors flex items-center justify-center select-none ${
-                        lockoutRemaining > 0 ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
-                      }`}
-                    >
-                      <Delete className="h-5 w-5" />
-                    </button>
-                  </div>
-
-                  {/* Primary Executive Action */}
-                  <button
-                    type="button"
-                    onClick={() => verifyAndSubmitPin(pinDigits)}
-                    disabled={pinDigits.length === 0}
-                    className="w-full py-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 disabled:bg-[var(--md-sys-color-surface-container-high)] disabled:text-[var(--md-sys-color-on-surface-variant)] disabled:opacity-55 disabled:cursor-not-allowed text-[var(--md-sys-color-on-primary)] font-bold text-sm flex items-center justify-center gap-2 transition-all whitespace-nowrap cursor-pointer shadow-sm"
-                  >
-                    <LogIn className="h-4 w-4 shrink-0" />
-                    <span>دخول النظام</span>
-                  </button>
-                </div>
-
-                <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] text-center">
+                {/* SECURITY (audit T9-complete): نفس verifyAndSubmitPin + lockout الحاليان،
+                    يُعرضان الآن عبر LoginPanel الجديد بوضع PIN (فتح تلقائي عند 4 أرقام). */}
+                <LoginPanel
+                  pinMode
+                  showHeader={false}
+                  secretValue={pinDigits}
+                  onSecretChange={setPinDigits}
+                  errorMessage={null}
+                  submitLabel="دخول النظام"
+                  isSubmitting={lockoutRemaining > 0}
+                  onSubmit={(_identifier, secret) => verifyAndSubmitPin(secret)}
+                />
+                <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] text-center leading-relaxed">
                   أدخل ٤ أرقام للفتح التلقائي — يدعم لوحة المفاتيح وشاشات اللمس
                 </p>
               </div>

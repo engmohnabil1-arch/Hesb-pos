@@ -66,7 +66,7 @@ export const KdsTicketCard: React.FC<KdsTicketCardProps> = ({
     >
       <CardHeader className="flex-row items-center justify-between space-y-0 p-4 pb-2">
         <div className="flex items-center gap-2">
-          <span className="text-lg font-extrabold tabular-nums">
+          <span className="text-xl font-extrabold tabular-nums">
             #{ticket.orderNumber}
           </span>
           {ticket.branch ? (
@@ -93,7 +93,7 @@ export const KdsTicketCard: React.FC<KdsTicketCardProps> = ({
           {ticket.items.map((item, index) => (
             <li
               key={`${ticket.id}-${index}`}
-              className="flex items-start justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2"
+              className="flex items-start justify-between gap-2 rounded-xl bg-muted/50 px-3 py-2.5"
             >
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold">
@@ -120,7 +120,7 @@ export const KdsTicketCard: React.FC<KdsTicketCardProps> = ({
         {!isDelivered && nextActionLabel ? (
           <Button
             type="button"
-            className="h-14 w-full text-base font-bold"
+            className="h-14 w-full text-base font-bold transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.98]"
             onClick={() => onAdvance?.(ticket)}
             disabled={!onAdvance}
           >

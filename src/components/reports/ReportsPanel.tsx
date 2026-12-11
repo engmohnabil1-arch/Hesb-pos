@@ -133,7 +133,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
             <TrendingUp className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-extrabold tabular-nums text-primary">
+            <p className="text-3xl font-extrabold tabular-nums text-primary">
               {fmtMoney(kpis.totalSales)}
             </p>
           </CardContent>
@@ -146,7 +146,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
             <ShoppingBag className="h-4 w-4 text-primary" />
           </CardHeader>
           <CardContent>
-            <p className="text-2xl font-extrabold tabular-nums">
+            <p className="text-3xl font-extrabold tabular-nums">
               {fmtNumber(kpis.ordersCount)}
             </p>
           </CardContent>
@@ -238,7 +238,7 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
                     {tableRows.map((row) => (
                       <tr key={row.id} className="border-b last:border-0">
                         <td className="px-4 py-3 font-semibold">{row.label}</td>
-                        <td className="px-4 py-3 tabular-nums">
+                        <td className="px-4 py-3 text-end tabular-nums">
                           {typeof row.sales === 'number' ? fmtMoney(row.sales) : '—'}
                         </td>
                         <td className="px-4 py-3 tabular-nums">

@@ -26,26 +26,26 @@ html, body {
     color-scheme: light;
 
     /* HESBA v2 «التصميم الهادئ» — ورق دافي نهاري (Paper & Ink Calm) */
-    --md-sys-color-surface: #F7F7F3;
-    --md-sys-color-surface-dim: #ECEBE4;
+    --md-sys-color-surface: #F6F7F8;
+    --md-sys-color-surface-dim: #ECEEF0;
     --md-sys-color-surface-container-lowest: #FFFFFF;
-    --md-sys-color-surface-container-low: #F2F1EC;
-    --md-sys-color-surface-container: #EBEAE4;
-    --md-sys-color-surface-container-high: #E2E0D8;
-    --md-sys-color-surface-container-highest: #D9D6CC;
+    --md-sys-color-surface-container-low: #EFF1F3;
+    --md-sys-color-surface-container: #E7EAED;
+    --md-sys-color-surface-container-high: #DBDFE4;
+    --md-sys-color-surface-container-highest: #CCD2D9;
 
-    --md-sys-color-on-surface: #1C1B18;
-    --md-sys-color-on-surface-variant: #5D5A52;
-    --md-sys-color-outline: #8E8B81;
-    --md-sys-color-outline-variant: #E9E7E1;
+    --md-sys-color-on-surface: #171A1E;
+    --md-sys-color-on-surface-variant: #53585F;
+    --md-sys-color-outline: #878D96;
+    --md-sys-color-outline-variant: #E2E6EA;
 
     /* الأخضر الترابي الوحيد — يظهر في العنصر المهم فقط لكل شاشة */
-    --md-sys-color-primary: #0F6A5E;
-    --md-sys-color-on-primary: #FDFDFB;
-    --md-sys-color-primary-container: #E6F2EF;
-    --md-sys-color-on-primary-container: #0A3F37;
-    --md-sys-color-secondary-container: #F0EFE9;
-    --md-sys-color-on-secondary-container: #3F3D36;
+    --md-sys-color-primary: #0B7A5C;
+    --md-sys-color-on-primary: #FFFFFF;
+    --md-sys-color-primary-container: #DCF2E9;
+    --md-sys-color-on-primary-container: #063B2E;
+    --md-sys-color-secondary-container: #E8ECEF;
+    --md-sys-color-on-secondary-container: #343A41;
     --md-sys-color-tertiary-container: #FAF0D9;
     --md-sys-color-on-tertiary-container: #6B4A0E;
 
@@ -59,16 +59,16 @@ html, body {
     --hesba-warn: #9A681C;
 
     /* Shape & Touch Scale */
-    --md-sys-shape-sm: 10px;
-    --md-sys-shape-md: 14px;
-    --md-sys-shape-lg: 16px;
-    --md-sys-shape-xl: 24px;
-    --pos-tile-radius: 16px;
+    --md-sys-shape-sm: 12px;
+    --md-sys-shape-md: 16px;
+    --md-sys-shape-lg: 20px;
+    --md-sys-shape-xl: 28px;
+    --pos-tile-radius: 20px;
     --pos-touch-min: 52px;
 
     /* Brand & Shadow Tokens synced to M3 */
     --hesba-accent: var(--md-sys-color-primary);
-    --hesba-accent-hover: #0B544A;
+    --hesba-accent-hover: #095E47;
     --hesba-accent-on-dark: #4EC3A5;
     --hesba-shadow-rgb: 30, 28, 20;
   }
@@ -93,10 +93,10 @@ html, body {
     --md-sys-color-outline: #6F6D66;
     --md-sys-color-outline-variant: #2B2F34;
 
-    --md-sys-color-primary: #2F9D82;
+    --md-sys-color-primary: #35B08C;
     --md-sys-color-on-primary: #0D1512;
-    --md-sys-color-primary-container: #1D2B27;
-    --md-sys-color-on-primary-container: #8FE6C9;
+    --md-sys-color-primary-container: #17332B;
+    --md-sys-color-on-primary-container: #9BE8CE;
     --md-sys-color-secondary-container: #23262B;
     --md-sys-color-on-secondary-container: #D6D3CB;
     --md-sys-color-tertiary-container: #2B2210;
@@ -726,6 +726,15 @@ button:not(:disabled):active {
   transform: scale(0.98);
 }
 
+/* SECURITY/UI (visual-polish): لمسة حيوية موحّدة للواجهات الجديدة من غير تغيير التخطيط أو المنطق.
+   القاعدة العامة فوق بتغطي الضغطة؛ دي بتضيف انتقالًا ناعمًا للعناصر المتحركة، وتقليل الحركة عند الطلب موجود أصلًا في الاستعلام التالي. */
+[data-ui-motion] {
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.15s ease,
+              background-color 0.15s ease,
+              box-shadow 0.15s ease;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -825,6 +834,99 @@ button:not(:disabled):active {
 }
 
 /* ==========================================================================
+   HESBA v2 — SECTOR ACCENTS (لمسة القطاع على سطح موحد)
+   السطوح والخلفية موحدة لكل القطاعات (توكنات v2)؛ القطاع يظهر في اللون
+   الأساسي فقط عبر --hesba-sector-primary وتوابعه، والحاوية فاتحة العامة
+   تبقى محايدة. القيم من نفس لوحة sectorLuxuryTheme (M3) بدون تغيير.
+   ========================================================================== */
+@layer base {
+  [data-sector="restaurant_cafe"] {
+    --hesba-sector-primary: #9A5500;
+    --hesba-sector-container: #FFE0B8;
+    --hesba-sector-primary-dark: #FBBF24;
+    --hesba-sector-container-dark: #5C3300;
+  }
+  [data-sector="cafe_only"] {
+    --hesba-sector-primary: #7B431E;
+    --hesba-sector-container: #FFDBC7;
+    --hesba-sector-primary-dark: #F5A97F;
+    --hesba-sector-container-dark: #4A2A12;
+  }
+  [data-sector="patisserie_sweets"] {
+    --hesba-sector-primary: #8A5A2B;
+    --hesba-sector-container: #F3E3C2;
+    --hesba-sector-primary-dark: #E8C47A;
+    --hesba-sector-container-dark: #4A3512;
+  }
+  [data-sector="coffee_mill_only"] {
+    --hesba-sector-primary: #6F3B1D;
+    --hesba-sector-container: #EAD0B8;
+    --hesba-sector-primary-dark: #D98E5F;
+    --hesba-sector-container-dark: #3E2312;
+  }
+  [data-sector="supermarket"] {
+    --hesba-sector-primary: #006C4C;
+    --hesba-sector-container: #D3F8E7;
+    --hesba-sector-primary-dark: #34D399;
+    --hesba-sector-container-dark: #0B3524;
+  }
+  [data-sector="retail_fashion"] {
+    --hesba-sector-primary: #5B21B6;
+    --hesba-sector-container: #EDE9FE;
+    --hesba-sector-primary-dark: #A78BFA;
+    --hesba-sector-container-dark: #2E1065;
+  }
+  [data-sector="gym_fitness"] {
+    --hesba-sector-primary: #B91C1C;
+    --hesba-sector-container: #FEE2E2;
+    --hesba-sector-primary-dark: #F87171;
+    --hesba-sector-container-dark: #450A0A;
+  }
+  [data-sector="general_commercial"] {
+    --hesba-sector-primary: #0F766E;
+    --hesba-sector-container: #CCFBF1;
+    --hesba-sector-primary-dark: #2DD4BF;
+    --hesba-sector-container-dark: #042F2E;
+  }
+  [data-sector="electrical_hardware"] {
+    --hesba-sector-primary: #1D4ED8;
+    --hesba-sector-container: #DBEAFE;
+    --hesba-sector-primary-dark: #60A5FA;
+    --hesba-sector-container-dark: #172554;
+  }
+  [data-sector="bookstore_stationary"] {
+    --hesba-sector-primary: #0E7490;
+    --hesba-sector-container: #CFFAFE;
+    --hesba-sector-primary-dark: #22D3EE;
+    --hesba-sector-container-dark: #083344;
+  }
+  [data-sector="perfumery"] {
+    --hesba-sector-primary: #7E22CE;
+    --hesba-sector-container: #F3E8FF;
+    --hesba-sector-primary-dark: #C084FC;
+    --hesba-sector-container-dark: #3B0764;
+  }
+  [data-sector="produce_market"] {
+    --hesba-sector-primary: #15803D;
+    --hesba-sector-container: #DCFCE7;
+    --hesba-sector-primary-dark: #4ADE80;
+    --hesba-sector-container-dark: #052E16;
+  }
+  [data-sector="salon_men"] {
+    --hesba-sector-primary: #1F2937;
+    --hesba-sector-container: #E5E7EB;
+    --hesba-sector-primary-dark: #9CA3AF;
+    --hesba-sector-container-dark: #111827;
+  }
+  [data-sector="salon_women"] {
+    --hesba-sector-primary: #AD1857;
+    --hesba-sector-container: #FFD9E3;
+    --hesba-sector-primary-dark: #F472B6;
+    --hesba-sector-container-dark: #500724;
+  }
+}
+
+/* ==========================================================================
    HESBA v2 — SECTOR UNIFY (الهوية الموحدة)
    القطاع بيبان في المحتوى والمصطلحات مش في سطو على لون النظام.
    القواعد دي في آخر الملف عن قصد: بتعيد كل القطاعات على توكنات v2.
@@ -843,14 +945,14 @@ button:not(:disabled):active {
   [data-sector="electrical_hardware"], [data-sector="bookstore_stationary"],
   [data-sector="perfumery"], [data-sector="produce_market"],
   [data-sector="salon_men"], [data-sector="salon_women"] {
-    --md-sys-color-primary: #0F6A5E !important;
-    --md-sys-color-on-primary: #FDFDFB !important;
-    --md-sys-color-primary-container: #E6F2EF !important;
-    --md-sys-color-on-primary-container: #0A3F37 !important;
-    --md-sys-color-secondary-container: #F0EFE9 !important;
-    --md-sys-color-on-secondary-container: #3F3D36 !important;
+    --md-sys-color-primary: var(--hesba-sector-primary, #0B7A5C) !important;
+    --md-sys-color-on-primary: #FFFFFF !important;
+    --md-sys-color-primary-container: var(--hesba-sector-container, #DCF2E9) !important;
+    --md-sys-color-on-primary-container: #063B2E !important;
+    --md-sys-color-secondary-container: #E8ECEF !important;
+    --md-sys-color-on-secondary-container: #343A41 !important;
     --hesba-accent: var(--md-sys-color-primary) !important;
-    --hesba-accent-hover: #0B544A !important;
+    --hesba-accent-hover: #095E47 !important;
     --hesba-accent-on-dark: #4EC3A5 !important;
   }
 
@@ -868,10 +970,10 @@ button:not(:disabled):active {
   .dark [data-sector="electrical_hardware"], .dark [data-sector="bookstore_stationary"],
   .dark [data-sector="perfumery"], .dark [data-sector="produce_market"],
   .dark [data-sector="salon_men"], .dark [data-sector="salon_women"] {
-    --md-sys-color-primary: #2F9D82 !important;
+    --md-sys-color-primary: var(--hesba-sector-primary-dark, #35B08C) !important;
     --md-sys-color-on-primary: #0D1512 !important;
-    --md-sys-color-primary-container: #1D2B27 !important;
-    --md-sys-color-on-primary-container: #8FE6C9 !important;
+    --md-sys-color-primary-container: var(--hesba-sector-container-dark, #17332B) !important;
+    --md-sys-color-on-primary-container: #9BE8CE !important;
     --md-sys-color-secondary-container: #23262B !important;
     --md-sys-color-on-secondary-container: #D6D3CB !important;
     --hesba-accent: var(--md-sys-color-primary) !important;
@@ -947,4 +1049,17 @@ button:not(:disabled):active {
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* ==========================================================================
+   SECURITY/UI (design-refresh A) — طبقة تنعيم: ظلال ناعمة + زوايا موحدة.
+   لا تغيّر أي قيمة مالية أو منطق؛ الطباعة الحرارية مستثناة بقاعدتها أدناه.
+   ========================================================================== */
+@layer components {
+  .pos-square-tile {
+    box-shadow: 0 1px 2px rgba(var(--hesba-shadow-rgb), 0.06), 0 8px 20px -12px rgba(var(--hesba-shadow-rgb), 0.18);
+  }
+  .md3-pos-cart-dock {
+    box-shadow: 0 1px 2px rgba(var(--hesba-shadow-rgb), 0.05), 0 16px 32px -20px rgba(var(--hesba-shadow-rgb), 0.25);
+  }
 }

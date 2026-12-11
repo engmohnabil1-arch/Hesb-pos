@@ -156,7 +156,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
 
         {/* PIN Indicators */}
         <div className="flex flex-col items-center justify-center py-2 space-y-2.5">
-          <div className="flex items-center gap-4" dir="ltr">
+          <div className="flex items-center gap-4">
             {[0, 1, 2, 3].map((idx) => {
               const isFilled = pin.length > idx;
               return (
@@ -187,7 +187,7 @@ export const AdminPinModal: React.FC<AdminPinModalProps> = ({
         </div>
 
         {/* Keypad */}
-        <div className="grid grid-cols-3 gap-2 pt-1" dir="ltr">
+        <div className="grid grid-cols-3 gap-2 pt-1">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
             <button
               key={digit}

@@ -113,6 +113,9 @@ export interface InventoryTableProps {
   pageSize?: number;
   searchPlaceholder?: string;
   onEditProduct?: (product: Product) => void;
+  onTransferProduct?: (product: Product) => void;
+  onCountProduct?: (product: Product) => void;
+  onAdjustStock?: (product: Product) => void;
   formatMoney?: (amount: number) => string;
   emptyTitle?: string;
   emptyHint?: string;
@@ -125,6 +128,9 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
   pageSize = 15,
   searchPlaceholder = 'ابحث بالاسم أو الباركود أو SKU…',
   onEditProduct,
+  onTransferProduct,
+  onCountProduct,
+  onAdjustStock,
   formatMoney,
   emptyTitle = 'لا توجد عناصر مطابقة',
   emptyHint = 'جرّب تغيير كلمة البحث.',
@@ -179,7 +185,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
           id: 'price',
           header: 'السعر',
           cell: (info) => (
-            <span className="font-bold text-primary">
+            <span className="text-base font-extrabold tabular-nums text-primary">
               {fmt(Number(info.getValue() ?? 0))}
             </span>
           ),
@@ -188,7 +194,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
           id: 'stock',
           header: 'الكمية',
           cell: (info) => (
-            <span className="tabular-nums font-semibold">
+            <span className="text-base tabular-nums font-extrabold">
               {Number(info.getValue() ?? 0)}
             </span>
           ),
@@ -220,7 +226,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
         columnHelper.display({
           id: 'actions',
           header: 'إجراءات',
-          cell: (info) => (
+          cell: (info) => (<div className="flex flex-wrap gap-1.5">
             <Button
               type="button"
               variant="outline"
@@ -230,13 +236,16 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
             >
               تعديل
             </Button>
-          ),
+            {onTransferProduct ? (<Button type="button" variant="outline" size="sm" onClick={() => onTransferProduct(info.row.original)}>تحويل</Button>) : null}
+            {onCountProduct ? (<Button type="button" variant="outline" size="sm" onClick={() => onCountProduct(info.row.original)}>جرد</Button>) : null}
+            {onAdjustStock ? (<Button type="button" variant="outline" size="sm" onClick={() => onAdjustStock(info.row.original)}>تعديل رصيد</Button>) : null}
+            </div>),
           enableSorting: false,
         }),
       ]),
     // `fmt` تتغير مع currency/formatMoney فقط — إعادة البناء مقصودة عندها
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [currency, dialect, formatMoney, onEditProduct],
+    [currency, dialect, formatMoney, onEditProduct, onTransferProduct, onCountProduct, onAdjustStock],
   );
 
   const table = useTable({

@@ -808,7 +808,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
   // exportToExcel الحالي — لا حساب ولا export جديد داخل المكون المعروض.
   const [useNewReportsUi, setUseNewReportsUi] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('hisba_ui_reports_v2') === '1';
+      return localStorage.getItem('hisba_ui_reports_v2') !== '0';
     } catch {
       return false;
     }
@@ -845,6 +845,29 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             refundsCount: refundedOrders.length,
             refundsAmount: sumMoney(refundedOrders.map((invoice) => invoice.total)),
           }}
+          chartData={[
+            { id: 'dine-in', label: 'صالة وطاولات', value: dineInRevenue, ordersCount: dineInOrders.length, amount: dineInRevenue },
+            { id: 'takeaway', label: 'استلام', value: takeawayRevenue, ordersCount: takeawayOrders.length, amount: takeawayRevenue },
+            { id: 'delivery', label: 'توصيل', value: deliveryRevenue, ordersCount: deliveryOrders.length, amount: deliveryRevenue },
+          ].filter((row) => row.ordersCount > 0)}
+          chartDirection="rtl"
+          tableRows={[
+            { id: 'dine-in', label: 'صالة وطاولات', sales: dineInRevenue, ordersCount: dineInOrders.length, amount: dineInRevenue },
+            { id: 'takeaway', label: 'استلام', sales: takeawayRevenue, ordersCount: takeawayOrders.length, amount: takeawayRevenue },
+            { id: 'delivery', label: 'توصيل', sales: deliveryRevenue, ordersCount: deliveryOrders.length, amount: deliveryRevenue },
+          ].filter((row) => row.ordersCount > 0)}
+          periodStart={(() => {
+            const start = new Date();
+            start.setHours(0, 0, 0, 0);
+            if (periodFilter === 'yesterday') start.setDate(start.getDate() - 1);
+            if (periodFilter === 'week') {
+              const daysSinceSaturday = (start.getDay() + 1) % 7;
+              start.setDate(start.getDate() - daysSinceSaturday);
+            }
+            if (periodFilter === 'month') start.setDate(1);
+            return start.toISOString().slice(0, 10);
+          })()}
+          periodEnd={new Date().toISOString().slice(0, 10)}
           formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
           onExport={exportToExcel}
           exportDisabled={filteredOrders.length === 0}

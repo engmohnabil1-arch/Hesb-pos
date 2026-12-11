@@ -204,7 +204,6 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
                 ? 'animate-shake border-[var(--md-sys-color-error)] bg-[var(--md-sys-color-error-container)]'
                 : 'bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)]'
             }`}
-            dir="ltr"
           >
             {[0, 1, 2, 3].map((index) => {
               const isFilled = pinDigits.length > index;
@@ -235,7 +234,7 @@ export const PosSessionLockScreen: React.FC<PosSessionLockScreenProps> = ({
         </div>
 
         {/* Tactile M3 Numeric Keypad (3x4) */}
-        <div className="max-w-[320px] mx-auto grid grid-cols-3 gap-2.5" dir="ltr">
+        <div className="max-w-[320px] mx-auto grid grid-cols-3 gap-2.5">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((digit) => (
             <button
               key={digit}

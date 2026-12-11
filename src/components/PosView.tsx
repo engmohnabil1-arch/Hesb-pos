@@ -1916,7 +1916,7 @@ export const PosView: React.FC<PosViewProps> = ({
   // لا حساب ولا طباعة جديدة هنا — finalizeOrderCreation الحالي هو المنفذ.
   const [useNewPosUi, setUseNewPosUi] = useState<boolean>(() => {
     try {
-      return localStorage.getItem('hisba_ui_pos_v2') === '1';
+      return localStorage.getItem('hisba_ui_pos_v2') !== '0';
     } catch {
       return false;
     }
@@ -1932,6 +1932,18 @@ export const PosView: React.FC<PosViewProps> = ({
       return next;
     });
   };
+
+  // SECURITY (audit T5-best): الأكثر مبيعًا من الطلبات المكتملة الحالية فقط — كميات مباعة بلا أي مبلغ.
+  const bestSellerIds = React.useMemo(() => {
+    const qty = new Map<string, number>();
+    for (const order of orders || []) {
+      if (order.status !== 'completed') continue;
+      for (const item of order.items || []) {
+        qty.set(item.product.id, (qty.get(item.product.id) ?? 0) + (Number(item.quantity) || 0));
+      }
+    }
+    return [...qty.entries()].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([id]) => id);
+  }, [orders]);
 
   return (
     <div className="flex flex-col flex-1 min-h-0 min-w-0 gap-2 overflow-hidden">
@@ -2194,6 +2206,66 @@ export const PosView: React.FC<PosViewProps> = ({
       >
         {useNewPosUi ? (
           <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+            {/* SECURITY (audit T5-complete): الحقول مربوطة بحالة ومعالجات PosView الحالية حرفيًا — صفر منطق جديد. الخصم يمر بنفس handleOpenDiscountPanel (PIN مدير + سقف). */}
+            <div className="shrink-0 space-y-2 rounded-xl border bg-card p-2.5">
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="نوع الطلب">
+                {([['dine_in', 'صالة'], ['takeaway', 'استلام'], ['delivery', 'توصيل']] as const).map(([value, label]) => (
+                  <button key={value} type="button" onClick={() => setOrderType(value)} className={`h-11 rounded-full px-4 text-xs font-bold transition-transform duration-150 active:scale-95 ${orderType === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
+                ))}
+                {orderType === 'dine_in' && tables.length > 0 ? (
+                  <select value={selectedTableId} onChange={(e) => setSelectedTableId(e.target.value)} className="h-10 rounded-full border bg-background px-3 text-xs font-bold" aria-label="اختيار الطاولة">
+                    {tables.map((t) => (<option key={t.id} value={t.id}>{t.tableNumber}{t.activeOrder ? ' (مشغولة)' : ''}</option>))}
+                  </select>
+                ) : null}
+                {orderType === 'dine_in' ? (
+                  <input type="number" min={1} value={guestCount} onChange={(e) => setGuestCount(Math.max(1, Number(e.target.value) || 1))} className="h-10 w-20 rounded-full border bg-background px-3 text-center text-xs" aria-label="عدد الضيوف" />
+                ) : null}
+              </div>
+              {orderType === 'delivery' ? (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  <select value={selectedDriverId} onChange={(e) => setSelectedDriverId(e.target.value)} className="h-11 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow" aria-label="اختيار السائق">
+                    {drivers.map((d) => (<option key={d.id} value={d.id}>{d.name}</option>))}
+                  </select>
+                  <input type="number" min={0} step="0.5" value={deliveryFee} onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value) || 0))} className="h-11 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow tabular-nums" aria-label="رسوم التوصيل" placeholder="رسوم التوصيل" />
+                  <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="h-11 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow" placeholder="اسم عميل التوصيل" aria-label="اسم العميل" />
+                  <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="h-11 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow tabular-nums" placeholder="رقم هاتف العميل" aria-label="هاتف العميل" />
+                  <input type="text" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} className="h-11 rounded-xl border bg-background px-3 text-sm focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow sm:col-span-2" placeholder="عنوان التوصيل" aria-label="عنوان التوصيل" />
+                </div>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="طريقة الدفع">
+                {([['cash', 'نقدي'], ['card', 'كارت'], ['split', 'مقسّم'], ['credit', 'آجل'], ['instapay', 'انستاباي'], ['mobile_wallet', 'محفظة']] as const).map(([value, label]) => (
+                  <button key={value} type="button" onClick={() => setPaymentMethod(value)} className={`h-11 rounded-full px-4 text-xs font-bold transition-transform duration-150 active:scale-95 ${paymentMethod === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
+                ))}
+              </div>
+              {paymentMethod === 'cash' ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <input type="number" min={0} step="0.5" value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} className="h-10 w-36 rounded-lg border bg-background px-2.5 tabular-nums" placeholder="المستلم من العميل" aria-label="المبلغ المستلم" />
+                  {isCashUnderpaid ? (<span className="font-bold text-destructive">ناقص {formatCurrency(cashShortfall, currency, dialect)}</span>) : hasCashInput ? (<span className="font-bold text-primary">الباقي {formatCurrency(cashChange, currency, dialect)}</span>) : null}
+                </div>
+              ) : null}
+              {paymentMethod === 'split' ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <input type="number" min={0} step="0.5" value={splitCashInput} onChange={(e) => setSplitCashInput(e.target.value)} className="h-10 rounded-lg border bg-background px-2.5 tabular-nums" placeholder="جزء نقدي" aria-label="الجزء النقدي من الدفع المقسّم" />
+                  <span className={isSplitValid ? 'font-bold text-primary' : 'font-bold text-destructive'}>كارت: {formatCurrency(calculatedSplitCard, currency, dialect)}</span>
+                </div>
+              ) : null}
+              {paymentMethod === 'credit' ? (
+                <div className="space-y-1.5 text-xs">
+                  <input type="number" min={0} step="0.5" value={creditPaidNowInput} onChange={(e) => setCreditPaidNowInput(e.target.value)} className="h-10 w-44 rounded-lg border bg-background px-2.5 tabular-nums" placeholder="المدفوع الآن" aria-label="المدفوع الآن في البيع الآجل" />
+                  <p className="text-xs text-muted-foreground">متبقي آجل: {formatCurrency(creditRemainingDebt, currency, dialect)} — يحتاج اسم وهاتف العميل وموافقة المدير عند الكاشير.</p>
+                </div>
+              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={handleOpenDiscountPanel} className="h-10 rounded-full border bg-background px-3.5 text-xs font-bold">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
+                {discountPercent > 0 ? (<span className="text-xs font-bold text-primary">خصم {discountPercent}% مطبق</span>) : null}
+              </div>
+              {showDiscountPanel ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <input type="number" min={0} max={100} step="1" value={discountPercent || ''} onChange={(e) => { const v = Number(e.target.value) || 0; setDiscountPercent(Math.max(0, Math.min(maxDiscountAllowed, v))); }} className="h-10 w-28 rounded-lg border bg-background px-2.5 tabular-nums" placeholder="نسبة الخصم %" aria-label="نسبة الخصم" />
+                  <span className="text-muted-foreground">الحد الأقصى المسموح: {maxDiscountAllowed}%</span>
+                </div>
+              ) : null}
+            </div>
             <TotalsPanel
               subtotal={subtotal}
               discountAmount={discountAmount}
@@ -2209,6 +2281,10 @@ export const PosView: React.FC<PosViewProps> = ({
               onIncrement={(lineKey) => updateQuantity(lineKey, 1)}
               onDecrement={(lineKey) => updateQuantity(lineKey, -1)}
               onRemove={(lineKey) => removeFromCart(lineKey)}
+              onSetExactQuantity={(lineKey, qty) => setExactQuantity(lineKey, qty)}
+              onUpdateNotes={(lineKey, notes) => updateItemDetails(lineKey, { notes })}
+              onUpdateItemDetails={updateItemDetails}
+              onAppendNoteTag={appendNoteTag}
             />
             <PosActionBar
               onHoldOrder={handleHoldCurrentOrder}
@@ -2450,6 +2526,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
         {useNewPosUi ? (
           <ProductTileGrid
+            bestSellerIds={bestSellerIds}
             products={filteredProducts}
             categories={categories}
             currency={currency}
