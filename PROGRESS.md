@@ -110,3 +110,9 @@
 - **ملفات لمستها:** `DECISIONS.md` · `PROGRESS.md` · إنشاء `docs/dispatch/*.txt` (17 ملفًا).
 - **المشكلة التالية لمن بعدي:** القائد يرسل T1 بأمر واحد:
   `alphacode run -p openrouter -m "meta/muse-ember-1.1:free" --tool-profile none --quiet --no-update --prompt-file docs/dispatch/T1.txt`
+
+## [T1] بحث المنافسين التفصيلي — ضعيف (بتنفيذ القائد بعد موافقة المالك) — 2026-12-11
+- تم: كتابة docs/research/competitor-ui-2026-12.md من المصادر الرسمية المجلوبة فعليًا (Toast/Square/Lightspeed/Foodics/Zoho)؛ 6 منافسين × 7 محاور، 7 شاشات × 3 أمثلة، ما نأخذه/نتجنّبه، وقسم RTL. Oracle MICROS موسوم UNVERIFIED (المسار الرسمي 404)، Clover استُبعد (404)، Reflow استُبعد (ليس POS). حدود البحث: صفحات منتجات رسمية لا اختبار حي بالضغط.
+- لم يتم: لم يُختبر أي منتج منافس حيًا؛ T1 لا يفتح كود src/ ولا يعدّل أي ملف غير ملفه.
+- ملفات لمستها: docs/research/competitor-ui-2026-12.md (جديد) · PROGRESS.md (هذا البلوك).
+- المشكلة التالية لمن بعدي: القوي يؤكّد/يعدّل الترشيح في DECISIONS.md (T2) اعتمادًا على هذا الملف + تقرير المرحلة الأولى، ثم T3 يبدأ بشرط اعتماد حزمتي @tanstack/react-table وrecharts أو تخفيض النطاق.
