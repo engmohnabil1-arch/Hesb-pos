@@ -1026,11 +1026,13 @@ export default function App() {
   const [isPosSessionUnlocked, setIsPosSessionUnlocked] = useState<boolean>(false);
   const lastNonPosTabRef = React.useRef<ActiveTab>('dashboard');
 
-  // Leaving the POS tab re-arms the lock for cashiers & tracks last non-POS screen for closing the lock dialog
+  // SECURITY (audit lock-nav-fix): التنقّل داخل جلسة الكاشير (طاولات/توصيل/مخزون…)
+  // لا يعيد قفل الجلسة — الرجوع لنقطة البيع بنفس الجلسة بلا PIN.
+  // القفل يبقى فقط عند الخروج الحقيقي: تسجيل خروج / تقفيل وردية / قفل مؤقت (Break)
+  // وهي مسارات منفصلة لم تُمس (handleTemporaryBreakLock / handleFinalCashierShiftLogout).
   useEffect(() => {
     if (activeTab !== 'pos') {
       lastNonPosTabRef.current = activeTab;
-      setIsPosSessionUnlocked(false);
     }
   }, [activeTab]);
 

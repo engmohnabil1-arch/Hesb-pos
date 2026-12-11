@@ -78,7 +78,14 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
     selectedCategoryId ?? null,
   );
   const [query, setQuery] = useState('');
-  const activeCategoryId = selectedCategoryId ?? internalCategoryId;
+  // SECURITY (audit fav-filter): التبويبات الخاصة (مفضلة/أكثر مبيعًا) فلتر داخلي
+  // في الشبكة فقط — لا تُمرَّر لـPosView فلا تصفّر قايمة المنتجات عنده.
+  const internalTabId =
+    internalCategoryId === FAVORITES_CATEGORY_ID ||
+    internalCategoryId === BEST_SELLERS_CATEGORY_ID
+      ? internalCategoryId
+      : null;
+  const activeCategoryId = internalTabId ?? internalCategoryId ?? selectedCategoryId;
 
   const bestSellerIdSet = useMemo(
     () => new Set(bestSellerIds ?? []),
@@ -131,12 +138,18 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
 
   const handleSelectCategory = (categoryId: string) => {
     setInternalCategoryId(categoryId);
-    onSelectCategory?.(categoryId);
+    // التبويبات الخاصة داخلية فقط؛ الباقي يصل لـPosView كالمعتاد.
+    if (
+      categoryId !== FAVORITES_CATEGORY_ID &&
+      categoryId !== BEST_SELLERS_CATEGORY_ID
+    ) {
+      onSelectCategory?.(categoryId);
+    }
   };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-2">
         <div className="relative min-w-52 flex-1">
           <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -147,7 +160,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
             aria-label="بحث المنتجات"
           />
         </div>
-        <ScrollArea className="max-w-full">
+        <div className="min-w-0 w-full overflow-x-auto no-scrollbar">
           <div className="flex gap-2 pb-1">
             {filterTabs.map((tab) => {
               const isActive =
@@ -158,7 +171,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                   key={tab.id}
                   type="button"
                   variant={isActive ? 'default' : 'outline'}
-                  className="h-11 shrink-0 rounded-full px-3.5 transition-transform duration-150 active:scale-95"
+                  className="h-11 min-w-24 shrink-0 whitespace-nowrap rounded-full px-3.5 transition-transform duration-150 active:scale-95"
                   onClick={() => handleSelectCategory(tab.id)}
                 >
                   {tab.id === BEST_SELLERS_CATEGORY_ID || tab.id === FAVORITES_CATEGORY_ID ? (
@@ -172,7 +185,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
               );
             })}
           </div>
-        </ScrollArea>
+        </div>
       </div>
 
       {visibleProducts.length === 0 ? (

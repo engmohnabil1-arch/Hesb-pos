@@ -250,6 +250,9 @@ export const PosView: React.FC<PosViewProps> = ({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  // SECURITY (audit grid-categories): تصنيف الشبكة الجديدة محلي فقط — لا يمر عبر
+  // mountProducts الفلتر العام المثبّت عند التحميل (كسر بصري لمنتجات القطاع الحقيقي ضمن «الكل»).
+  const [gridCategoryId, setGridCategoryId] = useState<string | null>(null);
   // SECURITY (audit POS-favorites): مفضلة الكاشير الحالي — قايمة معرّفات منتجات
   // لكل كاشير لوحده (المفتاح يشمل الاسم)، قراءة أولية من التخزين ثم حفظ عند كل تبديل.
   // عرض فقط: لا تمس السلة ولا السعر ولا المخزون.
@@ -1168,7 +1171,13 @@ export const PosView: React.FC<PosViewProps> = ({
   const barcodeIndex = React.useMemo(() => createBarcodeIndex(products), [products]);
 
   const filteredProducts = React.useMemo(
-    () => searchCatalogFast(modeProducts, searchQuery, selectedCategory, selectedVirtualBrandId),
+    () =>
+      searchCatalogFast(
+        modeProducts,
+        searchQuery,
+        gridCategoryId ?? selectedCategory,
+        selectedVirtualBrandId,
+      ),
     [modeProducts, searchQuery, selectedCategory, selectedVirtualBrandId]
   );
 
@@ -2543,11 +2552,11 @@ export const PosView: React.FC<PosViewProps> = ({
             onToggleFavorite={handleToggleFavorite}
             bestSellerIds={bestSellerIds}
             products={filteredProducts}
-            categories={categories}
+            categories={categories.filter((cat) => cat.id !== 'all')}
             currency={currency}
             dialect={dialect}
-            selectedCategoryId={selectedCategory}
-            onSelectCategory={setSelectedCategory}
+            selectedCategoryId={gridCategoryId ?? selectedCategory}
+            onSelectCategory={setGridCategoryId}
             onActivateProduct={handleProductTileActivate}
             isOutOfStock={(prod) =>
               prod.stock <= 0 || Boolean(outOfStock86Map[prod.id] || prod.isOutOfStock86)
