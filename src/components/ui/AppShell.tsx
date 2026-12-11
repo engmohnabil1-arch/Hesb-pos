@@ -120,7 +120,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   <div
     className={cn(
       fillHeight
-        ? 'flex h-[100dvh] min-h-0 overflow-hidden bg-background text-foreground'
+        ? 'flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background text-foreground md:flex-row'
         : 'flex min-h-screen bg-background text-foreground',
       className,
     )}

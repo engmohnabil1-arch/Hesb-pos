@@ -7271,7 +7271,7 @@ export default function App() {
                 setIsShiftClosingOpen(true);
               }}
             >
-              <div className="flex min-h-0 flex-1 flex-col">{viewport}</div>
+              <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">{viewport}</div>
             </AppShell>
           );
         })()}
