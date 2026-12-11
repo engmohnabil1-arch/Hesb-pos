@@ -52,6 +52,7 @@ import {
 import { useReportsEmail } from './reports/useReportsEmail';
 import { useReportsDispatch } from './reports/useReportsDispatch';
 import { useReportsExport } from './reports/useReportsExport';
+import { ReportsPanel } from './reports/ReportsPanel';
 import { formatCurrency } from '../utils/formatters';
 import { downloadCsvFile } from '../utils/csv';
 import { ExecutiveFinancialCharts } from './ExecutiveFinancialCharts';
@@ -801,8 +802,69 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   const { exportToExcel } = useReportsExport({ filteredOrders });
 
+  // SECURITY (audit T8-wiring): زر تبديل لوحة التقارير الجديدة اختيارية فقط.
+  // اللوحة الجديدة عرض فقط قيّم محسوبة أصلًا هنا (totalGrossWithTaxAndDelivery
+  // وscaledOrdersCount وavgTicketValue وrefundedOrders) وتصديرها نفس
+  // exportToExcel الحالي — لا حساب ولا export جديد داخل المكون المعروض.
+  const [useNewReportsUi, setUseNewReportsUi] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hisba_ui_reports_v2') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleNewReportsUi = () => {
+    setUseNewReportsUi((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('hisba_ui_reports_v2', next ? '1' : '0');
+      } catch {
+        // التخزين غير متاح — التبديل يبقى في الذاكرة فقط
+      }
+      return next;
+    });
+  };
+  if (useNewReportsUi) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
+          <span>واجهة التقارير — الجديدة (shadcn)</span>
+          <button
+            type="button"
+            onClick={toggleNewReportsUi}
+            className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            العودة للواجهة الحالية
+          </button>
+        </div>
+        <ReportsPanel
+          kpis={{
+            totalSales: totalGrossWithTaxAndDelivery,
+            ordersCount: scaledOrdersCount,
+            averageTicket: avgTicketValue,
+            refundsCount: refundedOrders.length,
+            refundsAmount: sumMoney(refundedOrders.map((invoice) => invoice.total)),
+          }}
+          formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
+          onExport={exportToExcel}
+          exportDisabled={filteredOrders.length === 0}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
+        <span>واجهة التقارير — الحالية</span>
+        <button
+          type="button"
+          onClick={toggleNewReportsUi}
+          className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        >
+          تجربة الواجهة الجديدة
+        </button>
+      </div>
       {/* LIVE SYNC BAR FOR MOBILE & OWNER REPORTING */}
       <div className="rounded-2xl border border-slate-800 bg-[#0F172A] dark:bg-[#0D131D] text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
         <div className="flex flex-wrap items-center gap-2.5">

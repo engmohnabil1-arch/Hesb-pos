@@ -7,6 +7,7 @@ import React from 'react';
 import { TablesView } from './TablesView';
 import { DeliveryView } from './DeliveryView';
 import { KdsView } from './KdsView';
+import { KdsBoard } from './kds/KdsBoard';
 import type { AppPermissions, Branch, BusinessActivityMode, CafeTable, Currency, DeliveryCustomer, DeliveryDriver, Dialect, Employee, Order, ReceiptSettings, SalonGenderMode, UserRole } from '../types';
 import type { KdsTicket } from '../types';
 
@@ -85,6 +86,43 @@ export function OperationsViews(props: OperationsViewsProps) {
   const receiptSettings = { taxPricingMode: props.taxPricingMode, serviceChargePercent: props.serviceChargePercent, enableServiceCharge: props.enableServiceCharge };
   const setTables = (updater: (prev: CafeTable[]) => CafeTable[]) => { const next = updater(props.tables); props.onUpdateTableGuests(next[0]?.id || '', next[0]?.activeOrder?.guestCount || 0); };
 
+  // SECURITY (audit T7-wiring): زر تبديل واجهة المطبخ الجديدة اختيارية فقط.
+  // القانون الحالي في KdsView: الكاشير بدون صلاحية call-center يرى فرعه فقط،
+  // وغيره يرى الكل — نكرر نفس القاعدة حرفيًا هنا حتى لا تتسرب تذاكر فرع آخر.
+  // الحالة الافتراضية «قديمة» ولا تتغير إلا بضغطة صريحة من المستخدم.
+  const canSwitchKdsBranches =
+    userRole !== 'cashier' || Boolean(permissions?.cashier?.canAccessCallCenter);
+  const [useNewKdsUi, setUseNewKdsUi] = React.useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hisba_ui_kds_v2') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleNewKdsUi = () => {
+    setUseNewKdsUi((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('hisba_ui_kds_v2', next ? '1' : '0');
+      } catch {
+        // التخزين غير متاح — التبديل يبقى في الذاكرة فقط
+      }
+      return next;
+    });
+  };
+  // زمن الانتظار: نفس معادلة KdsView الحالية بالحرف (createdAtIso، وإلا القيمة المخزنة)
+  const kdsNowMs = React.useMemo(() => Date.now(), [kdsTickets]);
+  const toLiveKdsTicket = (ticket: KdsTicket): KdsTicket => {
+    let elapsedMinutes = Math.max(0, ticket.elapsedMinutes || 0);
+    if (ticket.createdAtIso) {
+      const createdTs = Date.parse(ticket.createdAtIso);
+      if (Number.isFinite(createdTs)) {
+        elapsedMinutes = Math.max(0, Math.floor((kdsNowMs - createdTs) / 60_000));
+      }
+    }
+    return { ...ticket, elapsedMinutes };
+  };
+
   return (
     <>
         {activeTab === 'tables' && (
@@ -143,6 +181,42 @@ export function OperationsViews(props: OperationsViewsProps) {
         )}
 
         {activeTab === 'kds' && (
+          <>
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
+              <span>واجهة المطبخ — {useNewKdsUi ? 'الجديدة (shadcn)' : 'الحالية'}</span>
+              <button
+                type="button"
+                onClick={toggleNewKdsUi}
+                className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              >
+                {useNewKdsUi ? 'العودة للواجهة الحالية' : 'تجربة الواجهة الجديدة'}
+              </button>
+            </div>
+            {useNewKdsUi ? (
+              <KdsBoard
+                tickets={kdsTickets
+                  .filter(
+                    (ticket) =>
+                      canSwitchKdsBranches ||
+                      !activeBranch?.name ||
+                      (ticket.branch || branches[0]?.name) === activeBranch.name,
+                  )
+                  .map(toLiveKdsTicket)}
+                onAdvanceTicket={(ticket) => {
+                  const nextStatus =
+                    ticket.status === 'new'
+                      ? 'preparing'
+                      : ticket.status === 'preparing'
+                        ? 'ready'
+                        : ticket.status === 'ready'
+                          ? 'delivered'
+                          : ticket.status;
+                  if (nextStatus !== ticket.status) {
+                    onUpdateTicketStatus(ticket.id, nextStatus);
+                  }
+                }}
+              />
+            ) : (
           <KdsView
             tickets={kdsTickets.map((ticket) => ({
               id: ticket.id,
@@ -168,6 +242,8 @@ export function OperationsViews(props: OperationsViewsProps) {
             permissions={permissions}
             onUpdateTicketStatus={onUpdateTicketStatus}
           />
+            )}
+          </>
         )}
     </>
   );

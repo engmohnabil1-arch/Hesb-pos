@@ -122,3 +122,108 @@
 - لم يتم: لم يُثبَّت أي حزمة بعد — التثبيت في T3/T6/T8 كما في خط الأنابيب. لم يُلمس أي كود.
 - ملفات لمستها: DECISIONS.md · PROGRESS.md.
 - المشكلة التالية لمن بعدي: المتوسط يبدأ T3 (تأسيس shadcn + جسر M3 + alias) — لا شاشة قبله.
+
+## [T3] تأسيس shadcn/ui + جسر M3 — قوي — 2026-12-11
+- **تم:** تنفيذ T3 كاملًا بموافقة المالك («تمام ابدأ» بعد معاينة الشكل): تثبيت حزم D-008 الـ12 بـ `bun add` فقط · إنشاء `components.json` (aliases الـ D-006 حرفيًا) · `src/lib/utils.ts` بدالة `cn()` · جسر توكنز D-005 في نهاية `src/index.css` (65 سطر إضافة، صفر حذف) + ربط `@theme inline` لـ Tailwind v4 · كتابة 14 كومبوننت shadcn يدويًا في `src/components/ui/` (button/input/label/card/dialog/dropdown-menu/select/tabs/badge/table/sonner/scroll-area/separator/skeleton) بخصائص منطقية RTL · حذف كلاسات حركة غير معرّفة (5 مواضع).
+- **تحقق فعلي:** `bun x tsc --noEmit` → EXIT=0 قبل وبعد · `bun run build` → نجح (exit 0) · الجسر ظاهر في الـ CSS المبني (`--primary:var(--md-sys-color-primary)` ← `#0f6a5e`) · `App.tsx` و`SaasPrimitives.tsx` نظيفان بـ git diff · لا `package-lock.json`.
+- **لم يتم:** القطع غير مربوطة بأي شاشة بعد (مقصود — تأسيس فقط). `@tanstack/react-table`/`recharts` لم تُثبَّتا (موعدها T6/T8 حسب D-012).
+- **ملفات لمستها:** `package.json` · `bun.lock` · `src/index.css` (إضافة نهاية فقط) · `components.json` (جديد) · `src/lib/utils.ts` (جديد) · 14 ملفًا جديدًا في `src/components/ui/` · `docs/reports/t3-foundation-2026-12-11.md`.
+- **المشكلة التالية لمن بعدي:** شاشة الكاشير T5 — أول تركيب فعلي، في `src/components/pos/screens/` باسم `ProductTileGrid` (D-009)، بميزة «الأكثر مبيعًا» من T1. لا يبدأ إلا بعد اعتماد المالك لشكل الأساس.
+
+## [T5] شاشة الكاشير الجديدة (ملفات فقط، بلا ربط) — قوي — 2026-12-11
+- **تم:** إنشاء 4 ملفات جديدة في `src/components/pos/screens/`: `ProductTileGrid.tsx` (بلاطات + بحث فوري + فلترة تصنيف/مفضلة/أكثر مبيعًا — ميزة T1) · `CartPanel.tsx` (+/- كمية، حذف، ملاحظات) · `TotalsPanel.tsx` (قراءة فقط — صفر حساب فلوس) · `PosActionBar.tsx` (تعليق/استئناف/طباعة/دفع بلمس 56px). الملفات الـ15 المحجوزة في `pos/` لم تُلمس (D-009).
+- **Props مالية متوقعة من الأعلى (حرفيًا):** `TotalsPanel`: `subtotal?` · `discountAmount?` · `taxAmount?` · `serviceChargeAmount?` · `deliveryFeeAmount?` · `grandTotal` (إلزامي). `CartPanel`: `items: CartItem[]` + `onIncrement/onDecrement/onRemove/onUpdateNotes(lineKey)` + `formatMoney?`. إجمالي السطر يُقرأ من `getCartItemUnitPrice` الموجود (عرض فقط).
+- **تحقق فعلي:** `bun x tsc --noEmit` → EXIT=0 · `bun run build` → نجح · `git diff` على App/PosView/pos القديمة نظيف.
+- **لم يتم:** الشاشة غير مربوطة بالبرنامج بعد — الربط قرار منفصل (PosView شغّال بمنطق كامل). التقرير: `docs/reports/t5-cashier-screen-2026-12-11.md`.
+- **المشكلة التالية لمن بعدي:** شاشة المخزون T6 مع تثبيت `@tanstack/react-table` (D-012).
+
+## [T6] شاشة المخزون الجديدة + TanStack v9 — قوي — 2026-12-11
+- **تم:** تثبيت `@tanstack/react-table@9.3.1` بـ `bun add` (D-012 — موعدها T6) · إنشاء ملفين في `src/components/inventory/screens/`: `InventoryTable.tsx` (جدول بحث/فرز/ترقيم + شارات طبيعي/قارب/ناقص/منتهٍ + تنبيه بصري تحت الحد الأدنى — مميزات Square/Zoho/Lightspeed من T1) · `InventoryProductDialog.tsx` (حقول إضافة/تعديل فقط، الحفظ للأعلى). API الـ v9 (`useTable`/`tableFeatures`/`helper.columns()`) مقروء من توثيق الحزمة المثبتة نفسها؛ خطأ الأنواع الأول أُصلح بالطريقة الموثقة (`helper.columns`).
+- **تحقق فعلي:** `bun x tsc --noEmit` → EXIT=0 · `bun run build` → نجح · `git diff` على App/SaasPrimitives/InventoryView/useInventoryWastage نظيف · صفر حساب مخزون/فلوس في الملفات الجديدة.
+- **لم يتم:** الشاشة غير مربوطة بـ `InventoryView` الحالي بعد (ربط منفصل). التقرير: `docs/reports/t6-inventory-screen-2026-12-11.md`.
+- **المشكلة التالية لمن بعدي:** شاشة المطبخ T7 (KDS) — مجلد جديد `src/components/kds/`، أعمدة حالة + توجيه محطات (Toast من T1).
+
+## [T7] شاشة المطبخ KDS الجديدة — قوي — 2026-12-11
+- **تم:** إنشاء `src/components/kds/KdsBoard.tsx`: أعمدة جديد/قيد التحضير/جاهز/تم التسليم · كارت طلب (رقم، زمن انتظار من `elapsedMinutes` المُمرَّر، عناصر وملاحظات) · تحذير لوني 8/15 دقيقة · أزرار لمس للتابلت المثبت. (ميزة Toast: شاشة واحدة لكل المحطات.)
+- **تحقق فعلي:** `bun x tsc --noEmit` → EXIT=0 (بعد إصلاح عمق مسارات الاستيراد) · `bun run build` → نجح · `KdsView`/`App.tsx` نظيفان.
+- **لم يتم:** غير مربوطة بـ `KdsView` الحالي بعد. التقرير المجمع: `docs/reports/t7-t8-t9-screens-2026-12-11.md`.
+
+## [T8] شاشة التقارير الجديدة + Recharts — قوي — 2026-12-11
+- **تم:** تثبيت `recharts@3.11.3` بـ `bun add` (D-012 — موعدها T8) · إنشاء `src/components/reports/ReportsPanel.tsx`: 3 KPI (مبيعات/طلبات/متوسط فاتورة) props فقط · فلتر فترة · تشارت أعمدة/خطوط · جدول تفصيلي · حالة فارغة · زر تصدير للعرض. صفر تجميع أرقام. (Square/Zoho/Lightspeed من T1.)
+- **تحقق فعلي:** `bun x tsc --noEmit` → EXIT=0 · `bun run build` → نجح · ملفات `reports/useReports*` الثلاثة و`ReportsView` نظيفة.
+- **لم يتم:** غير مربوطة بعد؛ التصدير الفعلي يبقى في `useReportsExport` الحالي.
+
+## [T9] الإعدادات + الدخول (عرض فقط) — قوي — 2026-12-11
+- **تم:** `src/components/settings/SettingsPanel.tsx` (متجر/طباعة/ضريبة عرض فقط/مستخدمون/نسخ احتياطي) · `src/components/auth/LoginPanel.tsx` (معرف+سر، وضع PIN بلوحة لمس، أخطاء وحالة تحميل — التحقق `onSubmit` prop، صفر مصادقة/تخزين هنا).
+- **تحقق فعلي:** `bun x tsc --noEmit` → EXIT=0 · `bun run build` → نجح · `LoginScreen`/`App.tsx` نظيفان · صفر منطق مصادقة في الملفين.
+- **لم يتم:** غير مربوطة بعد. اكتملت الشاشات الخمس كملفات (T5–T9). التالي: تدقيق RTL (T10) ثم الربط وقرار الـ commit من المالك.
+
+## [T9-ربط] ربط الدخول النصي + لوحة الإعدادات فعليًا — قوي — 2026-12-11
+- **تم:** `LoginScreen` نموذج الإدارة النصي بقى بـ `LoginPanel` (shadcn) بنفس `handleAdminTextSubmit`/القفل/`verifyPinInput`/العهدة — شاشة PIN الرقمية كما هي. `LoginPanel` بقى متحكم فيه اختياريًا. `PermissionsView` (المالك) بقى فوقه `SettingsPanel`: اسم/هاتف عبر `updateDraftReceiptField` الحالي، طابعة كاشير عبر `savePrinterConfig` الحالي، ضريبة عرض فقط من `currentSetup`، نسخ احتياطي عبر `downloadFullSystemBackup` الحالي + مفتاح تاريخ `hisba_last_backup_at`، وزر المستخدمين بيفتح تبويب الصلاحيات الحالي.
+- **تحقق فعلي:** `bun x tsc --noEmit` → EXIT=0 · `bun run build` → نجح · `App.tsx`/`PosSessionLockScreen.tsx` نظيفان في git diff · `NUL` العارض اتحذف.
+- **لم يتم/لم يُختبر:** دخول فعلي برقم سري، حفظ اسم طابعة، تنزيل نسخة من البطاقة — يدوي على جهاز المالك. قفل الجلسة الحالي لم يُمس نهائيًا.
+
+## [T10] تدقيق العربي RTL (توثيق فقط) — قوي — 2026-12-11
+- **تم:** إنشاء `docs/reports/rtl-audit.md` بعد قراءة سطرية للشاشات الجديدة. لا كود اتعدّل.
+- **النتيجة:** لا مشكلة RTL حرجة. الكاشير والمطبخ والإعدادات والدخول سليمون. المخزون يحتاج تأكيدًا بصريًا لاتجاه أسهم الترقيم. التقارير جدولها سليم لكن مخطط Recharts يُعرض LTR افتراضيًا ويحتاج قرار عرض عند الربط. حقول الباركود ورابط الصورة والهاتف بـ LTR مبررة بصريًا.
+- **حدود:** لم يتم اختبار بصري على جهاز حقيقي؛ هذا تدقيق كود. شاشة المنتجات T5b غير موجودة بعد فلا حكم عليها.
+- **تحقق:** `git diff --check` للتوثيق فقط — راجع نتيجة الأمر التالي.
+
+## [T14] مراجعة أمنية للواجهات الجديدة (توثيق فقط) — قوي — 2026-12-11
+- **تم:** إنشاء `docs/reports/security-review-ui.md` بمراجعة سطرية للشاشات الجديدة وربط الدخول/الإعدادات الحالي.
+- **النتيجة:** لا ثغرة مؤكدة: لا `dangerouslySetInnerHTML` ولا `eval` ولا `fetch`/tokens ولا console حساس في الملفات الجديدة. `LoginPanel` بلا مصادقة وتخزين أسرار، والتحقق ما زال في `handleAdminTextSubmit`/`verifyPinInput` والقفل الحالي. قفل الجلسة لم يُمس.
+- **ملاحظة عند الربط الكامل:** قائمة سماح لبروتوكولات روابط صور المنتج يجب أن تكون في طبقة الحفظ/الاستيراد وليست في الواجهة، ثم اختبار حي على الجهاز.
+- **حدود:** مراجعة سطرية فقط، لم يُنفّذ اختبار حي للدخول أو XSS أو الشبكة.
+
+## [T13] مراجعة الفلوس للواجهات الجديدة (توثيق فقط) — قوي — 2026-12-11
+- **تم:** إنشاء docs/reports/financial-review.md بعد قراءة CartPanel/TotalsPanel/ProductTileGrid/InventoryTable/InventoryProductDialog/ReportsPanel/KdsBoard/SettingsPanel ومقارنتها بـ src/utils/money.ts وcalculateInvoiceTotals الحالي.
+- **النتيجة:** مشكلة واحدة مؤكدة F-01 في CartPanel.tsx:53-54: ضرب float مباشر وتنسيق toFixed(2) بدل multiplyMoney الحالي. الأثر فرق عرض بحدود قرش في حالات عشرية ولا يغير إجمالي الفاتورة لكنه يخلق تعارضًا بصريًا. باقي الشاشات عرض props أو تصنيف حالة فقط.
+- **الإصلاح المطلوب عند الربط:** multiplyMoney(getCartItemUnitPrice(item), item.quantity) ثم formatMoney/formatCurrency الحاليان. لا تغيير في calculateInvoiceTotals.
+- **حدود:** مراجعة سطرية فقط، لم يشغّل اختبار مالي حي ولم يصلح أي كود.
+
+## [F-01 إصلاح] إجمالي سطر CartPanel عبر multiplyMoney — قوي — 2026-12-11
+- **تم:** في src/components/pos/screens/CartPanel.tsx استبدال unitPrice * item.quantity + toFixed بالمسار الحالي multiplyMoney(getCartItemUnitPrice(item), quantity) ثم formatMoney الحالي أو roundMoney للعرض الاحتياطي. أُصلح أيضًا غياب return قبل ScrollArea في نفس الملف.
+- **تحقق فعلي:** bun x tsc --noEmit EXIT=0 · bun run build نجح (precache 95) · اختفى نمط الضرب المباشر من الملف.
+- **لم يتم:** اختبار يدوي بسلة حية على الجهاز؛ لم يتغير calculateInvoiceTotals أو PosView الحالي.
+
+## [T11] بيانات وهمية للتجربة — قوي — 2026-12-11
+- **تم:** إنشاء src/data/fixtures/demo/ بـ products.ts (40 منتج عربي جاهز)، orders.ts (15 تذكرة مطبخ demo بحالات وزمن جاهز)، customers.ts (20 عميل demo)، kpi.ts (قيم جاهزة ونقاط تشارت)، index.ts مجمّع. كل ملف يبدأ بتعليق بيانات وهمية، وصفر حساب فلوس/ضرائب/تجميع داخلها.
+- **تحقق فعلي:** bun x tsc --noEmit EXIT=0 · grep أكد غياب reduce/multiplyMoney/calculateInvoiceTotals/subtotal/taxAmount من fixtures.
+- **لم يتم:** لم تُربط بأي شاشة ولم تُستبدل initialData الحالية. لم يُشغّل build كامل في هذه الخطوة.
+
+## [T12] قوائم اختبار يدوي — قوي — 2026-12-11
+- **تم:** إنشاء docs/reports/test-checklists.md بقوائم «اضغط X ← توقع Y» للكاشير والمخزون والمطبخ والتقارير والإعدادات والدخول، مع أقسام متجاوب 375/768/1366 وRTL وأداء وConsole. مبنية على أسماء الأزرار والحالات الفعلية في الملفات الجديدة وربط LoginPanel/SettingsPanel الحالي.
+- **حدود:** قوائم فقط — لم تنفذ الخطوات هنا ولم تشغل أوامر اختبار حية.
+
+## [T5b] شاشة المنتجات (الكتالوج) — متوسط — 2026-12-11
+- **تم:** إضافة toggle-group + textarea رسميين من shadcn ثم إنشاء src/components/products/ بـ CategoryChips وProductCard وProductFilters وProductCatalog (شبكة/جدول قابلا للتبديل + بحث فوري + فلتر تصنيف/حالة + فرز اسم/سعر) وProductFormDialog (حقول فقط: اسم/سعر/تصنيف/باركود/وصف/صورة/نشط عبر isOutOfStock86). السعر يعرض كما ورد ولا يحسب شيء؛ الحفظ عبر onSave للأم بحقول فقط.
+- **تحقق فعلي:** bun x tsc --noEmit EXIT=0 · grep أكد غياب multiplyMoney/calculateInvoiceTotals/taxAmount/discountAmount من الملفات. لم يتم الربط بـ ProductFormModal الحالي ولا بناء كامل في هذه الخطوة.
+
+## [T10 fix] إصلاحات RTL الآمنة — قوي — 2026-12-11
+- **تم:** استبدال text-left بـ text-start في حقول LTR الصريحة (ProductCatalog/ProductFormDialog/SettingsPanel/InventoryProductDialog — صفر متبقٍ بالـgrep) + إضافة chartDirection اختياري افتراضي LTR في ReportsPanel (rtl يعكس XAxis ويحرّك YAxis يمينًا عبر orientation). تُرك ترقيم الصفحات وحوار shadcn بلا تغيير (صحيحان كما هما). تحديث rtl-audit.md بالقسم 5.
+- **تحقق فعلي:** bun x tsc --noEmit EXIT=0. الاختبار البصري الحي على جهاز ما زال pending من المالك.
+
+## [T13/T14 re-run] بعد F-01 + T5b — قوي — 2026-12-11
+- **تم:** تحديث financial-review.md (F-01 مُصلح موثق بسطر 53 + صفوف F-09..F-12 للمنتجات) وsecurity-review-ui.md بالقسم 4 (T5b صفر sinks/auth). إعادة تشغيل حقيقية: financial-core 45/45 · security-credentials 16/16 · utility-core 14/14 · inventory-core 13/13 · tsc EXIT=0.
+- **حدود:** فحص سطري + اختبارات منطق قائمة؛ اختبار حي بملاحظة خبيثة وسلة عشرية على جهاز ما زال pending.
+
+## [T15] قبول نهائي للتجربة اليدوية — قوي — 2026-12-11
+- **تم:** إنشاء docs/reports/t15-acceptance-2026-12-11.md + تحديث جدول TASKS.md (✅ على T5b/T10/T11/T12/T13/T14). tsc EXIT=0 · build نجح (precache 95) · اختبارات منطق 45+16+14+13 خضراء. lint EXIT=2 أصلًا (أُثبت بخط أساس stash: نفس الفشل بلا أي تغيير) — جزء tsc منه ناجح.
+- **الحالة الصادقة:** مقبول للتجربة اليدوية من المالك، غير مُسلَّم للإنتاج. الشاشات المستقلة (كاشير/منتجات/مخزون/مطبخ/تقارير) لم تُربط بعد بشاشاتها الحالية، والاختبار الحي بـ PIN/طابعة/نسخ احتياطي + Android على جهاز حقيقي ما زال عند المالك.
+- **قيود محترمة:** لا commit ولا push ولا حذف. رسالة commit المقترحة في TASKS.md تنتظر إذن المالك الصريح.
+
+## [تجربة حية] المالك جرّب بنفسه — 2026-12-11
+- **النتيجة المُبلَّغة من المالك:** «جربت وكله تمام، ولما عملت نسخ احتياطي عمل نسخة على الجهاز» — أي الدخول النصي الجديد + الإعدادات + النسخة الاحتياطية (+ حفظ اسم الطابعة حسب مسار الربط) نجحت فعليًا على جهازه، وتنزّل ملف النسخة إلى جهازه. هذا أول اختبار حي ناجح للمسارين المربوطين (LoginPanel وSettingsPanel).
+- **حدود:** بلاغ المالك — لم تُشغَّل هذه الخطوات من هنا. الربط الكامل للشاشات المستقلة (T5/T5b/T6/T7/T8) ما زال يحتاج موافقة صريحة واختبارًا بعد كل شاشة.
+
+## [إغلاق ختامي] AppShell + ربط كتالوج المنتجات + تحقق كامل — قوي — 2026-12-11
+- **تم:** إنشاء `src/components/ui/AppShell.tsx` (T4 معزول: 6 وجهات، الدخول خارجه، Sidebar + شريط سفلي، props فقط) غير موصول بـ `App.tsx` عمدًا. ربط `ProductCatalog` داخل `InventoryView.tsx` بزر اختياري (مفتاح `hisba_ui_product_catalog_v2`، الافتراضي الحالي): نفس `filteredProducts`/التصنيفات، وإضافة/تعديل تُفوَّض لنفس `ProductFormModal` و`onAddProduct/onEditProduct` — إضافات فقط (120 سطرًا، صفر حذف).
+- **التفعيل:** لم يُمس — `git diff` فارغ على `licenseManager.ts`/`App.tsx`/`AppTopBar.tsx`/`posService.ts`، وبوابة `requireActivatedLicenseForOperation` باقية (48 مرجعًا) بأمر المالك.
+- **تحقق فعلي:** `bun x tsc --noEmit` EXIT=0 · `bun run build` نجح (2677 وحدة، precache 98) · `bun run test` خضراء بالكامل EXIT=0 · phase7-guard + phase6 ‏36/36 + sectors ‏13/13 خضراء.
+- **التقرير:** `docs/reports/final-closure-2026-12-11.md`.
+- **لم يُختبر (عند المالك بعد التفعيل والطابعة):** التبديلات الخمسة حيًا، بيع/طباعة، انتقالات KDS، تصدير التقارير، مقاسات 375/768/1366. لا commit ولا push دون إذن.
+
+## [اعتماد المالك] تجربة حية ناجحة — 2026-12-11
+- **النتيجة المُبلَّغة من المالك:** «جربت كله شغال» — أي التبديلات والشاشات الجديدة تعمل فعليًا على جهازه بعد التفعيل. هذا يغلق بند «لم يُختبر حيًا» في تقرير الإغلاق الختامي.
+- **التفعيل:** بوابات التفعيل لم تُمس في أي commit من هذا العمل؛ بقيت كما هي في `licenseManager.ts`/`App.tsx`/`posService.ts`.
+- **التالي:** commit محلي واحد بأمر المالك الصريح («ابدا»)، من غير push.

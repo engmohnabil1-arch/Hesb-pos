@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>معاينة Hesb قبل التثبيت</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#F7F7F3;color:#1C1B18}
+  .wrap{max-width:1100px;margin:24px auto;padding:0 16px}
+  h1{font-size:22px;margin:0 0 4px}
+  .sub{color:#5D5A52;font-size:13px;margin:0 0 18px}
+  .grid{display:grid;grid-template-columns:220px 1fr;gap:16px}
+  .card{background:#fff;border:1px solid #E9E7E1;border-radius:14px;padding:16px}
+  .menu{display:flex;flex-direction:column;gap:8px}
+  .menu button{text-align:right;padding:12px;border-radius:10px;border:1px solid #E9E7E1;background:#fff;font-weight:700;cursor:pointer}
+  .menu button.active{background:#0F6A5E;color:#fff;border-color:#0F6A5E}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:10px 8px;border-bottom:1px solid #EBEAE4;text-align:right}
+  th{background:#F2F1EC}
+  .badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700}
+  .ok{background:#E6F2EF;color:#0A3F37}
+  .warn{background:#FAF0D9;color:#6B4A0E}
+  .low{background:#F9DCD8;color:#4A130D}
+  .search{width:100%;padding:10px 12px;border:1px solid #E9E7E1;border-radius:10px;margin-bottom:12px}
+  .btn{display:inline-block;padding:10px 16px;border-radius:10px;font-weight:700;border:1px solid #0F6A5E;background:#0F6A5E;color:#fff}
+  .btn.ghost{background:#fff;color:#0F6A5E}
+  .bars{display:flex;align-items:flex-end;gap:10px;height:150px;margin-top:12px}
+  .bar{flex:1;background:#0F6A5E;border-radius:8px 8px 0 0;min-height:12px}
+  .labels{display:flex;gap:10px;font-size:12px;color:#5D5A52;margin-top:6px}
+  .labels span{flex:1;text-align:center}
+  .note{font-size:12px;color:#5D5A52;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>معاينة Hesb — قبل التثبيت</h1>
+  <p class="sub">هذا ملف عرض مؤقت للتوضيح فقط. ليس جزءًا من البرنامج، وليس فيه أي كود مشروع.</p>
+  <div class="grid">
+    <div class="card">
+      <div class="menu">
+        <button class="active">الكاشير</button>
+        <button>المنتجات</button>
+        <button>المخزون</button>
+        <button>المطبخ</button>
+        <button>التقارير</button>
+        <button>الإعدادات</button>
+      </div>
+      <p class="note">ده شكل قائمة جانبية (Sidebar) — من كومبوننتات shadcn.</p>
+      <p><span class="btn">زر أساسي</span> <span class="btn ghost">زر خفيف</span></p>
+    </div>
+    <div>
+      <div class="card">
+        <input class="search" placeholder="ابحث عن منتج… (بحث الجدول)">
+        <table>
+          <tr><th>المنتج ↕</th><th>السعر</th><th>الكمية ↕</th><th>الحالة</th></tr>
+          <tr><td>قهوة عربية</td><td>35 ج</td><td>120</td><td><span class="badge ok">طبيعي</span></td></tr>
+          <tr><td>شاي أخضر</td><td>25 ج</td><td>8</td><td><span class="badge warn">قارب على النفاد</span></td></tr>
+          <tr><td>سكر</td><td>28 ج</td><td>0</td><td><span class="badge low">ناقص</span></td></tr>
+        </table>
+        <p class="note">ده الجدول الكامل (TanStack): فرز بالسهم، بحث، وشارات حالة ملوّنة.</p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <strong>مبيعات الأسبوع (Recharts)</strong>
+        <div class="bars">
+          <div class="bar" style="height:45%"></div>
+          <div class="bar" style="height:70%"></div>
+          <div class="bar" style="height:55%"></div>
+          <div class="bar" style="height:90%"></div>
+          <div class="bar" style="height:65%"></div>
+          <div class="bar" style="height:100%"></div>
+          <div class="bar" style="height:80%"></div>
+        </div>
+        <div class="labels"><span>السبت</span><span>الأحد</span><span>الإثنين</span><span>الثلاثاء</span><span>الأربعاء</span><span>الخميس</span><span>الجمعة</span></div>
+        <p class="note">ده شكل عمودي بسيط — Recharts بيعمل أعمدة وخطوط ودائري بنفس الفكرة.</p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <strong>نافذة منبثقة (Dialog) — مثال: تأكيد عملية</strong>
+        <p style="border:1px solid #E9E7E1;border-radius:12px;padding:14px;margin:12px 0 0;background:#FDFDFB">
+          <strong>تأكيد حذف الصنف؟</strong><br>
+          <span class="note">هذا الإجراء لا يمكن التراجع عنه.</span><br><br>
+          <span class="btn">متأكد، احذف</span> <span class="btn ghost">إلغاء</span>
+        </p>
+        <p class="note">ده شكل نافذة تأكيد — نفس الفكرة في shadcn وRadix وChakra وHeroUI.</p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <strong>شاشة دخول سريعة (PIN)</strong>
+        <p class="note">أزرار كبيرة للمس — مناسبة للكاشير على التابلت.</p>
+        <p style="font-size:22px;letter-spacing:8px">● ● ● ●</p>
+        <p>
+          <span class="btn">1</span> <span class="btn ghost">2</span> <span class="btn ghost">3</span><br><br>
+          <span class="btn ghost">4</span> <span class="btn ghost">5</span> <span class="btn ghost">6</span><br><br>
+          <span class="btn ghost">7</span> <span class="btn ghost">8</span> <span class="btn ghost">9</span>
+        </p>
+        <p class="note">الدخول نفسه يبقى كما هو في البرنامج — المعاينة للشكل فقط.</p>
+      </div>
+      <div class="card" style="margin-top:16px">
+        <strong>ملحوظة عن MUI</strong>
+        <p class="note">لم أقدر أفتح موقع MUI الرسمي في هذه الجلسة (الموقع ما ردّش)، فهو <b>غير موثّق</b> عندي. ما اخترعتش شكله، وما دخلش الترشيح.</p>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

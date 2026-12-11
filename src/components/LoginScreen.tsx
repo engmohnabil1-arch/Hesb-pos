@@ -6,12 +6,10 @@ import {
   Key,
   CheckCircle2,
   Lock,
-  Eye,
-  EyeOff,
-  LogIn,
   ShieldCheck,
   Coins,
   Delete,
+  LogIn,
   Clock,
   BadgeCheck,
   X,
@@ -38,6 +36,7 @@ import { OfflineIndicator } from './PWAInstallButton';
 import type { WebStoreSyncSession } from '../utils/webStoreSync';
 import { ThemeModeToggle, UiColorMode } from './ui/SaasPrimitives';
 import { deriveDeviceSealHex } from '../utils/securityEngine';
+import { LoginPanel } from './auth/LoginPanel';
 
 /**
  * SECURITY (audit C-03): failed-attempt counter and lockout deadline for the login pad.
@@ -354,7 +353,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   const [showTextLoginForm, setShowTextLoginForm] = useState<boolean>(false);
   const [adminUsername, setAdminUsername] = useState<string>('admin');
   const [adminPassword, setAdminPassword] = useState<string>('');
-  const [showAdminPassword, setShowAdminPassword] = useState<boolean>(false);
 
   const [errorMsg, setErrorMsg] = useState<string>('');
   const [isPinShaking, setIsPinShaking] = useState<boolean>(false);
@@ -713,8 +711,12 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   }, [showTextLoginForm, handlePinDigitPress, pinDigits, verifyAndSubmitPin]);
 
   // Handle Form Submit for Text-based credentials (protected by lockout + username verification)
-  const handleAdminTextSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAdminTextSubmit = (
+    e?: React.FormEvent,
+    submittedUsername?: string,
+    submittedPassword?: string
+  ) => {
+    e?.preventDefault();
     setErrorMsg('');
 
     if (lockoutRemaining > 0) {
@@ -727,8 +729,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       return;
     }
 
-    const cleanUsername = adminUsername.trim().toLowerCase();
-    const cleanPass = adminPassword.trim();
+    const cleanUsername = (submittedUsername ?? adminUsername).trim().toLowerCase();
+    const cleanPass = (submittedPassword ?? adminPassword).trim();
 
     if (!cleanUsername) {
       triggerError('يرجى إدخال اسم المستخدم');
@@ -1388,53 +1390,19 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                 </p>
               </div>
             ) : (
-              /* Integrated Password Form */
-              <form
-                onSubmit={handleAdminTextSubmit}
-                className="flex-1 flex flex-col justify-center max-w-sm mx-auto w-full space-y-4 py-4"
-              >
-                <div>
-                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
-                    اسم المستخدم
-                  </label>
-                  <input
-                    type="text"
-                    value={adminUsername}
-                    onChange={(e) => setAdminUsername(e.target.value)}
-                    placeholder="admin"
-                    className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2.5 text-sm font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-[var(--md-sys-color-on-surface)] mb-1.5">
-                    كلمة المرور أو رمز الإدارة
-                  </label>
-                  <div className="relative">
-                    <input
-                      type={showAdminPassword ? 'text' : 'password'}
-                      value={adminPassword}
-                      onChange={(e) => setAdminPassword(e.target.value)}
-                      placeholder="أدخل كلمة المرور..."
-                      className="w-full rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] pr-3.5 pl-11 py-2.5 text-sm font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowAdminPassword(!showAdminPassword)}
-                      aria-label={showAdminPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] p-1 cursor-pointer"
-                    >
-                      {showAdminPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
-                  </div>
-                </div>
-                <button
-                  type="submit"
-                  className="w-full py-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-sm flex items-center justify-center gap-2 cursor-pointer transition-all shadow-sm"
-                >
-                  <LogIn className="h-4 w-4 shrink-0" />
-                  <span>تأكيد ودخول الإدارة</span>
-                </button>
-              </form>
+              /* SECURITY (audit T9): same handleAdminTextSubmit + lockout, rendered via shadcn LoginPanel. */
+              <div className="flex-1 flex flex-col justify-center max-w-sm mx-auto w-full py-4">
+                <LoginPanel
+                  showHeader={false}
+                  identifierValue={adminUsername}
+                  onIdentifierChange={setAdminUsername}
+                  secretValue={adminPassword}
+                  onSecretChange={(value) => setAdminPassword(value)}
+                  errorMessage={null}
+                  submitLabel="تأكيد ودخول الإدارة"
+                  onSubmit={(identifier, secret) => handleAdminTextSubmit(undefined, identifier, secret)}
+                />
+              </div>
             )}
           </div>
         </div>

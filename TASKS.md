@@ -26,16 +26,16 @@
 | **T3** | تأسيس shadcn/ui + جسر M3 + RTL | متوسط | T2 | `src/components/ui/*` · `components.json` · patch في `src/index.css` |
 | **T4** | القشرة العامة (Shell) + تنقل متجاوب | متوسط | T3 | `src/components/ui/AppShell.tsx` |
 | **T5** | شاشة الكاشير (POS) | متوسط | T3, T4 | `src/components/pos/*` |
-| **T5b** | شاشة المنتجات (كتالوج/تعديل بيانات) | متوسط | T3, T4 | `src/components/products/*` |
+| **T5b** | شاشة المنتجات (كتالوج/تعديل بيانات) | متوسط | T3, T4 | `src/components/products/*` | ✅
 | **T6** | شاشة المخزون | متوسط | T3, T4 | `src/components/inventory/*` |
 | **T7** | شاشة طلبات المطبخ (KDS) | متوسط | T3, T4 | `src/components/kds/*` |
 | **T8** | شاشة التقارير | متوسط | T3, T4 | `src/components/reports/*` |
 | **T9** | شاشة الإعدادات + الدخول | متوسط | T3, T4 | `src/components/settings/*` · `src/components/auth/*` |
-| **T10** | تدقيق العربي RTL | ضعيف | T5, T5b, T6–T9 | `docs/reports/rtl-audit.md` |
-| **T11** | بيانات وهمية للتجربة | ضعيف | T3 | `src/data/fixtures/demo/*.ts` |
-| **T12** | قوائم اختبار يدوي | ضعيف | T5, T5b, T6–T9 | `docs/reports/test-checklists.md` |
-| **T13** | مراجعة الفلوس/الخصم/الضريبة/المخزون | قوي | T5, T5b, T6 | `docs/reports/financial-review.md` |
-| **T14** | مراجعة أمنية للواجهات الجديدة | قوي | T3, T4, T5, T5b, T6–T9 | `docs/reports/security-review-ui.md` |
+| **T10** | تدقيق العربي RTL | ضعيف | T5, T5b, T6–T9 | `docs/reports/rtl-audit.md` | ✅
+| **T11** | بيانات وهمية للتجربة | ضعيف | T3 | `src/data/fixtures/demo/*.ts` | ✅
+| **T12** | قوائم اختبار يدوي | ضعيف | T5, T5b, T6–T9 | `docs/reports/test-checklists.md` | ✅
+| **T13** | مراجعة الفلوس/الخصم/الضريبة/المخزون | قوي | T5, T5b, T6 | `docs/reports/financial-review.md` | ✅
+| **T14** | مراجعة أمنية للواجهات الجديدة | قوي | T3, T4, T5, T5b, T6–T9 | `docs/reports/security-review-ui.md` | ✅
 | **T15** | قبول نهائي + دمج | قوي | T10–T14 | تحديث `PROGRESS.md` + commit |
 
 ---

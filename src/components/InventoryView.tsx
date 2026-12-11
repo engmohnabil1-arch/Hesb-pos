@@ -52,6 +52,9 @@ import {
 } from '../utils/menuCatalogPackage';
 import { RecipesBomView } from './RecipesBomView';
 import { ProductFormModal } from './ProductFormModal';
+import { InventoryTable } from './inventory/screens/InventoryTable';
+import { InventoryProductDialog, type ProductFormDraft } from './inventory/screens/InventoryProductDialog';
+import { ProductCatalog } from './products/ProductCatalog';
 import { MenuPhotoImportModal } from './MenuPhotoImportModal';
 import { BatchesAndBranchesPanel } from './BatchesAndBranchesPanel';
 import { getSectorCategoryLabels } from '../data/sectorsCatalog';
@@ -410,6 +413,64 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setShowAddProductModal(true);
   };
 
+  // SECURITY (audit T6-wiring): زر تبديل جدول المخزون الجديد اختياري فقط.
+  // الجدول الجديد عرض فقط على نفس filteredProducts، وزر «تعديل» فيه يفتح
+  // نموذج الحفظ الحالي نفسه (ProductFormModal) — لا حفظ ولا كتابة رصيد من
+  // الواجهة الجديدة؛ وكتابة الرصيد المباشرة تبقى في الشاشة الحالية فقط.
+  const [useNewInventoryUi, setUseNewInventoryUi] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hisba_ui_inventory_v2') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleNewInventoryUi = () => {
+    setUseNewInventoryUi((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('hisba_ui_inventory_v2', next ? '1' : '0');
+      } catch {
+        // التخزين غير متاح — التبديل يبقى في الذاكرة فقط
+      }
+      return next;
+    });
+  };
+  const [newUiDialogProduct, setNewUiDialogProduct] = useState<Product | null>(null);
+  const [newUiDialogOpen, setNewUiDialogOpen] = useState(false);
+  // SECURITY (audit T5b-wiring): كتالوج المنتجات الجديد اختياري ومضاف فوق الشاشة الحالية.
+  // الافتراضي الحالي كما هو؛ التعديل/الإضافة من الكتالوج تُفوَّض لنفس ProductFormModal
+  // ومسارَي onAddProduct/onEditProduct الحاليين — لا حفظ ولا حساب سعر/مخزون جديد هنا.
+  const [useNewProductCatalogUi, setUseNewProductCatalogUi] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hisba_ui_product_catalog_v2') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleNewProductCatalogUi = () => {
+    setUseNewProductCatalogUi((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('hisba_ui_product_catalog_v2', next ? '1' : '0');
+      } catch {
+        // التخزين غير متاح — التبديل يبقى في الذاكرة فقط
+      }
+      return next;
+    });
+  };
+  const handleNewInventoryDialogSave = (draft: ProductFormDraft, productId: string | null) => {
+    const existing = productId ? products.find((prod) => prod.id === productId) || null : null;
+    // التفويض للحوار القديم: لا نبني Product جديدًا هنا — نفس مسار
+    // openEditProductModal الحالي يفتح ProductFormModal الكامل للحفظ.
+    if (existing) {
+      setNewUiDialogOpen(false);
+      openEditProductModal(existing);
+      return;
+    }
+    setNewUiDialogOpen(false);
+    openNewProductModal();
+  };
+
   const handleTransfer = (e: React.FormEvent) => {
     e.preventDefault();
     setTransferError('');
@@ -543,6 +604,65 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   return (
     <div className="space-y-5">
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
+        <span>قائمة الأصناف — {useNewInventoryUi ? 'الواجهة الجديدة (shadcn)' : 'الحالية'}</span>
+        <button
+          type="button"
+          onClick={toggleNewProductCatalogUi}
+          className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        >
+          {useNewProductCatalogUi ? 'إخفاء كتالوج المنتجات الجديد' : 'تجربة كتالوج المنتجات'}
+        </button>
+        <button
+          type="button"
+          onClick={toggleNewInventoryUi}
+          className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        >
+          {useNewInventoryUi ? 'العودة للقائمة الحالية' : 'تجربة الواجهة الجديدة'}
+        </button>
+      </div>
+      {useNewProductCatalogUi && (
+        <section aria-label="كتالوج المنتجات الجديد" className="space-y-2">
+          <ProductCatalog
+            products={filteredProducts}
+            categories={dynamicFilterCategories
+              .filter((cat) => cat.id !== 'all')
+              .map((cat) => cat.label)}
+            formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
+            onEdit={openEditProductModal}
+            onAdd={openNewProductModal}
+          />
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            كتالوج للعرض والتعديل عبر النموذج الكامل الحالي؛ الحفظ والرصيد والجرد ما زالت من الشاشة الحالية بالأسفل.
+          </p>
+        </section>
+      )}
+      {useNewInventoryUi && (
+        <div className="space-y-3">
+          <InventoryTable
+            products={filteredProducts}
+            currency={currency}
+            dialect={dialect}
+            formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
+            onEditProduct={(prod) => {
+              setNewUiDialogProduct(prod);
+              setNewUiDialogOpen(true);
+            }}
+          />
+          <InventoryProductDialog
+            open={newUiDialogOpen}
+            onOpenChange={setNewUiDialogOpen}
+            product={newUiDialogProduct}
+            categories={dynamicFilterCategories
+              .filter((cat) => cat.id !== 'all')
+              .map((cat) => ({ id: cat.id, label: cat.label }))}
+            onSave={handleNewInventoryDialogSave}
+          />
+          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+            الجدول الجديد للعرض والتعديل عبر النموذج الكامل الحالي؛ تعديل الرصيد المباشر والجرد والتحويلات ما زالت من الشاشة الحالية بالأسفل.
+          </p>
+        </div>
+      )}
       {/* Header & Sub-Tabs Bar */}
       <PageHeader
         title={

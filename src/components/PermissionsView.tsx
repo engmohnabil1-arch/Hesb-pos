@@ -60,6 +60,10 @@ import {
   ModalShell,
 } from './ui/SaasPrimitives';
 import { LanServerSettingsCard } from './LanServerSettingsCard';
+import { SettingsPanel } from './settings/SettingsPanel';
+import { downloadFullSystemBackup } from '../utils/dataImportExport';
+
+const LAST_BACKUP_AT_KEY = 'hisba_last_backup_at';
 
 interface PermissionsViewProps {
   permissions: AppPermissions;
@@ -578,6 +582,34 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     }
   };
 
+  // SECURITY (audit T9): shadcn settings overview reuses the EXISTING save paths below —
+  // receipt fields via updateDraftReceiptField, cashier printer via savePrinterConfig,
+  // tax shown from currentSetup (edited in the financial tab), backup via the existing exporter.
+  const [lastBackupAt, setLastBackupAt] = useState<string>(() => {
+    try {
+      const raw = localStorage.getItem(LAST_BACKUP_AT_KEY) || '';
+      const d = raw ? new Date(raw) : null;
+      return d && !Number.isNaN(d.getTime()) ? d.toLocaleString('ar-EG') : '';
+    } catch {
+      return '';
+    }
+  });
+  const [backupBackdropDone, setBackupBackdropDone] = useState<boolean>(false);
+  const handleSettingsBackupNow = () => {
+    downloadFullSystemBackup({
+      businessType: systemSetup?.businessType || 'restaurant_cafe',
+      branch: activeBranch?.name || '',
+      exportedBy: 'settings_panel',
+    });
+    const nowIso = new Date().toISOString();
+    try {
+      localStorage.setItem(LAST_BACKUP_AT_KEY, nowIso);
+    } catch {}
+    setLastBackupAt(new Date(nowIso).toLocaleString('ar-EG'));
+    setBackupBackdropDone(true);
+    setTimeout(() => setBackupBackdropDone(false), 4000);
+  };
+
   const handleCashierPinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (
@@ -603,6 +635,28 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
             <StatusIndicator tone="success" label="تم حفظ الإعدادات تلقائياً" />
           ) : undefined
         }
+      />
+
+      {/* SECURITY (audit T9): shadcn overview on top; the five owner tabs below stay the source of truth. */}
+      <SettingsPanel
+        storeName={draftReceipt.cafeName || ''}
+        storePhone={draftReceipt.storePhone || ''}
+        onStoreNameChange={(value) => updateDraftReceiptField('cafeName', value)}
+        onStorePhoneChange={(value) => updateDraftReceiptField('storePhone', value)}
+        printerName={cashierPrinterName}
+        paperWidth={btPaperWidth}
+        onPrinterNameChange={(value) => {
+          setCashierPrinterName(value);
+          savePrinterConfig({ cashierPrinterName: value });
+          triggerSavedBanner();
+        }}
+        taxRatePercent={currentSetup.taxRatePercent ?? 14}
+        taxRegistrationLabel={draftReceipt.taxNumber || ''}
+        usersSummary="التعديل الكامل للصلاحيات والأدوار من تبويب «صلاحيات ورقابة الكاشير» بالأسفل."
+        onManageUsers={() => setActiveSettingsTab('permissions')}
+        backupStatusLabel={backupBackdropDone ? 'تم تحميل النسخة الاحتياطية بنجاح' : lastBackupAt ? 'آخر نسخة احتياطية محفوظة على هذا الجهاز' : 'لا توجد نسخة احتياطية مسجلة بعد على هذا الجهاز'}
+        lastBackupAt={lastBackupAt || undefined}
+        onBackupNow={handleSettingsBackupNow}
       />
 
       {/* Clean 5-Tab Navigation for Settings (Zero Clipping) */}

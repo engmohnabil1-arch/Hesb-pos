@@ -102,6 +102,10 @@ const SectorHubPanelLazy = React.lazy(() => import('./pos/SectorHubPanel').then(
 const SalonStylistStripLazy = React.lazy(() => import('./pos/SectorHubPanel').then((m) => ({ default: m.SalonStylistStrip })));
 const PartialRefundModalLazy = React.lazy(() => import('./pos/PartialRefundModal').then((m) => ({ default: m.PartialRefundModal })));
 import { Cart } from './pos/Cart';
+import { ProductTileGrid } from './pos/screens/ProductTileGrid';
+import { CartPanel } from './pos/screens/CartPanel';
+import { TotalsPanel } from './pos/screens/TotalsPanel';
+import { PosActionBar } from './pos/screens/PosActionBar';
 import { Payment } from './pos/Payment';
 import {
   createBarcodeIndex,
@@ -1902,8 +1906,45 @@ export const PosView: React.FC<PosViewProps> = ({
     }
   };
 
+  // SECURITY (audit T5-wiring): زر تبديل واجهة الكاشير الجديدة اختيارية فقط
+  // والافتراضي «الحالية». الشاشات الجديدة تمرّر فقط:
+  // categories=allCategories، وisOutOfStock بنفس قاعدة ProductGrid الحالية
+  // (stock<=0 أو 86)، وonActivateProduct=handleProductTileActivate نفسه،
+  // والسلة بنفس updateQuantity/removeFromCart، والإجماليات من cartFinancials
+  // الحالية (subtotal/discountAmount/taxAmount/deliveryAmount/total)،
+  // والدفع بنفس handleFastCash/handleFastCard/handleCheckout.
+  // لا حساب ولا طباعة جديدة هنا — finalizeOrderCreation الحالي هو المنفذ.
+  const [useNewPosUi, setUseNewPosUi] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hisba_ui_pos_v2') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleNewPosUi = () => {
+    setUseNewPosUi((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('hisba_ui_pos_v2', next ? '1' : '0');
+      } catch {
+        // التخزين غير متاح — التبديل يبقى في الذاكرة فقط
+      }
+      return next;
+    });
+  };
+
   return (
     <div className="flex flex-col flex-1 min-h-0 min-w-0 gap-2 overflow-hidden">
+      <div className="shrink-0 flex items-center justify-between gap-2 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)]">
+        <span>شاشة الكاشير — {useNewPosUi ? 'الواجهة الجديدة (shadcn)' : 'الحالية'}</span>
+        <button
+          type="button"
+          onClick={toggleNewPosUi}
+          className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+        >
+          {useNewPosUi ? 'العودة للشاشة الحالية' : 'تجربة الواجهة الجديدة'}
+        </button>
+      </div>
       {/* Mobile-Only Segmented Top Switcher (Catalog vs Cart) */}
       <div className="lg:hidden shrink-0 md3-segmented w-full">
         <button
@@ -2151,6 +2192,52 @@ export const PosView: React.FC<PosViewProps> = ({
           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
         }`}
       >
+        {useNewPosUi ? (
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden">
+            <TotalsPanel
+              subtotal={subtotal}
+              discountAmount={discountAmount}
+              taxAmount={taxAmount}
+              deliveryFeeAmount={orderType === 'delivery' ? deliveryAmount : 0}
+              grandTotal={total}
+              currency={currency}
+              dialect={dialect}
+            />
+            <CartPanel
+              items={cart}
+              formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
+              onIncrement={(lineKey) => updateQuantity(lineKey, 1)}
+              onDecrement={(lineKey) => updateQuantity(lineKey, -1)}
+              onRemove={(lineKey) => removeFromCart(lineKey)}
+            />
+            <PosActionBar
+              onHoldOrder={handleHoldCurrentOrder}
+              onResumeOrders={() => setShowHeldOrdersModal(true)}
+              onPay={() => {
+                if (paymentMethod === 'cash') handleFastCash();
+                else if (paymentMethod === 'card') handleFastCard();
+                else handleCheckout();
+              }}
+              onPrint={() => {
+                if (lastOrder && onPreviewLastOrder) onPreviewLastOrder(lastOrder);
+              }}
+              holdDisabled={cart.length === 0}
+              resumeDisabled={heldOrders.length === 0}
+              payDisabled={cart.length === 0 || !canProceedToCheckout}
+              printDisabled={!lastOrder}
+              heldCount={heldOrders.length}
+              payLabel="تحصيل وطباعة"
+            />
+            <button
+              type="button"
+              onClick={handleClearEntireCart}
+              disabled={cart.length === 0}
+              className="shrink-0 text-xs font-bold text-destructive disabled:opacity-40"
+            >
+              تفريغ السلة بالكامل
+            </button>
+          </div>
+        ) : (
         <Cart
           cart={cart}
           totalItemsCount={cart.reduce((sum, cartItem) => sum + cartItem.quantity, 0)}
@@ -2271,7 +2358,9 @@ export const PosView: React.FC<PosViewProps> = ({
           isMobileCartTab={mobilePosTab === 'cart'}
           onReturnToCatalogMobile={() => setMobilePosTab('catalog')}
         />
+        )}
 
+        {!useNewPosUi && (
         <Payment
           hasCartItems={cart.length > 0}
           totalItemsCount={cart.reduce((sum, cartItem) => sum + cartItem.quantity, 0)}
@@ -2316,6 +2405,7 @@ export const PosView: React.FC<PosViewProps> = ({
           onFastCard={handleFastCard}
           onCheckout={handleCheckout}
         />
+        )}
       </div>
 
       {/* LEFT SIDE (RTL Col 2): Products Catalog & Categories Workspace (7-8 cols) */}
@@ -2358,6 +2448,20 @@ export const PosView: React.FC<PosViewProps> = ({
         />
 
 
+        {useNewPosUi ? (
+          <ProductTileGrid
+            products={filteredProducts}
+            categories={categories}
+            currency={currency}
+            dialect={dialect}
+            selectedCategoryId={selectedCategory}
+            onSelectCategory={setSelectedCategory}
+            onActivateProduct={handleProductTileActivate}
+            isOutOfStock={(prod) =>
+              prod.stock <= 0 || Boolean(outOfStock86Map[prod.id] || prod.isOutOfStock86)
+            }
+          />
+        ) : (
         <ProductGrid
           products={filteredProducts}
           modeProductsCount={modeProducts.length}
@@ -2389,6 +2493,7 @@ export const PosView: React.FC<PosViewProps> = ({
           selectedVirtualBrandId={selectedVirtualBrandId}
           onSelectVirtualBrand={setSelectedVirtualBrandId}
         />
+        )}
       </div>
       </div>
 
