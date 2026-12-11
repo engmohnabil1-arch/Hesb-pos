@@ -60,8 +60,8 @@
                                                      │
 المرحلة ج — المراجعة                                 │
   T12 (ضعيف، بعد T5, T5b, T6–T9) ───────────────────┤
-  T13 (قوي، بعد T5+T6) ─────────────────────────────┤
-  T14 (قوي، بعد T3–T9) ─────────────────────────────┤
+  T13 (قوي، بعد T5+T5b+T6) ─────────────────────────┤
+  T14 (قوي، بعد T3, T4, T5, T5b, T6–T9) ────────────┤
                                                      ▼
 المرحلة د — الإغلاق                              T15 (قوي)
 ```
@@ -114,18 +114,21 @@
 
 ---
 
+---
+
 ## 5) نسخ المهام — جاهزة للصق
 
-كل مهمة تحتوي على سياق كامل. انسخ البلوك كما هو والصقه في شات الموديل.
+كل بلوك يحتوي سياقًا كاملًا: المسار، ملفات القراءة، المطلوب، القواعد، التسليم.
+انسخ ما بين سور الكود كما هو والصقه في شات الموديل.
 
 ---
 
 ## T0 — تأسيس ملفات الحوكمة
 
 ```
-[Mهمة T0 · المسؤول: القوي]
-اقرأ: لا شيء (أنت أول من يبدأ).
-نفّذ: أنشئ PROGRESS.md و DECISIONS.md و TASKS.md في جذر C:\Users\mmnnn\GitHub\Hesb-pos.
+[مهمة T0 · المسؤول: القوي]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos.
+نفّذ: أنشئ PROGRESS.md و DECISIONS.md و TASKS.md في جذر المشروع.
 لا تنفّذ كود مشروع.
 سلّم: الملفات الثلاثة.
 ```
@@ -160,10 +163,12 @@
 
 ---
 
-## T2 — قرار المكتبة (القوي)
+## T2 — قرار المكتبة وجسر التوكنز (القوي)
 
 ```
 [مهمة T2 · المسؤول: القوي]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: docs/research/competitor-ui-2026-12.md + PROGRESS.md + DECISIONS.md + واقع الكود الحالي.
 نفّذ: أكّد أو عدّل D-001 في DECISIONS.md. أضف قرار جسر التوكنز D-002 نهائيًا.
 استخدم REALITY: المشروع على Tailwind v4 CSS-first، فيه M3 tokens في src/index.css، وReact 19.
@@ -204,6 +209,8 @@
 
 ```
 [مهمة T4 · المسؤول: المتوسط (Builder)]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · DECISIONS.md · src/components/ui/* (كل اللي عملته في T3).
 
 المطلوب: أنشئ src/components/ui/AppShell.tsx يحتوي:
@@ -226,6 +233,8 @@
 
 ```
 [مهمة T5 · المسؤول: المتوسط (Builder)]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · DECISIONS.md · src/components/PosView.tsx (اقرأه للفهم فقط، لا تعدّله) · src/components/pos/Cart.tsx · src/components/ui/AppShell.tsx.
 
 المطلوب: ابنِ شاشة كاشير جديدة في src/components/pos/ تتكوّن من:
@@ -249,6 +258,8 @@
 
 ```
 [مهمة T5b · المسؤول: المتوسط (Builder)]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · DECISIONS.md · src/components/ui/* (من T3) · src/components/ui/AppShell.tsx (من T4) · src/types/ (افهم شكل Product فقط).
 
 المطلوب: أنشئ src/components/products/ فيه:
@@ -275,6 +286,8 @@
 
 ```
 [مهمة T6 · المسؤول: المتوسط (Builder)]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · src/components/InventoryView.tsx (فهم فقط) · src/components/inventory/* · src/components/ui/AppShell.tsx.
 
 المطلوب:
@@ -295,6 +308,8 @@
 
 ```
 [مهمة T7 · المسؤول: المتوسط (Builder)]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · src/components/KdsView.tsx (فهم فقط) · src/components/ui/AppShell.tsx.
 
 المطلوب: أنشئ src/components/kds/ فيه:
@@ -314,6 +329,8 @@
 
 ```
 [مهمة T8 · المسؤول: المتوسط (Builder)]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · src/components/ReportsView.tsx (فهم فقط) · src/components/reports/*.
 
 المطلوب: أنشئ src/components/reports/ فيه:
@@ -334,6 +351,8 @@
 
 ```
 [مهمة T9 · المسؤول: المتوسط (Builder)]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · src/components/PermissionsView.tsx (فهم فقط) · src/components/ui/AppShell.tsx.
 
 المطلوب:
@@ -351,6 +370,8 @@
 
 ```
 [مهمة T10 · المسؤول: الضعيف (Scout)]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · DECISIONS.md (D-003) · كل ملفات الشاشات الجديدة.
 
 المطلوب: اكتب docs/reports/rtl-audit.md:
@@ -369,6 +390,8 @@
 
 ```
 [مهمة T11 · المسؤول: الضعيف (Scout)]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · src/types/ (افهم أنواع البيانات) · src/data/initialData.ts (فهم فقط).
 
 المطلوب: أنشئ src/data/fixtures/demo/ فيه:
@@ -391,6 +414,8 @@
 
 ```
 [مهمة T12 · المسؤول: الضعيف (Scout)]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md · كل الشاشات الجديدة · docs/reports/rtl-audit.md.
 
 المطلوب: اكتب docs/reports/test-checklists.md:
@@ -410,6 +435,8 @@
 
 ```
 [مهمة T13 · المسؤول: القوي]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: الشاشات المسلَّمة T5+T5b+T6 + src/utils/ + src/services/ + src/shared/ + tests/financial-core.test.ts.
 راجع: الضريبة، الخصم (نسبة/مبلغ)، التقريب، الإجمالي، خصم المخزون، حالات الحافة (كمية 0/سالبة، خصم > 100%، ضريبة على خصم أو العكس)، التعارض بين حسابات الواجهة والخدمة.
 سلّم: docs/reports/financial-review.md — كل بند: الملف/السطر، المشكلة، الأثر بالجنيه، الإصلاح المطلوب، من ينفّذه.
@@ -422,6 +449,8 @@
 
 ```
 [مهمة T14 · المسؤول: القوي]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: كل ملفات T3, T4, T5, T5b, T6–T9.
 راجع: XSS عبر dangerouslySetInnerHTML، تسريب أسرار في الكلاينت، تخزين توكنات، صلاحيات مخفية بالواجهة فقط، CSRF على نماذج جديدة، تسريب بيانات في console، حقن عبر أسماء منتجات/ملاحظات.
 سلّم: docs/reports/security-review-ui.md بنفس صيغة T13.
@@ -433,8 +462,11 @@
 
 ```
 [مهمة T15 · المسؤول: القوي]
+السياق: Hesb-pos — كاشير POS عربي RTL · المسار: C:\Users\mmnnn\GitHub\Hesb-pos · فرع main · محلي فقط (لا push).
+اقرأ أولًا: PROGRESS.md (كل البلوكات) ثم DECISIONS.md ثم TASKS.md (مهمتك).
 اقرأ: PROGRESS.md + كل تقارير T10–T14.
 نفّذ: تحقق من `npx tsc --noEmit` و`npm run lint` نظيفين. راجع الـ diff كاملًا. تأكد أن كل ممنوعات TASKS.md لم تُخترق.
 ثم: commit واحد محلي (لا push) برسالة `feat(ui): shadcn foundation + 7 screens (POS, products, inventory, KDS, reports, settings, auth)`.
 سلّم: PROGRESS.md محدَّث بالحالة النهائية + قائمة ما تبقّى.
 ```
+
