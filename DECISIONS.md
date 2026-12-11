@@ -181,3 +181,41 @@
 3. أي حاجة لتعديله تُطلب من القائد كتابيًا.
 
 **البديل المرفوض:** ترحيل ما في `SaasPrimitives` إلى كومبوننتات shadcn ضمن T3 — تغيير واسع يمسّ 50 ملفًا في مهمة مخصّصة للتأسيس فقط. يُترك لمرحلة لاحقة إن لزم.
+
+---
+
+## D-008 — حزم T3: القائمة الحصرية
+
+**التاريخ:** 2026-12-11 · **الحالة:** ✅ نهائي
+
+**المشكلة المكتشفة:** T3 كان يطلب 15 كومبوننت shadcn لكنه يثبّت **4 حزم فقط**. الفحص أثبت أن:
+
+| الكومبوننت | يحتاج | موجود في قائمة T3 القديمة؟ |
+|---|---|---|
+| dialog | `@radix-ui/react-dialog` | ❌ |
+| dropdown-menu | `@radix-ui/react-dropdown-menu` | ❌ |
+| select | `@radix-ui/react-select` | ❌ |
+| tabs | `@radix-ui/react-tabs` | ❌ |
+| scroll-area | `@radix-ui/react-scroll-area` | ❌ |
+| separator | `@radix-ui/react-separator` | ❌ |
+| label | `@radix-ui/react-label` | ❌ |
+| toast/sonner | `sonner` | ❌ |
+
+**الأثر لو تُرك:** المتوسط يبدأ، يصل لأول كومبوننت dialog، يجد الحزمة ناقصة، فيبدأ يخمّن — وهذا أول خرق لقاعدة «ينفّذ بالحرف».
+
+**القرار — القائمة الحصرية (11 حزمة، لا أكثر ولا أقل):**
+
+```
+clsx  tailwind-merge  class-variance-authority  @radix-ui/react-slot
+@radix-ui/react-dialog  @radix-ui/react-dropdown-menu  @radix-ui/react-select
+@radix-ui/react-tabs  @radix-ui/react-scroll-area  @radix-ui/react-separator
+@radix-ui/react-label  sonner
+```
+
+**قراران فرعيان:**
+1. **`toast` القديم مرفوض** — التعارض بين `toast` و`sonner` في shadcn يسبب ازدواج مسار الإشعارات. `sonner` فقط.
+2. **`npm install` لا `npm install -D`** — كلها runtime dependencies، ووضعها في devDependencies يكسر البناء الإنتاجي.
+
+**البديل المرفوض:** ترك المتوسط يثبّت «ما يحتاجه أثناء العمل» — يفتح باب إضافة حزم بلا مراجعة، ويناقض ممنوعات 3.2.
+
+**ملاحظة توفير:** `clsx` و`tailwind-merge` مطلوبتان لدالة `cn()`. بدونهما لن يعمل أي كومبوننت. لا مجال لاختصارهما.
