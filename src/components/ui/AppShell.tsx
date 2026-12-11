@@ -20,34 +20,64 @@ import { ScrollArea } from './scroll-area';
 import { cn } from '@/src/lib/utils';
 
 export type AppShellTab =
+  | 'dashboard'
   | 'pos'
-  | 'products'
-  | 'inventory'
+  | 'tables'
+  | 'delivery'
+  | 'aggregators'
   | 'kds'
+  | 'inventory'
+  | 'wholesale'
+  | 'suppliers'
+  | 'expenses'
+  | 'staff'
   | 'reports'
-  | 'settings';
+  | 'permissions'
+  | 'code'
+  | 'about';
 
 export interface AppShellNavItem {
   id: AppShellTab;
   label: string;
+  shortLabel?: string;
+  group?: 'overview' | 'operations' | 'finance' | 'system';
+  badge?: number;
 }
 
 export const APP_SHELL_NAV_ITEMS: AppShellNavItem[] = [
-  { id: 'pos', label: 'الكاشير' },
-  { id: 'products', label: 'المنتجات' },
-  { id: 'inventory', label: 'المخزون' },
-  { id: 'kds', label: 'المطبخ' },
-  { id: 'reports', label: 'التقارير' },
-  { id: 'settings', label: 'الإعدادات' },
+  { id: 'dashboard', label: 'نظرة عامة', shortLabel: 'الرئيسية', group: 'overview' },
+  { id: 'reports', label: 'التقارير والضرائب', shortLabel: 'التقارير', group: 'overview' },
+  { id: 'pos', label: 'نقطة البيع', shortLabel: 'الكاشير', group: 'operations' },
+  { id: 'tables', label: 'الطاولات والصالة', shortLabel: 'الطاولات', group: 'operations' },
+  { id: 'delivery', label: 'طلبات التوصيل', shortLabel: 'التوصيل', group: 'operations' },
+  { id: 'kds', label: 'شاشة المطبخ', shortLabel: 'المطبخ', group: 'operations' },
+  { id: 'aggregators', label: 'المنصات والتجميعات', shortLabel: 'المنصات', group: 'operations' },
+  { id: 'inventory', label: 'الأصناف والمخزون', shortLabel: 'المخزون', group: 'finance' },
+  { id: 'suppliers', label: 'الموردين والمشتريات', shortLabel: 'الموردين', group: 'finance' },
+  { id: 'wholesale', label: 'العملاء والآجل', shortLabel: 'العملاء', group: 'finance' },
+  { id: 'expenses', label: 'المصروفات والخزينة', shortLabel: 'المصروفات', group: 'finance' },
+  { id: 'staff', label: 'شؤون الموظفين', shortLabel: 'الموظفين', group: 'system' },
+  { id: 'permissions', label: 'الإعدادات والصلاحيات', shortLabel: 'الإعدادات', group: 'system' },
+  { id: 'code', label: 'الأكواد والتصنيفات', shortLabel: 'الأكواد', group: 'system' },
+  { id: 'about', label: 'عن النظام', shortLabel: 'عن النظام', group: 'system' },
 ];
 
 const NAV_ICONS: Record<AppShellTab, React.ReactNode> = {
+  dashboard: <LayoutDashboard className="h-5 w-5" />,
   pos: <LayoutGrid className="h-5 w-5" />,
-  products: <Boxes className="h-5 w-5" />,
-  inventory: <Boxes className="h-5 w-5" />,
+  tables: <LayoutGrid className="h-5 w-5" />,
+  delivery: <LayoutGrid className="h-5 w-5" />,
+  aggregators: <LayoutGrid className="h-5 w-5" />,
   kds: <ChefHat className="h-5 w-5" />,
+  inventory: <Boxes className="h-5 w-5" />,
+  wholesale: <Boxes className="h-5 w-5" />,
+  suppliers: <Boxes className="h-5 w-5" />,
+  expenses: <Boxes className="h-5 w-5" />,
+  staff: <Boxes className="h-5 w-5" />,
   reports: <BarChart3 className="h-5 w-5" />,
-  settings: <Settings className="h-5 w-5" />,
+  permissions: <Settings className="h-5 w-5" />,
+  code: <Settings className="h-5 w-5" />,
+  about: <LayoutDashboard className="h-5 w-5" />,
 };
 
 export interface AppShellProps {
@@ -58,6 +88,11 @@ export interface AppShellProps {
   isDark?: boolean;
   onToggleDark?: () => void;
   isOnline?: boolean;
+  /** Visible nav items (already permission-filtered by the caller). Defaults to all 15. */
+  items?: AppShellNavItem[];
+  /** Optional footer action (e.g. shift closing) — caller keeps its own license gate. */
+  footerActionLabel?: string;
+  onFooterAction?: () => void;
   children: React.ReactNode;
   className?: string;
 }
@@ -70,6 +105,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   isDark = false,
   onToggleDark,
   isOnline = true,
+  items = APP_SHELL_NAV_ITEMS,
+  footerActionLabel,
+  onFooterAction,
   children,
   className,
 }) => (
@@ -85,8 +123,22 @@ export const AppShell: React.FC<AppShellProps> = ({
         </div>
       </div>
       <ScrollArea className="flex-1">
-        <nav className="space-y-1 p-3" aria-label="التنقل الرئيسي">
-          {APP_SHELL_NAV_ITEMS.map((item) => (
+        <nav className="space-y-3 p-3" aria-label="التنقل الرئيسي">
+          {(['overview', 'operations', 'finance', 'system'] as const).map((groupKey) => {
+            const groupItems = items.filter((i) => (i.group ?? 'system') === groupKey);
+            if (groupItems.length === 0) return null;
+            const groupLabel =
+              groupKey === 'overview'
+                ? 'المتابعة والتقارير'
+                : groupKey === 'operations'
+                  ? 'العمليات المباشرة'
+                  : groupKey === 'finance'
+                    ? 'المخزون والحسابات'
+                    : 'الإدارة والنظام';
+            return (
+              <div key={groupKey} className="space-y-1">
+                <p className="px-3 pb-1 text-[11px] font-bold text-muted-foreground">{groupLabel}</p>
+                {groupItems.map((item) => (
             <Button
               key={item.id}
               type="button"
@@ -96,9 +148,17 @@ export const AppShell: React.FC<AppShellProps> = ({
               onClick={() => onNavigate(item.id)}
             >
               {NAV_ICONS[item.id]}
-              <span>{item.label}</span>
+              <span className="min-w-0 flex-1 truncate text-start">{item.label}</span>
+              {item.badge !== undefined && item.badge > 0 ? (
+                <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold tabular-nums text-primary-foreground">
+                  {item.badge}
+                </span>
+              ) : null}
             </Button>
-          ))}
+                ))}
+              </div>
+            );
+          })}
         </nav>
       </ScrollArea>
       <div className="flex items-center gap-2 border-t p-3 text-xs text-muted-foreground">
@@ -117,6 +177,18 @@ export const AppShell: React.FC<AppShellProps> = ({
           </Button>
         ) : null}
       </div>
+      {onFooterAction ? (
+        <div className="border-t p-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="h-11 w-full"
+            onClick={onFooterAction}
+          >
+            {footerActionLabel ?? 'إجراء'}
+          </Button>
+        </div>
+      ) : null}
     </aside>
 
     <div className="flex min-w-0 flex-1 flex-col">
@@ -147,7 +219,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-6 border-t bg-card pb-[env(safe-area-inset-bottom)] md:hidden"
         aria-label="التنقل السفلي"
       >
-        {APP_SHELL_NAV_ITEMS.map((item) => (
+        {items.map((item) => (
           <Button
             key={item.id}
             type="button"
@@ -160,7 +232,12 @@ export const AppShell: React.FC<AppShellProps> = ({
             onClick={() => onNavigate(item.id)}
           >
             {NAV_ICONS[item.id]}
-            <span className="truncate">{item.label}</span>
+            <span className="truncate">{item.shortLabel ?? item.label}</span>
+            {item.badge !== undefined && item.badge > 0 ? (
+              <span className="rounded-full bg-destructive px-1.5 text-[10px] font-bold tabular-nums text-destructive-foreground">
+                {item.badge}
+              </span>
+            ) : null}
           </Button>
         ))}
       </nav>

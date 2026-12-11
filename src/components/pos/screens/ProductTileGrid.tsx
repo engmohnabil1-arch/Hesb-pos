@@ -17,6 +17,11 @@ export interface ProductTileGridCategory {
 export interface ProductTileGridProps {
   products: Product[];
   categories: ProductTileGridCategory[];
+  /**
+   * Optional favorites source. The app currently has NO favorites data source
+   * (verified: no favorite flag/list in types/services), so PosView does not
+   * pass this prop and the tab stays hidden. Wire a real source here later.
+   */
   favorites?: Product[];
   bestSellerIds?: string[];
   currency?: Currency;
@@ -83,6 +88,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
 
   const filterTabs = useMemo(() => {
     const tabs: ProductTileGridCategory[] = [];
+    // Hidden by design until a real favorites source exists (no invented data).
     if ((favorites?.length ?? 0) > 0) {
       tabs.push({
         id: FAVORITES_CATEGORY_ID,

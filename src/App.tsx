@@ -59,6 +59,8 @@ import { LoginScreen } from './components/LoginScreen';
 import { PosSessionLockScreen } from './components/PosSessionLockScreen';
 import { Header } from './components/Header';
 import { Navigation } from './components/Navigation';
+import { AppShell, APP_SHELL_NAV_ITEMS } from './components/ui/AppShell';
+import { getVisibleTabsForRole } from './utils/tabVisibility';
 import { ViewSuspenseFallback } from './components/ViewSuspenseFallback';
 import { KdsReadyBanner } from './components/KdsReadyBanner';
 const GlobalAlertsLazy = React.lazy(() => import('./components/GlobalAlerts').then((m) => ({ default: m.GlobalAlerts })));
@@ -6532,6 +6534,38 @@ export default function App() {
       o.orderType === 'delivery' && o.deliveryDetails?.status !== 'delivered'
   ).length;
 
+  // SECURITY (audit T4b): optional shadcn AppShell — visible items reuse the same
+  // getVisibleTabsForRole source of truth as Navigation. Opt-IN (legacy stays default).
+  // Placed AFTER the counters above on purpose (TDZ crash otherwise).
+  const [useNewUiShell, setUseNewUiShell] = React.useState<boolean>(() => {
+    try { return localStorage.getItem('hisba_ui_shell_v2') === '1'; } catch { return false; }
+  });
+  const handleToggleUiShell = (next: boolean) => {
+    setUseNewUiShell(next);
+    try { localStorage.setItem('hisba_ui_shell_v2', next ? '1' : '0'); } catch {}
+  };
+  const appShellItems = React.useMemo(() => {
+    const businessType = systemSetup.businessType;
+    const hasKitchenKds = businessType === 'cafe_only' || businessType === 'patisserie_sweets' || businessType === 'coffee_mill_only' || (businessType as string) === 'both';
+    const showKds = hasKitchenKds && (systemSetup.kitchenWorkflow === 'printer_plus_kds' || systemSetup.kitchenWorkflow === 'hybrid_printers_kds');
+    const showTables = businessType === 'restaurant_cafe' || businessType === 'cafe_only' || (businessType as string) === 'both' || businessType === 'patisserie_sweets';
+    const showDelivery = businessType !== 'gym_fitness' && (businessType as string) !== 'beauty_salon';
+    const allowed = getVisibleTabsForRole(userRole, {
+      showTables, showDelivery, showKds,
+      cashierCanEditPrices: Boolean(permissions?.cashier?.canEditPrices),
+      managerCanApproveExpenses: permissions?.manager?.canApproveExpenses !== false,
+      managerCanViewNetProfits: Boolean(permissions?.manager?.canViewNetProfits),
+      managerCanEditMenu: Boolean(permissions?.manager?.canEditMenu),
+    });
+    return APP_SHELL_NAV_ITEMS.filter((item) => allowed.includes(item.id)).map((item) => {
+      if (item.id === 'tables' && occupiedTablesCount > 0) return { ...item, badge: occupiedTablesCount };
+      if (item.id === 'delivery' && activeDeliveriesCount > 0) return { ...item, badge: activeDeliveriesCount };
+      if (item.id === 'kds' && activeKdsCount > 0) return { ...item, badge: activeKdsCount };
+      if (item.id === 'inventory' && lowStockCount > 0) return { ...item, badge: lowStockCount };
+      return item;
+    });
+  }, [userRole, permissions, systemSetup.businessType, systemSetup.kitchenWorkflow, occupiedTablesCount, activeDeliveriesCount, activeKdsCount, lowStockCount]);
+
 
   // Standalone Customer Display Screen for 2nd Monitor (?app=customer_display)
   const isCdsStandalone =
@@ -6828,7 +6862,7 @@ export default function App() {
 
       {/* Workspace Body: Enterprise Sidebar (lg+ Back-Office) + Main Viewport */}
       <div className={`flex-1 flex min-h-0 ${activeTab === 'pos' ? 'overflow-hidden' : ''}`}>
-        {useManagementSidebar && (
+        {useManagementSidebar && !useNewUiShell && (
           <Navigation
             variant="sidebar"
             activeTab={resolvedNavTab}
@@ -6850,396 +6884,427 @@ export default function App() {
           />
         )}
 
-        {/* Viewport Content Area */}
-        <main
-          className={`flex-1 min-w-0 min-h-0 ${
-            activeTab === 'pos'
-              ? 'px-2 sm:px-3 pt-1.5 pb-[60px] md:pb-1.5 flex flex-col overflow-hidden max-w-full w-full'
-              : 'p-4 sm:p-6 lg:p-7 pb-24 md:pb-8 max-w-[1600px] mx-auto w-full'
-          }`}
-        >
-        <Suspense fallback={<ViewSuspenseFallback />}>
-        {/* v2: شاشات lazy تُحمّل عند أول فتح — الكاشير eager */}
-        {/* Live KDS Order Ready Notification Banner with Sound */}
-        <KdsReadyBanner
-          ticket={kdsReadyBannerTicket}
-          onDelivered={(ticketId) => handleUpdateKdsStatus(ticketId, 'delivered')}
-          onDismiss={() => setKdsReadyBannerTicket(null)}
-        />
+        {/* Viewport Content Area — extracted to a variable (T4b) so the optional
+            AppShell can wrap it without duplicating ~390 lines. */}
+        {(() => {
+          const viewport = (
+          <main
+            className={`flex-1 min-w-0 min-h-0 ${
+              activeTab === 'pos'
+                ? 'px-2 sm:px-3 pt-1.5 pb-[60px] md:pb-1.5 flex flex-col overflow-hidden max-w-full w-full'
+                : 'p-4 sm:p-6 lg:p-7 pb-24 md:pb-8 max-w-[1600px] mx-auto w-full'
+            }`}
+          >
+          <Suspense fallback={<ViewSuspenseFallback />}>
+          {/* v2: شاشات lazy تُحمّل عند أول فتح — الكاشير eager */}
+          {/* Live KDS Order Ready Notification Banner with Sound */}
+          <KdsReadyBanner
+            ticket={kdsReadyBannerTicket}
+            onDelivered={(ticketId) => handleUpdateKdsStatus(ticketId, 'delivered')}
+            onDismiss={() => setKdsReadyBannerTicket(null)}
+          />
 
-        {(activeTab === 'pos' ||
-          (userRole === 'cashier' &&
-            activeTab !== 'tables' &&
-            activeTab !== 'delivery' &&
-            activeTab !== 'kds' &&
-            !(activeTab === 'inventory' && permissions.cashier.canEditPrices))) && (
-          <>
-            {userRole === 'admin' && dedicatedMode !== 'pos' && (
-              <div className="mb-1.5 shrink-0 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold shadow-2xs">
-                <div className="flex items-center gap-2">
-                  <span className="md3-status-pip online" />
-                  <span>وضع نقطة البيع المباشر — صلاحية المالك</span>
+          {(activeTab === 'pos' ||
+            (userRole === 'cashier' &&
+              activeTab !== 'tables' &&
+              activeTab !== 'delivery' &&
+              activeTab !== 'kds' &&
+              !(activeTab === 'inventory' && permissions.cashier.canEditPrices))) && (
+            <>
+              {userRole === 'admin' && dedicatedMode !== 'pos' && (
+                <div className="mb-1.5 shrink-0 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold shadow-2xs">
+                  <div className="flex items-center gap-2">
+                    <span className="md3-status-pip online" />
+                    <span>وضع نقطة البيع المباشر — صلاحية المالك</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('dashboard')}
+                    className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                  >
+                    <LayoutDashboard className="h-3.5 w-3.5" />
+                    <span>العودة للوحة الإدارة</span>
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('dashboard')}
-                  className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                >
-                  <LayoutDashboard className="h-3.5 w-3.5" />
-                  <span>العودة للوحة الإدارة</span>
-                </button>
-              </div>
-            )}
-            <PosViewHostLazy
-              userRole={userRole}
-              dedicatedMode={dedicatedMode}
-              onBackToDashboard={() => setActiveTab('dashboard')}
-              products={products}
-              recipes={recipes}
-              customCategories={customCategories}
-              currentBranch={activeBranch}
-              branches={branches}
-              currency={currency}
-              dialect={dialect}
-              isLicenseActivated={licenseState.isActivated}
-              openingFloat={openingFloat}
-              cashierName={cashierName}
-              adminPin={adminPin}
-              managerPin={managerPin}
-              taxRatePercent={systemSetup.taxRatePercent ?? 14}
-              defaultDeliveryFee={systemSetup.defaultDeliveryFee ?? 25}
-              businessType={systemSetup.businessType}
-              salonGenderMode={systemSetup.salonGenderMode}
-              onOrderCompleted={handleOrderCompleted}
-              onOpenBarcodeScanner={() => setIsBarcodeOpen(true)}
-              onOpenDeliveryCrm={() => setActiveTab('delivery')}
-              kdsTickets={kdsTickets}
-              onUpdateTicketStatus={handleUpdateKdsStatus}
-              permissions={permissions}
-              tables={tables}
-              drivers={drivers}
-              wholesaleCustomers={wholesaleCustomers}
-              deliveryCustomers={deliveryCustomers}
-              onHoldTableOrder={handleHoldTableOrder}
-              onAddProduct={handleAddProduct}
-              onEditProduct={handleEditProduct}
-              lastOrder={getVisibleInvoicesForRole(orders, userRole, cashierName)[0] || null}
-              orders={orders}
-              zReports={zReports}
-              onReprintOrder={handleReprintOrder}
-              onPreviewLastOrder={(ord) => setReceiptOrder(ord)}
-              onUpdateOrderPaymentMethod={(orderId, newPaymentMethod) => {
-                if (!requireActivatedLicenseForOperation()) return false;
-                if (!canUserEditInvoice(userRole)) return false;
-                const targetOrder = orders.find((o) => o.id === orderId);
-                if (
-                  !targetOrder ||
-                  targetOrder.status === 'refunded' ||
-                  targetOrder.isRefundCreditNote ||
-                  targetOrder.paymentMethod === 'credit'
-                ) {
-                  return false;
-                }
-                if (targetOrder.paymentMethod === newPaymentMethod) return true;
+              )}
+              <PosViewHostLazy
+                userRole={userRole}
+                dedicatedMode={dedicatedMode}
+                onBackToDashboard={() => setActiveTab('dashboard')}
+                products={products}
+                recipes={recipes}
+                customCategories={customCategories}
+                currentBranch={activeBranch}
+                branches={branches}
+                currency={currency}
+                dialect={dialect}
+                isLicenseActivated={licenseState.isActivated}
+                openingFloat={openingFloat}
+                cashierName={cashierName}
+                adminPin={adminPin}
+                managerPin={managerPin}
+                taxRatePercent={systemSetup.taxRatePercent ?? 14}
+                defaultDeliveryFee={systemSetup.defaultDeliveryFee ?? 25}
+                businessType={systemSetup.businessType}
+                salonGenderMode={systemSetup.salonGenderMode}
+                onOrderCompleted={handleOrderCompleted}
+                onOpenBarcodeScanner={() => setIsBarcodeOpen(true)}
+                onOpenDeliveryCrm={() => setActiveTab('delivery')}
+                kdsTickets={kdsTickets}
+                onUpdateTicketStatus={handleUpdateKdsStatus}
+                permissions={permissions}
+                tables={tables}
+                drivers={drivers}
+                wholesaleCustomers={wholesaleCustomers}
+                deliveryCustomers={deliveryCustomers}
+                onHoldTableOrder={handleHoldTableOrder}
+                onAddProduct={handleAddProduct}
+                onEditProduct={handleEditProduct}
+                lastOrder={getVisibleInvoicesForRole(orders, userRole, cashierName)[0] || null}
+                orders={orders}
+                zReports={zReports}
+                onReprintOrder={handleReprintOrder}
+                onPreviewLastOrder={(ord) => setReceiptOrder(ord)}
+                onUpdateOrderPaymentMethod={(orderId, newPaymentMethod) => {
+                  if (!requireActivatedLicenseForOperation()) return false;
+                  if (!canUserEditInvoice(userRole)) return false;
+                  const targetOrder = orders.find((o) => o.id === orderId);
+                  if (
+                    !targetOrder ||
+                    targetOrder.status === 'refunded' ||
+                    targetOrder.isRefundCreditNote ||
+                    targetOrder.paymentMethod === 'credit'
+                  ) {
+                    return false;
+                  }
+                  if (targetOrder.paymentMethod === newPaymentMethod) return true;
   
-                const updatedOrder: Order = {
-                  ...targetOrder,
-                  paymentMethod: newPaymentMethod,
-                  splitCashAmount: undefined,
-                  splitCardAmount: undefined,
-                };
-                const oldCash = getOrderCashCollection(targetOrder);
-                const newCash = getOrderCashCollection(updatedOrder);
-                const cashDelta = subtractMoney(newCash, oldCash);
+                  const updatedOrder: Order = {
+                    ...targetOrder,
+                    paymentMethod: newPaymentMethod,
+                    splitCashAmount: undefined,
+                    splitCardAmount: undefined,
+                  };
+                  const oldCash = getOrderCashCollection(targetOrder);
+                  const newCash = getOrderCashCollection(updatedOrder);
+                  const cashDelta = subtractMoney(newCash, oldCash);
   
-                setOrders((prev) =>
-                  prev.map((o) => (o.id === orderId ? updatedOrder : o))
-                );
-  
-                const isExternalAggregator = Boolean(
-                  targetOrder.aggregatorPlatform && targetOrder.aggregatorPlatform !== 'direct'
-                );
-                if (
-                  cashDelta !== 0 &&
-                  targetOrder.orderType === 'delivery' &&
-                  targetOrder.deliveryDetails?.driverId &&
-                  !isExternalAggregator
-                ) {
-                  const drvId = targetOrder.deliveryDetails.driverId;
-                  setDrivers((prev) =>
-                    prev.map((d) => {
-                      if (d.id !== drvId) return d;
-                      const nextCollected = Math.max(
-                        0,
-                        addMoney(d.totalCollectedCashToday, cashDelta)
-                      );
-                      return {
-                        ...d,
-                        totalCollectedCashToday: nextCollected,
-                        storeDueAmountToday: Math.max(
-                          0,
-                          subtractMoney(nextCollected, d.earnedCommissionToday)
-                        ),
-                      };
-                    })
+                  setOrders((prev) =>
+                    prev.map((o) => (o.id === orderId ? updatedOrder : o))
                   );
-                }
   
-                pushStoreOrderRealtime({
-                  user: cloudUser,
-                  brandName: receiptSettings.cafeName || 'حِسبة POS',
-                  businessType: systemSetup.businessType || 'restaurant_cafe',
-                  order: updatedOrder,
-                }).catch(() => {});
-                return true;
-              }}
-              onRecordAuditLog={handleAddAuditLog}
-              onAddAuditLog={handleAddAuditLog}
-              onAddDrawerPayout={handleAddDrawerPayout}
-              shiftDrawerExpenses={shiftDrawerExpenses}
-              onEditDrawerPayout={handleEditExpense}
-              onDeleteDrawerPayout={handleDeleteExpense}
-              onRecordWasteStock={handleRecordWasteStock}
-              onApplyPartialRefundRestock={handleApplyPartialRefundRestock}
-              onApplyInstantExchangeStock={handleApplyInstantExchangeStock}
-              reopenedOrder={reopenedOrderForPos}
-              onClearReopenedOrder={() => setReopenedOrderForPos(null)}
-              scannedProduct={scannedProductForPos}
-              onClearScannedProduct={() => setScannedProductForPos(null)}
-              preselectedTable={selectedTableForPos}
-              onClearPreselectedTable={() => setSelectedTableForPos(null)}
-              preselectedDeliveryCustomer={selectedDeliveryCustomerForPos}
-              onClearPreselectedDeliveryCustomer={() => setSelectedDeliveryCustomerForPos(null)}
-              onRestoreDefaultProducts={handleRestoreDefaultProducts}
-              receiptSettings={receiptSettings}
-            />
-          </>
-        )}
+                  const isExternalAggregator = Boolean(
+                    targetOrder.aggregatorPlatform && targetOrder.aggregatorPlatform !== 'direct'
+                  );
+                  if (
+                    cashDelta !== 0 &&
+                    targetOrder.orderType === 'delivery' &&
+                    targetOrder.deliveryDetails?.driverId &&
+                    !isExternalAggregator
+                  ) {
+                    const drvId = targetOrder.deliveryDetails.driverId;
+                    setDrivers((prev) =>
+                      prev.map((d) => {
+                        if (d.id !== drvId) return d;
+                        const nextCollected = Math.max(
+                          0,
+                          addMoney(d.totalCollectedCashToday, cashDelta)
+                        );
+                        return {
+                          ...d,
+                          totalCollectedCashToday: nextCollected,
+                          storeDueAmountToday: Math.max(
+                            0,
+                            subtractMoney(nextCollected, d.earnedCommissionToday)
+                          ),
+                        };
+                      })
+                    );
+                  }
+  
+                  pushStoreOrderRealtime({
+                    user: cloudUser,
+                    brandName: receiptSettings.cafeName || 'حِسبة POS',
+                    businessType: systemSetup.businessType || 'restaurant_cafe',
+                    order: updatedOrder,
+                  }).catch(() => {});
+                  return true;
+                }}
+                onRecordAuditLog={handleAddAuditLog}
+                onAddAuditLog={handleAddAuditLog}
+                onAddDrawerPayout={handleAddDrawerPayout}
+                shiftDrawerExpenses={shiftDrawerExpenses}
+                onEditDrawerPayout={handleEditExpense}
+                onDeleteDrawerPayout={handleDeleteExpense}
+                onRecordWasteStock={handleRecordWasteStock}
+                onApplyPartialRefundRestock={handleApplyPartialRefundRestock}
+                onApplyInstantExchangeStock={handleApplyInstantExchangeStock}
+                reopenedOrder={reopenedOrderForPos}
+                onClearReopenedOrder={() => setReopenedOrderForPos(null)}
+                scannedProduct={scannedProductForPos}
+                onClearScannedProduct={() => setScannedProductForPos(null)}
+                preselectedTable={selectedTableForPos}
+                onClearPreselectedTable={() => setSelectedTableForPos(null)}
+                preselectedDeliveryCustomer={selectedDeliveryCustomerForPos}
+                onClearPreselectedDeliveryCustomer={() => setSelectedDeliveryCustomerForPos(null)}
+                onRestoreDefaultProducts={handleRestoreDefaultProducts}
+                receiptSettings={receiptSettings}
+              />
+            </>
+          )}
 
-        <OperationsViewsLazy
-          activeTab={activeTab}
-          tables={tables}
-          currency={currency}
-          dialect={dialect}
-          userRole={userRole}
-          systemSetup={systemSetup}
-          employees={employees}
-          taxPricingMode={receiptSettings.taxPricingMode}
-          serviceChargePercent={receiptSettings.serviceChargePercent ?? 0}
-          enableServiceCharge={receiptSettings.enableServiceCharge ?? false}
-          tableActionError={tableActionError}
-          onClearTableActionError={() => setTableActionError(null)}
-          onSelectTableForOrder={handleSelectTableForOrder}
-          onCloseTableTab={handleCloseTableTab}
-          onAddTable={handleAddTable}
-          onMoveOrMergeTable={handleMoveOrMergeTable}
-          onUpdateTableGuests={(tableId, guestCount) =>
-            setTables((prev) =>
-              prev.map((t) =>
-                t.id === tableId && t.activeOrder
-                  ? { ...t, activeOrder: { ...t.activeOrder, guestCount } }
-                  : t
+          <OperationsViewsLazy
+            activeTab={activeTab}
+            tables={tables}
+            currency={currency}
+            dialect={dialect}
+            userRole={userRole}
+            systemSetup={systemSetup}
+            employees={employees}
+            taxPricingMode={receiptSettings.taxPricingMode}
+            serviceChargePercent={receiptSettings.serviceChargePercent ?? 0}
+            enableServiceCharge={receiptSettings.enableServiceCharge ?? false}
+            tableActionError={tableActionError}
+            onClearTableActionError={() => setTableActionError(null)}
+            onSelectTableForOrder={handleSelectTableForOrder}
+            onCloseTableTab={handleCloseTableTab}
+            onAddTable={handleAddTable}
+            onMoveOrMergeTable={handleMoveOrMergeTable}
+            onUpdateTableGuests={(tableId, guestCount) =>
+              setTables((prev) =>
+                prev.map((t) =>
+                  t.id === tableId && t.activeOrder
+                    ? { ...t, activeOrder: { ...t.activeOrder, guestCount } }
+                    : t
+                )
               )
-            )
-          }
-          drivers={drivers}
-          orders={orders}
-          deliveryCustomers={deliveryCustomers}
-          branches={branches}
-          activeBranch={activeBranch}
-          onAddBranch={handleAddBranch}
-          permissions={permissions}
-          onRequireActivatedLicense={requireActivatedLicenseForOperation}
-          onAddDriver={handleAddDriver}
-          onSettleDriver={handleSettleDriver}
-          onUpdateOrderStatus={handleUpdateDeliveryOrderStatus}
-          onReassignOrderDriver={handleReassignOrderDriver}
-          onSaveDeliveryCustomer={handleSaveDeliveryCustomer}
-          onImportDeliveryCustomers={handleImportDeliveryCustomers}
-          onStartOrderForCustomer={handleStartOrderForDeliveryCustomer}
-          kdsTickets={kdsTickets}
-          onUpdateTicketStatus={handleUpdateKdsStatus}
-        />
-
-        <ManagementViewsLazy
-          activeTab={activeTab}
-          userRole={userRole}
-          permissions={permissions}
-          systemSetup={systemSetup}
-          orders={orders}
-          products={products}
-          expenses={expenses}
-          zReports={zReports}
-          recipes={recipes}
-          auditLogs={auditLogs}
-          branches={branches}
-          currency={currency}
-          dialect={dialect}
-          cashierName={cashierName}
-          activeBranch={activeBranch}
-          receiptSettings={receiptSettings}
-          openingFloat={openingFloat}
-          cloudUser={cloudUser}
-          webSyncSession={webSyncSession}
-          webSyncConnected={webSyncConnected}
-          isOnline={isOnline}
-          isSyncingCloud={isSyncingCloud}
-          pendingOutboxCount={pendingOutboxCount}
-          liveStoreFeed={liveStoreFeed}
-          customCategories={customCategories}
-          onNavigateTab={(tab) => setActiveTab(tab)}
-          onViewOrderReceipt={(order: Order) => setReceiptOrder(order)}
-          onRequireActivatedLicense={requireActivatedLicenseForOperation}
-          onOpenShiftClosing={() => setIsShiftClosingOpen(true)}
-          onOpenQrMenuModal={(tab) => { setQrMenuModalInitialTab(tab || 'qr_menu'); setIsQrMenuModalOpen(true); }}
-          onOpenCloudModal={() => setIsCloudModalOpen(true)}
-          onSyncNow={handleTriggerManualCloudSync}
-          onSaveStoreName={(newName) => handleSaveReceiptSettings({ ...receiptSettings, cafeName: newName })}
-          onRecordAuditLog={handleAddAuditLog}
-          onUpdateProductStock={handleUpdateProductStock}
-          onAddProduct={handleAddProduct}
-          onEditProduct={handleEditProduct}
-          onBulkUpdateProducts={(updated) => handleBulkUpdateProducts(updated)}
-          onImportMenuPackage={handleImportMenuPackage}
-          onAddRecipe={handleAddRecipe}
-          onDeleteRecipe={handleDeleteRecipe}
-          onSyncRecipeCostToProduct={handleSyncRecipeCostToProduct}
-          onNavigateToPos={() => setActiveTab('pos')}
-          onTransferStockBetweenBranches={handleTransferStockBetweenBranches}
-          onAddBatchLot={handleAddManualBatchLot}
-        />
-
-        <FinanceViewsLazy
-          activeTab={activeTab}
-          userRole={userRole}
-          permissions={permissions}
-          systemSetup={systemSetup}
-          receiptSettings={receiptSettings}
-          wholesaleCustomers={wholesaleCustomers}
-          products={products}
-          currency={currency}
-          dialect={dialect}
-          onAddCustomer={handleAddWholesaleCustomer}
-          onRecordWholesaleSale={handleRecordWholesaleSale}
-          onCollectPayment={handleCollectWholesalePayment}
-          onRequireActivatedLicense={requireActivatedLicenseForOperation}
-          suppliers={suppliers}
-          onAddSupplier={handleAddSupplier}
-          onPaySupplier={handlePaySupplier}
-          onReturnSupplierPurchase={handleReturnSupplierPurchase}
-          onReturnPurchaseOrder={handleReturnPurchaseOrder}
-          onReceivePurchaseOrder={handleReceivePurchaseOrder}
-          expenses={expenses}
-          orders={orders}
-          zReports={zReports}
-          branches={branches}
-          activeBranch={activeBranch}
-          openingFloat={openingFloat}
-          onAddExpense={handleAddExpense}
-          onEditExpense={handleEditExpense}
-          onDeleteExpense={handleDeleteExpense}
-        />
-
-        <AdminViewsLazy
-          activeTab={activeTab}
-          userRole={userRole}
-          permissions={permissions}
-          systemSetup={systemSetup}
-          employees={employees}
-          currency={currency}
-          dialect={dialect}
-          onToggleAttendance={handleToggleAttendance}
-          onAddEmployee={handleAddEmployee}
-          onReplaceEmployees={(updater) => setEmployees(updater)}
-          onRequireActivatedLicense={requireActivatedLicenseForOperation}
-          onRecordPayrollExpense={(title, amount) => {
-            if (!Number.isFinite(amount) || amount <= 0) return false;
-            const nowIso = new Date().toISOString();
-            const payrollExp: Expense = {
-              id: shortId('exp-pay'),
-              title,
-              category: 'salaries',
-              amount,
-              date: nowIso.split('T')[0],
-              createdAtIso: nowIso,
-              branch: activeBranch.name,
-              paymentMethod: 'الخزينة الرئيسية',
-              vaultId: 'main_safe',
-              approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : 'مدير الفرع (' + cashierName + ')',
-            };
-            setExpenses((prev) => [payrollExp, ...prev]);
-            pushStoreExpenseRealtime({
-              user: cloudUser,
-              brandName: receiptSettings.cafeName || 'حِسبة POS',
-              businessType: systemSetup.businessType || 'restaurant_cafe',
-              expense: payrollExp,
-            }).catch(() => {});
-            handleAddAuditLog({
-              actionType: 'drawer_payout',
-              description: 'صرف رواتب ومستحقات موظفين بقيمة ' + amount.toFixed(2) + ' ج.م',
-              cashierName,
-              amountImpact: amount,
-            });
-            return true;
-          }}
-          onRecordAuditLog={handleAddAuditLog}
-          orders={orders}
-          expenses={expenses}
-          products={products}
-          recipes={recipes}
-          receiptSettings={receiptSettings}
-          zReports={zReports}
-          auditLogs={auditLogs}
-          branches={branches}
-          activeBranch={activeBranch}
-          cashierName={cashierName}
-          onDeleteInvoice={handleDeleteInvoice}
-          cloudUser={cloudUser}
-          webSyncSession={webSyncSession}
-          webSyncConnected={webSyncConnected}
-          lastCloudSyncIso={lastCloudSyncIso}
-          pendingOutboxCount={pendingOutboxCount}
-          onSyncNow={handleTriggerManualCloudSync}
-          onOpenCloudModal={() => setIsCloudModalOpen(true)}
-          onUpdatePermissions={setPermissions}
-          onUpdateAdminPin={setAdminPin}
-          onUpdateManagerPin={setManagerPin}
-          onUpdateCashierPin={setCashierPin}
-          onSaveReceiptSettings={handleSaveReceiptSettings}
-          onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
-          onUpdateSystemSetup={handleSaveSystemSetup}
-          onSelectBranch={handleSelectActiveBranch}
-          onUpdateBranches={(nextBranches) => {
-            if (!Array.isArray(nextBranches) || nextBranches.length === 0) return;
-            const sanitizedBranches = nextBranches
-              .map((br) => ({ ...br, name: (br.name || '').trim() }))
-              .filter((br) => br.name.length > 0);
-            if (sanitizedBranches.length === 0) return;
-            const renameMap = new Map<string, string>();
-            for (const nextBr of sanitizedBranches) {
-              const prevBr = branches.find((b) => b.id === nextBr.id);
-              if (prevBr && prevBr.name !== nextBr.name) renameMap.set(prevBr.name, nextBr.name);
             }
-            setBranches(sanitizedBranches);
-            try { localStorage.setItem('hesba_branches_v3', JSON.stringify(sanitizedBranches)); } catch (_e) {}
-            const matchedActive = sanitizedBranches.find((b) => b.id === activeBranch.id);
-            if (matchedActive) setActiveBranch(matchedActive);
-            if (renameMap.size > 0) {
-              setOrders((prev) => prev.map((o) => (o.branch && renameMap.has(o.branch) ? { ...o, branch: renameMap.get(o.branch)! } : o)));
-              setExpenses((prev) => prev.map((ex) => (ex.branch && renameMap.has(ex.branch) ? { ...ex, branch: renameMap.get(ex.branch)! } : ex)));
-              setZReports((prev) => prev.map((z) => (z.branch && renameMap.has(z.branch) ? { ...z, branch: renameMap.get(z.branch)! } : z)));
-              setKdsTickets((prev) => prev.map((tk) => (tk.branch && renameMap.has(tk.branch) ? { ...tk, branch: renameMap.get(tk.branch)! } : tk)));
-            }
-          }}
-          licenseState={licenseState}
-          adminPin={adminPin}
-          managerPin={managerPin}
-          cashierPin={cashierPin}
-          onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
-          onOpenSaasPortal={() => setIsSaasPortalOpen(true)}
-        />
-                </Suspense>
-      </main>
+            drivers={drivers}
+            orders={orders}
+            deliveryCustomers={deliveryCustomers}
+            branches={branches}
+            activeBranch={activeBranch}
+            onAddBranch={handleAddBranch}
+            permissions={permissions}
+            onRequireActivatedLicense={requireActivatedLicenseForOperation}
+            onAddDriver={handleAddDriver}
+            onSettleDriver={handleSettleDriver}
+            onUpdateOrderStatus={handleUpdateDeliveryOrderStatus}
+            onReassignOrderDriver={handleReassignOrderDriver}
+            onSaveDeliveryCustomer={handleSaveDeliveryCustomer}
+            onImportDeliveryCustomers={handleImportDeliveryCustomers}
+            onStartOrderForCustomer={handleStartOrderForDeliveryCustomer}
+            kdsTickets={kdsTickets}
+            onUpdateTicketStatus={handleUpdateKdsStatus}
+          />
+
+          <ManagementViewsLazy
+            activeTab={activeTab}
+            userRole={userRole}
+            permissions={permissions}
+            systemSetup={systemSetup}
+            orders={orders}
+            products={products}
+            expenses={expenses}
+            zReports={zReports}
+            recipes={recipes}
+            auditLogs={auditLogs}
+            branches={branches}
+            currency={currency}
+            dialect={dialect}
+            cashierName={cashierName}
+            activeBranch={activeBranch}
+            receiptSettings={receiptSettings}
+            openingFloat={openingFloat}
+            cloudUser={cloudUser}
+            webSyncSession={webSyncSession}
+            webSyncConnected={webSyncConnected}
+            isOnline={isOnline}
+            isSyncingCloud={isSyncingCloud}
+            pendingOutboxCount={pendingOutboxCount}
+            liveStoreFeed={liveStoreFeed}
+            customCategories={customCategories}
+            onNavigateTab={(tab) => setActiveTab(tab)}
+            onViewOrderReceipt={(order: Order) => setReceiptOrder(order)}
+            onRequireActivatedLicense={requireActivatedLicenseForOperation}
+            onOpenShiftClosing={() => setIsShiftClosingOpen(true)}
+            onOpenQrMenuModal={(tab) => { setQrMenuModalInitialTab(tab || 'qr_menu'); setIsQrMenuModalOpen(true); }}
+            onOpenCloudModal={() => setIsCloudModalOpen(true)}
+            onSyncNow={handleTriggerManualCloudSync}
+            onSaveStoreName={(newName) => handleSaveReceiptSettings({ ...receiptSettings, cafeName: newName })}
+            onRecordAuditLog={handleAddAuditLog}
+            onUpdateProductStock={handleUpdateProductStock}
+            onAddProduct={handleAddProduct}
+            onEditProduct={handleEditProduct}
+            onBulkUpdateProducts={(updated) => handleBulkUpdateProducts(updated)}
+            onImportMenuPackage={handleImportMenuPackage}
+            onAddRecipe={handleAddRecipe}
+            onDeleteRecipe={handleDeleteRecipe}
+            onSyncRecipeCostToProduct={handleSyncRecipeCostToProduct}
+            onNavigateToPos={() => setActiveTab('pos')}
+            onTransferStockBetweenBranches={handleTransferStockBetweenBranches}
+            onAddBatchLot={handleAddManualBatchLot}
+          />
+
+          <FinanceViewsLazy
+            activeTab={activeTab}
+            userRole={userRole}
+            permissions={permissions}
+            systemSetup={systemSetup}
+            receiptSettings={receiptSettings}
+            wholesaleCustomers={wholesaleCustomers}
+            products={products}
+            currency={currency}
+            dialect={dialect}
+            onAddCustomer={handleAddWholesaleCustomer}
+            onRecordWholesaleSale={handleRecordWholesaleSale}
+            onCollectPayment={handleCollectWholesalePayment}
+            onRequireActivatedLicense={requireActivatedLicenseForOperation}
+            suppliers={suppliers}
+            onAddSupplier={handleAddSupplier}
+            onPaySupplier={handlePaySupplier}
+            onReturnSupplierPurchase={handleReturnSupplierPurchase}
+            onReturnPurchaseOrder={handleReturnPurchaseOrder}
+            onReceivePurchaseOrder={handleReceivePurchaseOrder}
+            expenses={expenses}
+            orders={orders}
+            zReports={zReports}
+            branches={branches}
+            activeBranch={activeBranch}
+            openingFloat={openingFloat}
+            onAddExpense={handleAddExpense}
+            onEditExpense={handleEditExpense}
+            onDeleteExpense={handleDeleteExpense}
+          />
+
+          <AdminViewsLazy
+            activeTab={activeTab}
+            userRole={userRole}
+            permissions={permissions}
+            systemSetup={systemSetup}
+            employees={employees}
+            currency={currency}
+            dialect={dialect}
+            onToggleAttendance={handleToggleAttendance}
+            onAddEmployee={handleAddEmployee}
+            onReplaceEmployees={(updater) => setEmployees(updater)}
+            onRequireActivatedLicense={requireActivatedLicenseForOperation}
+            onRecordPayrollExpense={(title, amount) => {
+              if (!Number.isFinite(amount) || amount <= 0) return false;
+              const nowIso = new Date().toISOString();
+              const payrollExp: Expense = {
+                id: shortId('exp-pay'),
+                title,
+                category: 'salaries',
+                amount,
+                date: nowIso.split('T')[0],
+                createdAtIso: nowIso,
+                branch: activeBranch.name,
+                paymentMethod: 'الخزينة الرئيسية',
+                vaultId: 'main_safe',
+                approvedBy: userRole === 'admin' ? 'الأونر (المدير العام)' : 'مدير الفرع (' + cashierName + ')',
+              };
+              setExpenses((prev) => [payrollExp, ...prev]);
+              pushStoreExpenseRealtime({
+                user: cloudUser,
+                brandName: receiptSettings.cafeName || 'حِسبة POS',
+                businessType: systemSetup.businessType || 'restaurant_cafe',
+                expense: payrollExp,
+              }).catch(() => {});
+              handleAddAuditLog({
+                actionType: 'drawer_payout',
+                description: 'صرف رواتب ومستحقات موظفين بقيمة ' + amount.toFixed(2) + ' ج.م',
+                cashierName,
+                amountImpact: amount,
+              });
+              return true;
+            }}
+            onRecordAuditLog={handleAddAuditLog}
+            orders={orders}
+            expenses={expenses}
+            products={products}
+            recipes={recipes}
+            receiptSettings={receiptSettings}
+            zReports={zReports}
+            auditLogs={auditLogs}
+            branches={branches}
+            activeBranch={activeBranch}
+            cashierName={cashierName}
+            onDeleteInvoice={handleDeleteInvoice}
+            cloudUser={cloudUser}
+            webSyncSession={webSyncSession}
+            webSyncConnected={webSyncConnected}
+            lastCloudSyncIso={lastCloudSyncIso}
+            pendingOutboxCount={pendingOutboxCount}
+            onSyncNow={handleTriggerManualCloudSync}
+            onOpenCloudModal={() => setIsCloudModalOpen(true)}
+            onUpdatePermissions={setPermissions}
+            onUpdateAdminPin={setAdminPin}
+            onUpdateManagerPin={setManagerPin}
+            onUpdateCashierPin={setCashierPin}
+            onSaveReceiptSettings={handleSaveReceiptSettings}
+            onOpenReceiptSettings={() => setIsReceiptSettingsOpen(true)}
+            onUpdateSystemSetup={handleSaveSystemSetup}
+            onSelectBranch={handleSelectActiveBranch}
+            onUpdateBranches={(nextBranches) => {
+              if (!Array.isArray(nextBranches) || nextBranches.length === 0) return;
+              const sanitizedBranches = nextBranches
+                .map((br) => ({ ...br, name: (br.name || '').trim() }))
+                .filter((br) => br.name.length > 0);
+              if (sanitizedBranches.length === 0) return;
+              const renameMap = new Map<string, string>();
+              for (const nextBr of sanitizedBranches) {
+                const prevBr = branches.find((b) => b.id === nextBr.id);
+                if (prevBr && prevBr.name !== nextBr.name) renameMap.set(prevBr.name, nextBr.name);
+              }
+              setBranches(sanitizedBranches);
+              try { localStorage.setItem('hesba_branches_v3', JSON.stringify(sanitizedBranches)); } catch (_e) {}
+              const matchedActive = sanitizedBranches.find((b) => b.id === activeBranch.id);
+              if (matchedActive) setActiveBranch(matchedActive);
+              if (renameMap.size > 0) {
+                setOrders((prev) => prev.map((o) => (o.branch && renameMap.has(o.branch) ? { ...o, branch: renameMap.get(o.branch)! } : o)));
+                setExpenses((prev) => prev.map((ex) => (ex.branch && renameMap.has(ex.branch) ? { ...ex, branch: renameMap.get(ex.branch)! } : ex)));
+                setZReports((prev) => prev.map((z) => (z.branch && renameMap.has(z.branch) ? { ...z, branch: renameMap.get(z.branch)! } : z)));
+                setKdsTickets((prev) => prev.map((tk) => (tk.branch && renameMap.has(tk.branch) ? { ...tk, branch: renameMap.get(tk.branch)! } : tk)));
+              }
+            }}
+            licenseState={licenseState}
+            adminPin={adminPin}
+            managerPin={managerPin}
+            cashierPin={cashierPin}
+            onOpenLicenseModal={() => setIsLicenseModalOpen(true)}
+            onOpenSaasPortal={() => setIsSaasPortalOpen(true)}
+          />
+                  </Suspense>
+        </main>
+          );
+          if (!(useManagementSidebar && useNewUiShell)) return viewport;
+          return (
+            <AppShell
+              storeName={receiptSettings.cafeName || 'Hesb POS'}
+              userName={cashierName}
+              activeTab={resolvedNavTab}
+              onNavigate={(tab) => handleNavTabSelect(tab as ActiveTab)}
+              isDark={colorMode === 'dark'}
+              onToggleDark={() => setColorMode(colorMode === 'dark' ? 'light' : 'dark')}
+              isOnline={isOnline}
+              items={appShellItems}
+              footerActionLabel="إغلاق الوردية"
+              onFooterAction={() => {
+                if (!requireActivatedLicenseForOperation()) return;
+                setIsShiftClosingOpen(true);
+              }}
+            >
+              <div className="flex min-h-0 flex-1 flex-col">{viewport}</div>
+            </AppShell>
+          );
+        })()}
+        {useManagementSidebar && !useNewUiShell ? (
+          <button type="button" onClick={() => handleToggleUiShell(true)} className="fixed bottom-24 md:bottom-4 start-4 z-50 h-11 rounded-full border bg-card px-4 text-xs font-bold shadow-sm">تجربة التنقل الجديد</button>
+        ) : null}
+        {useManagementSidebar && useNewUiShell ? (
+          <button type="button" onClick={() => handleToggleUiShell(false)} className="fixed bottom-24 md:bottom-4 start-4 z-50 h-11 rounded-full border bg-card px-4 text-xs font-bold shadow-sm">رجوع للتنقل القديم</button>
+        ) : null}
       </div>
 
       {/* Thermal Receipt Modal */}
