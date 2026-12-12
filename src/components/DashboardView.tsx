@@ -737,7 +737,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   {draftStoreName.trim() || storeName || branchName}
                 </span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-[var(--md-sys-color-on-primary-container)] font-bold text-[11px]">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#22D3EE]/15 border border-[#22D3EE]/30 text-[#A5F3FC] font-bold text-[11px]">
                   {branchScope === 'all_branches' ? `كل الفروع (${branches.length || 1})` : branchName}
                 </span>
                 <span aria-hidden="true" className="text-slate-600">·</span>
@@ -829,7 +829,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   className="inline-flex items-center gap-1.5 rounded-full bg-[#1B1E22] border border-white/15 hover:bg-[#2B2F34] px-3.5 py-2.5 text-xs font-bold text-slate-200 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   title="إرسال ملخص الوردية لواتساب المالك"
                 >
-                  <MessageCircle className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)]" />
+                  <MessageCircle className="h-4 w-4 text-[#22D3EE]" />
                   <span className="hidden sm:inline">واتساب المالك</span>
                 </button>
               )}
@@ -841,7 +841,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="space-y-1">
               <div className="flex items-center justify-between text-xs font-semibold text-slate-400">
                 <span>مبيعات اليوم</span>
-                <Coins className="h-4 w-4 text-[var(--md-sys-color-on-primary-container)] shrink-0" />
+                <Coins className="h-4 w-4 text-[#22D3EE] shrink-0" />
               </div>
               <div className="text-2xl sm:text-3xl font-extrabold font-mono text-white tabular-nums tracking-tight">
                 {formatCurrency(todayRevenue, currency, dialect)}

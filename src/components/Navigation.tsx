@@ -27,6 +27,7 @@ import {
 } from '../types';
 import { normalizeLang } from '../utils/i18n';
 import { getVisibleTabsForRole } from '../utils/tabVisibility';
+import { getSectorManifest } from '../sectors/manifests';
 import { RealTableIcon } from './DiningTableGraphic';
 import { ModalShell } from './ui/SaasPrimitives';
 
@@ -89,80 +90,26 @@ export const Navigation: React.FC<NavigationProps> = ({
     }
   }, [isSidebarCollapsed]);
 
-  const hasKitchenKds =
-    businessType === 'restaurant_cafe' ||
-    businessType === 'cafe_only' ||
-    businessType === 'patisserie_sweets' ||
-    businessType === 'coffee_mill_only' ||
-    businessType === 'both';
-
+  const manifest = getSectorManifest(businessType);
   const showKds =
-    hasKitchenKds &&
+    manifest.capabilities.hasKds &&
     (kitchenWorkflow === 'printer_plus_kds' ||
       kitchenWorkflow === 'hybrid_printers_kds');
 
-  const showTables =
-    businessType === 'restaurant_cafe' ||
-    businessType === 'cafe_only' ||
-    businessType === 'both';
+  const showTables = manifest.capabilities.hasTables;
   const isEn = normalizeLang(dialect) === 'en';
 
   const kdsLabel = isEn
-    ? 'Kitchen Screen'
-    : businessType === 'cafe_only'
-    ? 'شاشة البار'
-    : businessType === 'patisserie_sweets'
-    ? 'شاشة المعمل والتورت'
-    : businessType === 'coffee_mill_only'
-    ? 'شاشة الفرن والبيكري'
-    : 'شاشة المطبخ';
+    ? manifest.capabilities.kdsLabelEn || 'Kitchen Screen'
+    : manifest.capabilities.kdsLabelAr || 'شاشة المطبخ';
 
-  const showDelivery =
-    businessType !== 'gym_fitness' &&
-    businessType !== 'beauty_salon';
+  const showDelivery = manifest.capabilities.hasDelivery;
 
-  const posLabel = isEn
-    ? 'Point of Sale'
-    : businessType === 'gym_fitness'
-    ? 'نقطة البيع والاشتراكات'
-    : businessType === 'general_commercial'
-    ? 'كاشير التجزئة العامة'
-    : businessType === 'patisserie_sweets'
-    ? 'كاشير الحلواني والتوزين'
-    : businessType === 'perfumery'
-    ? 'الكاشير ومعمل التركيب'
-    : businessType === 'produce_market'
-    ? 'كاشير الخضار والميزان'
-    : businessType === 'beauty_salon'
-    ? 'كاشير الكوافير والمواعيد'
-    : 'نقطة البيع';
+  const posLabel = isEn ? manifest.labels.posTabEn : manifest.labels.posTabAr;
 
-  const deliveryLabel = isEn
-    ? 'Delivery Orders'
-    : businessType === 'electrical_hardware' ||
-      businessType === 'bookstore_stationary' ||
-      businessType === 'perfumery' ||
-      businessType === 'retail_fashion'
-    ? 'الشحن والتوصيل'
-    : businessType === 'patisserie_sweets'
-    ? 'توصيل التورت والطلبات'
-    : businessType === 'produce_market'
-    ? 'توصيل الخضار للمنازل'
-    : 'طلبات التوصيل';
+  const deliveryLabel = isEn ? manifest.labels.deliveryTabEn : manifest.labels.deliveryTabAr;
 
-  const inventoryLabel = isEn
-    ? 'Inventory & Stock'
-    : businessType === 'gym_fitness'
-    ? 'الباقات والمخزون'
-    : businessType === 'patisserie_sweets'
-    ? 'الأصناف والصواني والمخزون'
-    : businessType === 'perfumery'
-    ? 'الزيوت والزجاجات والمخزون'
-    : businessType === 'produce_market'
-    ? 'بورصة الخضار والأقفاص'
-    : businessType === 'beauty_salon'
-    ? 'الباقات ومنتجات العناية'
-    : 'الأصناف والمخزون';
+  const inventoryLabel = isEn ? manifest.labels.inventoryTabEn : manifest.labels.inventoryTabAr;
 
   const suppliersLabel = isEn ? 'Suppliers' : 'الموردين والمشتريات';
   const wholesaleLabel = isEn ? 'Wholesale & Credit' : 'العملاء والآجل';

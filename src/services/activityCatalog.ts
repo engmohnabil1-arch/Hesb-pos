@@ -19,6 +19,7 @@ import {
   isDemoTransactionsClearedFor,
   resolveStorageSuffix,
 } from './resetService';
+import { getPinnedBuildSectorId } from '../sectors/manifests';
 
 export const getBaseCatalogForMode = (
   mode: BusinessActivityMode,
@@ -231,9 +232,14 @@ export const isValidActivityMode = (val: unknown): val is BusinessActivityMode =
   val === 'perfumery' ||
   val === 'produce_market' ||
   val === 'beauty_salon' ||
+  val === 'general_commercial' ||
   val === 'restaurant_cafe';
 
 export const resolveBootActivityMode = (): BusinessActivityMode => {
+  const pinnedBuildSector = getPinnedBuildSectorId();
+  if (pinnedBuildSector) {
+    return pinnedBuildSector;
+  }
   try {
     // 1. Explicit URL query parameter (?activity=...) from PWA / Direct Link launcher
     const params = new URLSearchParams(window.location.search);

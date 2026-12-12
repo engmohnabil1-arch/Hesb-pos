@@ -184,8 +184,16 @@ export function getCartItemLineKey(cartItem: CartItem): string {
     .map((modifier) => `${modifier.groupName}:${modifier.optionName}`)
     .sort()
     .join('|');
-  if (!variantPart && !modifierPart) return cartItem.product.id;
-  return `${cartItem.product.id}__${variantPart}__${modifierPart}`;
+  const attrPart = [
+    cartItem.selectedSize || '',
+    cartItem.selectedColor || '',
+    cartItem.notes || '',
+    typeof cartItem.appliedUnitPrice === 'number' ? String(cartItem.appliedUnitPrice) : '',
+  ]
+    .filter(Boolean)
+    .join('|');
+  if (!variantPart && !modifierPart && !attrPart) return cartItem.product.id;
+  return `${cartItem.product.id}__${variantPart}__${modifierPart}__${attrPart}`;
 }
 
 export function getCartItemDisplayTitle(cartItem: CartItem): string {

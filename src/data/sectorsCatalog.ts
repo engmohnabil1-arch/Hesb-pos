@@ -1,4 +1,5 @@
 import { BusinessActivityMode } from '../types';
+import { getPinnedBuildSectorId, SECTOR_MANIFESTS } from '../sectors/manifests';
 
 export interface SectorCatalogItem {
   id: BusinessActivityMode;
@@ -16,21 +17,22 @@ export type CategorySlug =
   | 'pastries'
   | 'gear';
 
-export const ALL_12_SECTORS_CATALOG: SectorCatalogItem[] = [
-  { id: 'restaurant_cafe', code: 'RST', labelAr: 'مطعم ومشويات', emoji: '🔥', hasKds: true, kdsLabelAr: 'شاشة المطبخ' },
-  { id: 'cafe_only', code: 'CAF', labelAr: 'كافيه ومحمصة بن', emoji: '☕', hasKds: true, kdsLabelAr: 'شاشة البار والتحضير' },
-  { id: 'patisserie_sweets', code: 'SWT', labelAr: 'حلواني وباتيسري وتورت', emoji: '🎂', hasKds: true, kdsLabelAr: 'شاشة المعمل والحلواني' },
-  { id: 'coffee_mill_only', code: 'MIL', labelAr: 'مخبوزات وبيكري وفرن', emoji: '🥖', hasKds: true, kdsLabelAr: 'شاشة الفرن والبيكري' },
-  { id: 'supermarket', code: 'MKT', labelAr: 'سوبر ماركت وبقالة', emoji: '🛒', hasKds: false },
-  { id: 'retail_fashion', code: 'FAS', labelAr: 'ملابس وأزياء', emoji: '👗', hasKds: false },
-  { id: 'gym_fitness', code: 'GYM', labelAr: 'جيم ونادي صحي', emoji: '💪', hasKds: false },
-  { id: 'electrical_hardware', code: 'ELC', labelAr: 'أدوات كهربائية وعدد', emoji: '🔧', hasKds: false },
-  { id: 'bookstore_stationary', code: 'BKS', labelAr: 'مكتبة ومركز تصوير', emoji: '📚', hasKds: false },
-  { id: 'perfumery', code: 'PRF', labelAr: 'برفانات وعطور تركيب', emoji: '🌸', hasKds: false },
-  { id: 'produce_market', code: 'VEG', labelAr: 'محل خضار وفاكهة', emoji: '🥬', hasKds: false },
-  { id: 'beauty_salon', code: 'SLN', labelAr: 'صالون حلاقة وبيوتي سنتر', emoji: '✂️', hasKds: false },
-  { id: 'general_commercial', code: 'GCM', labelAr: 'تجاري عام وتجزئة', emoji: '🏪', hasKds: false },
-];
+export const ALL_12_SECTORS_CATALOG: SectorCatalogItem[] = Object.values(SECTOR_MANIFESTS).map(
+  (manifest) => ({
+    id: manifest.id,
+    code: manifest.code,
+    labelAr: manifest.labels.ar,
+    emoji: manifest.emoji,
+    hasKds: manifest.capabilities.hasKds,
+    ...(manifest.capabilities.kdsLabelAr ? { kdsLabelAr: manifest.capabilities.kdsLabelAr } : {}),
+  })
+);
+
+export function getActiveSectorsCatalog(): SectorCatalogItem[] {
+  const pinned = getPinnedBuildSectorId();
+  if (!pinned) return ALL_12_SECTORS_CATALOG;
+  return ALL_12_SECTORS_CATALOG.filter((s) => s.id === pinned);
+}
 
 export function getSectorCategoryLabels(
   businessType: BusinessActivityMode = 'restaurant_cafe',

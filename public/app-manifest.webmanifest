@@ -9,8 +9,8 @@
   "orientation": "any",
   "dir": "rtl",
   "lang": "ar",
-  "theme_color": "#050C0A",
-  "background_color": "#F4F7F6",
+  "theme_color": "#0082DF",
+  "background_color": "#0B1118",
   "icons": [
     {
       "src": "/pwa-192x192.png",

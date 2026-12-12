@@ -83,7 +83,6 @@ import {
 import { resolveResolvedCategories } from '../utils/menuCatalogPackage';
 import { normalizeLang } from '../utils/i18n';
 import { formatCurrency, formatWhatsappPhoneIntl } from '../utils/formatters';
-import { ProductGrid } from './pos/ProductGrid';
 import type { HeldCartOrder, PosViewProps } from './pos/posViewTypes';
 import { usePosFinalize } from './pos/usePosFinalize';
 import { usePosSplitPayment } from './pos/usePosSplitPayment';
@@ -101,12 +100,12 @@ const HeldOrdersModalLazy = React.lazy(() => import('./pos/CashierToolsModals').
 const SectorHubPanelLazy = React.lazy(() => import('./pos/SectorHubPanel').then((m) => ({ default: m.SectorHubPanel })));
 const SalonStylistStripLazy = React.lazy(() => import('./pos/SectorHubPanel').then((m) => ({ default: m.SalonStylistStrip })));
 const PartialRefundModalLazy = React.lazy(() => import('./pos/PartialRefundModal').then((m) => ({ default: m.PartialRefundModal })));
-import { Cart } from './pos/Cart';
-import { ProductTileGrid } from './pos/screens/ProductTileGrid';
 import { CartPanel } from './pos/screens/CartPanel';
 import { TotalsPanel } from './pos/screens/TotalsPanel';
 import { PosActionBar } from './pos/screens/PosActionBar';
-import { Payment } from './pos/Payment';
+import { getSectorManifest } from '../sectors/manifests';
+import { SectorPosWorkspaceRouter } from '../sectors/SectorPosWorkspaceRouter';
+import { useDeviceLayoutProfile } from '../hooks/useDeviceLayoutProfile';
 import {
   createBarcodeIndex,
   findProductByBarcodeOrSku,
@@ -237,6 +236,15 @@ export const PosView: React.FC<PosViewProps> = ({
   onApplyInstantExchangeStock,
 }) => {
   const isEn = normalizeLang(dialect) === 'en';
+  const sectorManifest = getSectorManifest(businessType);
+  const {
+    profile: deviceLayoutProfile,
+    effectiveDensity,
+    isTouchLayout,
+    isPortraitCompact,
+    densityPreference,
+    setDensityPreference,
+  } = useDeviceLayoutProfile();
   const [isLocalXReportOpen, setIsLocalXReportOpen] = useState(false);
   const getOfflineFallbackImage = (): string => {
     if (businessType === 'cafe_only' || businessType === 'coffee_mill_only') return cafeShowcaseImg;
@@ -929,8 +937,15 @@ export const PosView: React.FC<PosViewProps> = ({
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [editingPosProduct, setEditingPosProduct] = useState<Product | null>(null);
 
-  // Order Type Mode: Takeaway vs Dine-in vs Delivery
-  const [orderType, setOrderType] = useState<OrderType>('takeaway');
+  // Order Type Mode driven by SectorManifest capabilities
+  const [orderType, setOrderType] = useState<OrderType>(
+    () => sectorManifest.capabilities.defaultOrderType
+  );
+  useEffect(() => {
+    if (!sectorManifest.capabilities.allowedOrderTypes.includes(orderType)) {
+      setOrderType(sectorManifest.capabilities.defaultOrderType);
+    }
+  }, [businessType, orderType, sectorManifest]);
 
   // Dine-in states
   const [selectedTableId, setSelectedTableId] = useState<string>(tables[0]?.id || '');
@@ -1232,7 +1247,14 @@ export const PosView: React.FC<PosViewProps> = ({
   const addToCart = (
     product: Product,
     customQty: number = 1,
-    options?: { variant?: ProductVariant; modifiers?: CartItemSelectedModifier[] }
+    options?: {
+      variant?: ProductVariant;
+      modifiers?: CartItemSelectedModifier[];
+      selectedSize?: string;
+      selectedColor?: string;
+      notes?: string;
+      appliedUnitPrice?: number;
+    }
   ) => {
     if (product.stock <= 0) return;
     try {
@@ -1244,6 +1266,10 @@ export const PosView: React.FC<PosViewProps> = ({
         modifiers: options?.modifiers,
         businessType,
         activeSalonStylist,
+        selectedSize: options?.selectedSize,
+        selectedColor: options?.selectedColor,
+        notes: options?.notes,
+        appliedUnitPrice: options?.appliedUnitPrice,
       })
     );
   };
@@ -1255,6 +1281,20 @@ export const PosView: React.FC<PosViewProps> = ({
       return;
     }
     addToCart(product, customQty);
+  };
+
+  const handleAddProductWithOptions = (
+    product: Product,
+    customQty: number = 1,
+    options?: {
+      selectedSize?: string;
+      selectedColor?: string;
+      notes?: string;
+      appliedUnitPrice?: number;
+    }
+  ) => {
+    if (product.stock <= 0) return;
+    addToCart(product, customQty, options);
   };
 
   // Quick custom item (patisserie/gym/... hubs): builds a throwaway product
@@ -1884,27 +1924,10 @@ export const PosView: React.FC<PosViewProps> = ({
   });
 
   const searchBarPlaceholder = isEn
-    ? 'Search product, SKU, or scan barcode directly (F1)...'
-    : businessType === 'gym_fitness'
-    ? 'ابحث باسم الاشتراك أو المكمل الغذائي أو امسح الباركود (F1)...'
-    : businessType === 'electrical_hardware'
-    ? 'ابحث باسم الكابل أو الإضاءة أو الكود أو امسح الباركود (F1)...'
-    : businessType === 'bookstore_stationary'
-    ? 'ابحث باسم الكتاب أو الأدوات أو امسح الباركود (F1)...'
-    : businessType === 'perfumery'
-    ? 'ابحث باسم العطر أو الزيت أو كود التركيبة أو امسح الباركود (F1)...'
-    : businessType === 'produce_market'
-    ? 'ابحث باسم الخضار أو الفاكهة أو امسح باركود الميزان (F1)...'
-    : businessType === 'patisserie_sweets'
-    ? 'ابحث باسم الحلوى أو التورتة أو امسح باركود الميزان (F1)...'
-    : businessType === 'beauty_salon'
-    ? 'ابحث باسم الجلسة أو الباقة...'
-    : 'ابحث بالاسم أو الكود أو امسح الباركود مباشرة بجهاز السكانر (F1)...';
+    ? sectorManifest.labels.searchPlaceholderEn
+    : sectorManifest.labels.searchPlaceholderAr;
 
   const hasSpecialSectorHub =
-    businessType === 'patisserie_sweets' ||
-    businessType === 'gym_fitness' ||
-    businessType === 'electrical_hardware' ||
     businessType === 'bookstore_stationary' ||
     businessType === 'perfumery' ||
     businessType === 'general_commercial';
@@ -1927,18 +1950,18 @@ export const PosView: React.FC<PosViewProps> = ({
     }
   };
 
-  // SECURITY (audit T5-wiring): زر تبديل واجهة الكاشير الجديدة اختيارية فقط
-  // والافتراضي «الحالية». الشاشات الجديدة تمرّر فقط:
-  // categories=allCategories، وisOutOfStock بنفس قاعدة ProductGrid الحالية
-  // (stock<=0 أو 86)، وonActivateProduct=handleProductTileActivate نفسه،
-  // والسلة بنفس updateQuantity/removeFromCart، والإجماليات من cartFinancials
-  // الحالية (subtotal/discountAmount/taxAmount/deliveryAmount/total)،
-  // والدفع بنفس handleFastCash/handleFastCard/handleCheckout.
-  // لا حساب ولا طباعة جديدة هنا — finalizeOrderCreation الحالي هو المنفذ.
-  // SECURITY (audit UI-finalize2): الواجهة الجديدة للكاشير دائمًا — لا قراءة من التخزين.
-  // القيمة القديمة المخزنة (hisba_ui_pos_v2=0) كانت تحبس من جرّب القديم على القديم بلا رجعة بعد إزالة الزرار.
-  const [useNewPosUi] = useState<boolean>(true);
-  // SECURITY (audit UI-finalize): التبديل الصامت فقط — لا زر ظاهر. القيمة تُقرأ من localStorage عند أول تحميل فقط.
+  const cartNoteQuickTags = React.useMemo(() => {
+    if (businessType === 'electrical_hardware') {
+      return ['قص حسب الطلب', 'ضمان ساري', 'مقاول'];
+    }
+    if (businessType === 'patisserie_sweets') {
+      return ['بدون مكسرات', 'كتابة اسم', 'علبة هدية', 'تغليف VIP'];
+    }
+    if (businessType === 'gym_fitness') {
+      return ['اشتراك جديد', 'تجديد', 'تدريب خاص'];
+    }
+    return ['بدون سكر', 'سكر زيادة', 'ثلج', 'حار'];
+  }, [businessType]);
 
   // SECURITY (audit POS-favorites): منتجات مفضلة الكاشير من القايمة الحالية (ids فقط — بلا بيانات مخترعة).
   const favoriteProducts = React.useMemo(
@@ -1978,42 +2001,48 @@ export const PosView: React.FC<PosViewProps> = ({
   }, [orders]);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 min-w-0 gap-2 overflow-hidden">
-      {/* Mobile-Only Segmented Top Switcher (Catalog vs Cart) */}
-      <div className="md:hidden shrink-0 md3-segmented w-full">
-        <button
-          type="button"
-          onClick={() => setMobilePosTab('catalog')}
-          className={`flex-1 h-9 ${mobilePosTab === 'catalog' ? 'is-active' : ''}`}
-        >
-          <LayoutGrid className="h-4 w-4" />
-          <span>{isEn ? 'Products & Menu' : 'قائمة المنتجات'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMobilePosTab('cart')}
-          className={`flex-1 h-9 ${mobilePosTab === 'cart' ? 'is-active' : ''}`}
-        >
-          <ShoppingCart className="h-4 w-4" />
-          <span>{isEn ? 'Order Cart' : 'سلة البيع'}</span>
-          {cart.length > 0 && (() => {
-            const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
-            return (
-              <span
-                key={cartCount}
-                className="rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums animate-hesba-pop"
-              >
-                {cartCount}
-              </span>
-            );
-          })()}
-        </button>
-      </div>
+    <div
+      data-pos-density={effectiveDensity}
+      data-device-profile={deviceLayoutProfile}
+      className="flex flex-col flex-1 min-h-0 min-w-0 gap-2 overflow-hidden"
+    >
+      {/* Portrait Tablet & Mobile Segmented Top Switcher (Catalog vs Cart) */}
+      {isPortraitCompact && (
+        <div className="shrink-0 md3-segmented w-full">
+          <button
+            type="button"
+            onClick={() => setMobilePosTab('catalog')}
+            className={`pos-touch-target-sm flex-1 h-11 ${mobilePosTab === 'catalog' ? 'is-active' : ''}`}
+          >
+            <LayoutGrid className="h-4 w-4" />
+            <span>{isEn ? 'Workspace & Catalog' : 'مساحة البيع والأصناف'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMobilePosTab('cart')}
+            className={`pos-touch-target-sm flex-1 h-11 ${mobilePosTab === 'cart' ? 'is-active' : ''}`}
+          >
+            <ShoppingCart className="h-4 w-4" />
+            <span>{isEn ? 'Order Cart' : 'الفاتورة والتحصيل'}</span>
+            {cart.length > 0 && (() => {
+              const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
+              return (
+                <span
+                  key={cartCount}
+                  className="rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums animate-hesba-pop"
+                >
+                  {cartCount}
+                </span>
+              );
+            })()}
+          </button>
+        </div>
+      )}
 
       {/* TOP FULL-WIDTH M3 SEARCH & QUICK COMMAND BAR */}
       <div
         className={`shrink-0 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-1.5 space-y-1.5 shadow-2xs ${
-          mobilePosTab === 'cart' ? 'hidden md:block' : ''
+          isPortraitCompact && mobilePosTab === 'cart' ? 'hidden' : ''
         }`}
       >
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-1.5">
@@ -2026,14 +2055,14 @@ export const PosView: React.FC<PosViewProps> = ({
               onChange={(event) => setSearchQuery(event.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder={searchBarPlaceholder}
-              className="w-full h-8 sm:h-9 rounded-lg pr-8 pl-28 text-xs font-bold focus:outline-none"
+              className="pos-touch-target-sm w-full h-8 sm:h-9 rounded-lg pr-8 pl-28 text-xs font-bold focus:outline-none"
             />
             <div className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="h-6.5 w-6.5 rounded-md flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-error)] dark:hover:text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error-container)]/50 cursor-pointer"
+                  className="h-7 w-7 rounded-md flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-error)] dark:hover:text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error-container)]/50 cursor-pointer"
                   aria-label="مسح البحث"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -2044,7 +2073,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="button"
                   onClick={onOpenBarcodeScanner}
                   title={isEn ? 'Scan barcode or scale item' : 'مسح باركود الصنف أو الميزان'}
-                  className="h-6.5 sm:h-7 px-2.5 rounded-md bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[11px] font-bold text-[var(--md-sys-color-on-primary)] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-7 sm:h-8 px-2.5 rounded-md bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[11px] font-bold text-[var(--md-sys-color-on-primary)] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <Scan className="h-3.5 w-3.5" />
                   <span>{isEn ? 'Barcode' : 'باركود'}</span>
@@ -2054,6 +2083,35 @@ export const PosView: React.FC<PosViewProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-1 shrink-0 max-w-full">
+            <button
+              type="button"
+              onClick={() => {
+                const nextDensity =
+                  densityPreference === 'auto'
+                    ? isTouchLayout
+                      ? 'compact'
+                      : 'touch'
+                    : densityPreference === 'touch'
+                    ? 'compact'
+                    : 'auto';
+                setDensityPreference(nextDensity);
+              }}
+              className="h-8 sm:h-9 px-2.5 rounded-lg border text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1 bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]"
+              title="تبديل مقاس أزرار الشاشة (تاتش / مضغوط / تلقائي)"
+            >
+              <Monitor className="h-3.5 w-3.5 shrink-0 text-[var(--md-sys-color-primary)]" />
+              <span>
+                {densityPreference === 'auto'
+                  ? isTouchLayout
+                    ? 'تاتش (تلقائي)'
+                    : 'مضغوط (تلقائي)'
+                  : densityPreference === 'touch'
+                  ? 'وضع التاتش'
+                  : 'الوضع المضغوط'}
+              </span>
+            </button>
+
+            {sectorManifest.capabilities.hasQrSelfOrder && (
             <button
               type="button"
               onClick={() => setIsQrOrdersModalOpen(true)}
@@ -2069,6 +2127,7 @@ export const PosView: React.FC<PosViewProps> = ({
                 {isEn ? `QR Orders (${activeQrQueue.length})` : `طلبات QR (${activeQrQueue.length})`}
               </span>
             </button>
+            )}
 
             <button
               type="button"
@@ -2223,74 +2282,85 @@ export const PosView: React.FC<PosViewProps> = ({
       </React.Suspense>
 
 
-      {/* SPLIT POS WORKSPACE: Fixed Viewport Height Columns across tablet & desktop */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 lg:gap-3 flex-1 min-h-0 min-w-0 overflow-hidden">
-      {/* LEFT SIDE (RTL الأخير): M3 Cart & Payment Ticket — العربة في أقصى اليسار حسب v2 */}
+      {/* SPLIT POS WORKSPACE: Responsive across Desktop, Tablet Portrait/Landscape, and Touch POS */}
+      <div className={`grid flex-1 min-h-0 min-w-0 overflow-hidden gap-2 lg:gap-3 ${isPortraitCompact ? 'grid-cols-1' : 'grid-cols-12'}`}>
+      {/* LEFT SIDE (RTL الأخير): M3 Cart & Payment Ticket — العربة في أقصى اليسار */}
       <div
         id="pos-checkout-panel"
-        className={`md:order-2 md:col-span-5 xl:col-span-4 md3-pos-cart-dock p-1.5 flex flex-col gap-1.5 min-h-0 min-w-0 h-full overflow-y-auto overscroll-contain ${
-          mobilePosTab === 'catalog' ? 'hidden md:flex' : 'flex'
+        className={`md3-pos-cart-dock p-1.5 flex flex-col gap-1.5 min-h-0 min-w-0 h-full overflow-y-auto overscroll-contain ${
+          isPortraitCompact
+            ? mobilePosTab === 'catalog'
+              ? 'hidden'
+              : 'flex col-span-1'
+            : 'order-2 col-span-5 xl:col-span-4 flex'
         }`}
       >
-        {useNewPosUi ? (
           <div className="flex min-h-0 flex-1 flex-col gap-1.5">
             {/* SECURITY (audit T5-complete): الحقول مربوطة بحالة ومعالجات PosView الحالية حرفيًا — صفر منطق جديد. الخصم يمر بنفس handleOpenDiscountPanel (PIN مدير + سقف). */}
-            <div className="shrink-0 space-y-1 rounded-xl border bg-card p-1.5">
+            <div className="shrink-0 space-y-1.5 rounded-xl border bg-card p-2">
+              {sectorManifest.capabilities.allowedOrderTypes.length > 1 ? (
               <div className="flex flex-wrap items-center gap-1" role="group" aria-label="نوع الطلب">
-                {([['dine_in', 'صالة'], ['takeaway', 'استلام'], ['delivery', 'توصيل']] as const).map(([value, label]) => (
-                  <button key={value} type="button" onClick={() => setOrderType(value)} className={`h-7 rounded-lg px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap transition-transform duration-150 active:scale-95 ${orderType === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
+                {([
+                  ['dine_in', 'صالة'],
+                  ['takeaway', sectorManifest.capabilities.hasDelivery ? 'استلام بالمحل' : 'استلام'],
+                  ['delivery', businessType === 'electrical_hardware' ? 'شحن / توصيل' : 'توصيل'],
+                ] as const)
+                  .filter(([value]) => sectorManifest.capabilities.allowedOrderTypes.includes(value))
+                  .map(([value, label]) => (
+                  <button key={value} type="button" onClick={() => setOrderType(value)} className={`pos-touch-target-sm h-8 rounded-lg px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap transition-transform duration-150 active:scale-95 cursor-pointer ${orderType === value ? 'bg-primary text-primary-foreground' : 'border bg-background text-foreground hover:bg-muted'}`}>{label}</button>
                 ))}
-                {orderType === 'dine_in' && tables.length > 0 ? (
-                  <select value={selectedTableId} onChange={(e) => setSelectedTableId(e.target.value)} className="h-7 max-w-full rounded-lg border bg-background px-2 text-[11px] font-bold" aria-label="اختيار الطاولة">
+                {sectorManifest.capabilities.hasTables && orderType === 'dine_in' && tables.length > 0 ? (
+                  <select value={selectedTableId} onChange={(e) => setSelectedTableId(e.target.value)} className="pos-touch-target-sm h-8 max-w-full rounded-lg border bg-background text-foreground px-2 text-[11px] font-bold" aria-label="اختيار الطاولة">
                     {tables.map((t) => (<option key={t.id} value={t.id}>{t.tableNumber}{t.activeOrder ? ' (مشغولة)' : ''}</option>))}
                   </select>
                 ) : null}
-                {orderType === 'dine_in' ? (
-                  <input type="number" min={1} value={guestCount} onChange={(e) => setGuestCount(Math.max(1, Number(e.target.value) || 1))} className="h-7 w-14 rounded-lg border bg-background px-1.5 text-center text-[11px] tabular-nums" aria-label="عدد الضيوف" />
+                {sectorManifest.capabilities.hasTables && orderType === 'dine_in' ? (
+                  <input type="number" min={1} value={guestCount} onChange={(e) => setGuestCount(Math.max(1, Number(e.target.value) || 1))} className="pos-touch-target-sm h-8 w-14 rounded-lg border bg-background text-foreground px-1.5 text-center text-[11px] tabular-nums" aria-label="عدد الضيوف" />
                 ) : null}
               </div>
-              {orderType === 'delivery' ? (
+              ) : null}
+              {orderType === 'delivery' && sectorManifest.capabilities.hasDelivery ? (
                 <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
-                  <select value={selectedDriverId} onChange={(e) => setSelectedDriverId(e.target.value)} className="h-7 min-w-0 rounded-lg border bg-background px-2 text-[11px] focus:outline-none focus:border-primary" aria-label="اختيار السائق">
+                  <select value={selectedDriverId} onChange={(e) => setSelectedDriverId(e.target.value)} className="h-8 min-w-0 rounded-lg border bg-background text-foreground px-2 text-[11px] focus:outline-none focus:border-primary" aria-label="اختيار السائق">
                     {drivers.map((d) => (<option key={d.id} value={d.id}>{d.name}</option>))}
                   </select>
-                  <input type="number" min={0} step="0.5" value={deliveryFee} onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value) || 0))} className="h-7 min-w-0 rounded-lg border bg-background px-2 text-[11px] focus:outline-none focus:border-primary tabular-nums" aria-label="رسوم التوصيل" placeholder="رسوم التوصيل" />
-                  <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="h-7 min-w-0 rounded-lg border bg-background px-2 text-[11px] focus:outline-none focus:border-primary" placeholder="اسم عميل التوصيل" aria-label="اسم العميل" />
-                  <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="h-7 min-w-0 rounded-lg border bg-background px-2 text-[11px] focus:outline-none focus:border-primary tabular-nums" placeholder="رقم هاتف العميل" aria-label="هاتف العميل" />
-                  <input type="text" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} className="h-7 min-w-0 rounded-lg border bg-background px-2 text-[11px] focus:outline-none focus:border-primary sm:col-span-2" placeholder="عنوان التوصيل" aria-label="عنوان التوصيل" />
+                  <input type="number" min={0} step="0.5" value={deliveryFee} onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value) || 0))} className="h-8 min-w-0 rounded-lg border bg-background text-foreground px-2 text-[11px] focus:outline-none focus:border-primary tabular-nums" aria-label="رسوم التوصيل" placeholder="رسوم التوصيل" />
+                  <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="h-8 min-w-0 rounded-lg border bg-background text-foreground px-2 text-[11px] focus:outline-none focus:border-primary" placeholder="اسم عميل التوصيل" aria-label="اسم العميل" />
+                  <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="h-8 min-w-0 rounded-lg border bg-background text-foreground px-2 text-[11px] focus:outline-none focus:border-primary tabular-nums" placeholder="رقم هاتف العميل" aria-label="هاتف العميل" />
+                  <input type="text" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} className="h-8 min-w-0 rounded-lg border bg-background text-foreground px-2 text-[11px] focus:outline-none focus:border-primary sm:col-span-2" placeholder="عنوان التوصيل" aria-label="عنوان التوصيل" />
                 </div>
               ) : null}
               <div className="flex flex-wrap items-center gap-1" role="group" aria-label="طريقة الدفع">
                 {([['cash', 'نقدي'], ['card', 'كارت'], ['split', 'مقسّم'], ['credit', 'آجل'], ['instapay', 'انستاباي'], ['mobile_wallet', 'محفظة']] as const).map(([value, label]) => (
-                  <button key={value} type="button" onClick={() => setPaymentMethod(value)} className={`h-7 rounded-lg px-1.5 xl:px-2 text-[10.5px] xl:text-[11px] font-bold leading-tight whitespace-nowrap transition-transform duration-150 active:scale-95 ${paymentMethod === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
+                  <button key={value} type="button" onClick={() => setPaymentMethod(value)} className={`pos-touch-target-sm h-8 rounded-lg px-2 text-[11px] font-bold leading-tight whitespace-nowrap transition-transform duration-150 active:scale-95 cursor-pointer ${paymentMethod === value ? 'bg-primary text-primary-foreground' : 'border bg-background text-foreground hover:bg-muted'}`}>{label}</button>
                 ))}
               </div>
               {paymentMethod === 'cash' ? (
                 <div className="flex flex-wrap items-center gap-1 text-[11px]">
-                  <input type="number" min={0} step="0.5" value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} className="h-7 min-w-0 flex-1 max-w-[130px] rounded-md border bg-background px-2 text-[11px] tabular-nums" placeholder="المستلم من العميل" aria-label="المبلغ المستلم" />
+                  <input type="number" min={0} step="0.5" value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} className="pos-touch-target-sm h-8 min-w-0 flex-1 max-w-[140px] rounded-md border bg-background text-foreground px-2 text-[11px] tabular-nums" placeholder="المستلم من العميل" aria-label="المبلغ المستلم" />
                   {isCashUnderpaid ? (<span className="font-bold text-destructive">ناقص {formatCurrency(cashShortfall, currency, dialect)}</span>) : hasCashInput ? (<span className="font-bold text-primary">الباقي {formatCurrency(cashChange, currency, dialect)}</span>) : null}
-                  <button type="button" onClick={handleOpenDiscountPanel} className="ms-auto h-7 shrink-0 rounded-lg border bg-background px-2 text-[11px] font-bold leading-tight whitespace-nowrap">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
+                  <button type="button" onClick={handleOpenDiscountPanel} className="pos-touch-target-sm ms-auto h-8 shrink-0 rounded-lg border bg-background text-foreground hover:bg-muted px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap cursor-pointer">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
                 </div>
               ) : null}
               {paymentMethod === 'split' ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <input type="number" min={0} step="0.5" value={splitCashInput} onChange={(e) => setSplitCashInput(e.target.value)} className="h-7 w-24 rounded-md border bg-background px-2 text-[11px] tabular-nums" placeholder="جزء نقدي" aria-label="الجزء النقدي من الدفع المقسّم" />
+                  <input type="number" min={0} step="0.5" value={splitCashInput} onChange={(e) => setSplitCashInput(e.target.value)} className="pos-touch-target-sm h-8 w-24 rounded-md border bg-background text-foreground px-2 text-[11px] tabular-nums" placeholder="جزء نقدي" aria-label="الجزء النقدي من الدفع المقسّم" />
                   <span className={isSplitValid ? 'font-bold text-primary' : 'font-bold text-destructive'}>كارت: {formatCurrency(calculatedSplitCard, currency, dialect)}</span>
-                  <button type="button" onClick={handleOpenDiscountPanel} className="ms-auto h-7 rounded-lg border bg-background px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
+                  <button type="button" onClick={handleOpenDiscountPanel} className="pos-touch-target-sm ms-auto h-8 rounded-lg border bg-background text-foreground hover:bg-muted px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap cursor-pointer">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
                 </div>
               ) : null}
               {paymentMethod === 'credit' ? (
                 <div className="space-y-1 text-[11px]">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <input type="number" min={0} step="0.5" value={creditPaidNowInput} onChange={(e) => setCreditPaidNowInput(e.target.value)} className="h-7 w-32 rounded-md border bg-background px-2 text-[11px] tabular-nums" placeholder="المدفوع الآن" aria-label="المدفوع الآن في البيع الآجل" />
-                    <button type="button" onClick={handleOpenDiscountPanel} className="ms-auto h-7 rounded-lg border bg-background px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
+                    <input type="number" min={0} step="0.5" value={creditPaidNowInput} onChange={(e) => setCreditPaidNowInput(e.target.value)} className="pos-touch-target-sm h-8 w-32 rounded-md border bg-background text-foreground px-2 text-[11px] tabular-nums" placeholder="المدفوع الآن" aria-label="المدفوع الآن في البيع الآجل" />
+                    <button type="button" onClick={handleOpenDiscountPanel} className="pos-touch-target-sm ms-auto h-8 rounded-lg border bg-background text-foreground hover:bg-muted px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap cursor-pointer">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
                   </div>
                   <p className="text-[10.5px] text-muted-foreground">متبقي آجل: {formatCurrency(creditRemainingDebt, currency, dialect)} — يحتاج اسم وهاتف العميل وموافقة المدير عند الكاشير.</p>
                 </div>
               ) : null}
               {paymentMethod !== 'cash' && paymentMethod !== 'split' && paymentMethod !== 'credit' ? (
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <button type="button" onClick={handleOpenDiscountPanel} className="h-7 rounded-lg border bg-background px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
+                  <button type="button" onClick={handleOpenDiscountPanel} className="pos-touch-target-sm h-8 rounded-lg border bg-background text-foreground hover:bg-muted px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap cursor-pointer">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
                   {discountPercent > 0 ? (<span className="text-[11px] font-bold text-primary">خصم {discountPercent}% مطبق</span>) : null}
                 </div>
               ) : discountPercent > 0 ? (
@@ -2298,7 +2368,7 @@ export const PosView: React.FC<PosViewProps> = ({
               ) : null}
               {showDiscountPanel ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <input type="number" min={0} max={100} step="1" value={discountPercent || ''} onChange={(e) => { const v = Number(e.target.value) || 0; setDiscountPercent(Math.max(0, Math.min(maxDiscountAllowed, v))); }} className="h-7 w-20 rounded-md border bg-background px-2 text-[11px] tabular-nums" placeholder="نسبة الخصم %" aria-label="نسبة الخصم" />
+                  <input type="number" min={0} max={100} step="1" value={discountPercent || ''} onChange={(e) => { const v = Number(e.target.value) || 0; setDiscountPercent(Math.max(0, Math.min(maxDiscountAllowed, v))); }} className="pos-touch-target-sm h-8 w-20 rounded-md border bg-background text-foreground px-2 text-[11px] tabular-nums" placeholder="نسبة الخصم %" aria-label="نسبة الخصم" />
                   <span className="text-muted-foreground">الحد الأقصى المسموح: {maxDiscountAllowed}%</span>
                 </div>
               ) : null}
@@ -2325,6 +2395,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   onUpdateNotes={(lineKey, notes) => updateItemDetails(lineKey, { notes })}
                   onUpdateItemDetails={updateItemDetails}
                   onAppendNoteTag={appendNoteTag}
+                  noteQuickTags={cartNoteQuickTags}
                 />
             </div>
             <div className="order-3 lg:order-4 shrink-0 space-y-1 border-b pb-1.5 lg:border-b-0 lg:border-t lg:pb-0 lg:pt-1.5 bg-card">
@@ -2356,180 +2427,19 @@ export const PosView: React.FC<PosViewProps> = ({
                 </button>
             </div>
           </div>
-        ) : (
-        <Cart
-          cart={cart}
-          totalItemsCount={cart.reduce((sum, cartItem) => sum + cartItem.quantity, 0)}
-          cashierName={cashierName}
-          branchName={currentBranch.name}
-          branches={branches}
-          userRole={userRole}
-          businessType={businessType}
-          salonGenderMode={salonGenderMode}
-          activeSalonStylist={activeSalonStylist}
-          currency={currency}
-          dialect={dialect}
-          isEnglish={isEn}
-          isEditingPrintedOrder={isEditingPrintedOrder}
-          editingOrderNumber={editingOrderNumber}
-          orderType={orderType}
-          onChangeOrderType={setOrderType}
-          paymentMethod={paymentMethod}
-          tables={tables}
-          selectedTableId={selectedTableId}
-          selectedTable={selectedTable}
-          onSelectTableId={setSelectedTableId}
-          guestCount={guestCount}
-          onChangeGuestCount={setGuestCount}
-          drivers={drivers}
-          selectedDriverId={selectedDriverId}
-          onSelectDriverId={setSelectedDriverId}
-          deliveryFee={deliveryFee}
-          defaultDeliveryFee={defaultDeliveryFee}
-          onChangeDeliveryFee={setDeliveryFee}
-          deliveryCustomers={deliveryCustomers}
-          matchedDeliveryCustomer={matchedDeliveryCustomer}
-          deliveryCustomerSuggestions={deliveryCustomerSuggestions}
-          onSelectDeliveryCustomer={handleSelectDeliveryCustomer}
-          onOpenDeliveryCrm={onOpenDeliveryCrm}
-          canCashierViewCustomerDb={canCashierViewCustomerDb}
-          canCashierAccessCallCenter={canCashierAccessCallCenter}
-          deliveryTargetBranch={deliveryTargetBranch}
-          onChangeDeliveryTargetBranch={setDeliveryTargetBranch}
-          customerPhone={customerPhone}
-          onChangeCustomerPhone={setCustomerPhone}
-          customerName={customerName}
-          onChangeCustomerName={setCustomerName}
-          customerAddress={customerAddress}
-          onChangeCustomerAddress={setCustomerAddress}
-          onRepeatCustomerOrder={(items) =>
-            setCart((prev) => {
-              let next = [...prev];
-              for (const item of items) {
-                const matchedProduct = products.find((p) => p.id === item.product.id) || item.product;
-                next = addItemToCart(next, matchedProduct, item.quantity, {
-                  businessType,
-                  activeSalonStylist,
-                });
-              }
-              return next;
-            })
-          }
-          expandedItemProductId={expandedItemProductId}
-          onToggleExpandItem={setExpandedItemProductId}
-          onUpdateQuantity={updateQuantity}
-          onSetExactQuantity={setExactQuantity}
-          onRemoveItem={removeFromCart}
-          onClearEntireCart={handleClearEntireCart}
-          onUpdateItemDetails={updateItemDetails}
-          onAppendNoteTag={appendNoteTag}
-          onAdjustSalonLinePrice={(lineKey, extraAmount) => {
-            const canEditSalonPrice =
-              userRole === 'admin' ||
-              userRole === 'manager' ||
-              Boolean(permissions?.cashier?.canEditPrices);
-            if (!canEditSalonPrice) {
-              setCheckoutError('لا تملك صلاحية تعديل أسعار الخدمات — يتطلب صلاحية تعديل الأسعار أو اعتماد المدير.');
-              return;
-            }
-            setCart((prev) =>
-              prev.map((cartLine) =>
-                getCartItemLineKey(cartLine) === lineKey
-                  ? {
-                      ...cartLine,
-                      appliedUnitPrice: Math.max(
-                        0,
-                        addMoney(getCartItemUnitPrice(cartLine), extraAmount)
-                      ),
-                    }
-                  : cartLine
-              )
-            );
-          }}
-          showCustomerPanel={showCustomerPanel}
-          onToggleCustomerPanel={() => {
-            setShowCustomerPanel((prev) => !prev);
-            setShowDiscountPanel(false);
-          }}
-          showDiscountPanel={showDiscountPanel}
-          onOpenDiscountPanel={handleOpenDiscountPanel}
-          isDiscountUnlockedByManager={isDiscountUnlockedByManager}
-          discountPercent={discountPercent}
-          maxDiscountAllowed={maxDiscountAllowed}
-          onChangeDiscountPercent={setDiscountPercent}
-          promoCode={promoCode}
-          onChangePromoCode={setPromoCode}
-          onApplyPromoCode={handleApplyPromo}
-          loyaltyCustomers={loyaltyCustomers}
-          matchedLoyaltyCustomer={matchedLoyaltyCustomer}
-          availableCustomerCashbackEgp={availableCustomerCashbackEgp}
-          earnedPointsThisOrder={earnedPointsThisOrder}
-          redeemedCashbackEgp={redeemedCashbackEgp}
-          onToggleRedeemCashback={() =>
-            setRedeemedCashbackEgp((prev) => (prev > 0 ? 0 : availableCustomerCashbackEgp))
-          }
-          onOpenAllLoyaltyCustomers={() => {
-            setComboLoyaltyInitialTab('loyalty');
-            setIsComboLoyaltyOpen(true);
-          }}
-          onOpenSplitBillModal={() => setIsSplitBillModalOpen(true)}
-          onHoldCurrentOrder={handleHoldCurrentOrder}
-          isMobileCartTab={mobilePosTab === 'cart'}
-          onReturnToCatalogMobile={() => setMobilePosTab('catalog')}
-        />
-        )}
-
-        {!useNewPosUi && (
-        <Payment
-          hasCartItems={cart.length > 0}
-          totalItemsCount={cart.reduce((sum, cartItem) => sum + cartItem.quantity, 0)}
-          subtotal={subtotal}
-          safeDiscountPercent={safeDiscountPercent}
-          percentageDiscountAmount={percentageDiscountAmount}
-          effectiveCashbackDiscount={effectiveCashbackDiscount}
-          exchangeCreditDiscount={effectiveExchangeCreditDiscount || rawExchangeCreditAmount}
-          exchangeCreditSourceOrder={exchangeCredit?.sourceOrderNumber}
-          onClearExchangeCredit={() => setExchangeCredit(null)}
-          taxRatePercent={taxRatePercent}
-          taxAmount={taxAmount}
-          orderType={orderType}
-          deliveryFee={deliveryAmount}
-          invoiceTotal={total}
-          activeComboBadge={activeComboBadge}
-          onDismissComboBadge={() => setActiveComboBadge('')}
-          paymentMethod={paymentMethod}
-          onChangePaymentMethod={setPaymentMethod}
-          showMorePaymentMethods={showMorePaymentMethods}
-          onToggleMorePaymentMethods={() => setShowMorePaymentMethods((prev) => !prev)}
-          cashTendered={cashTendered}
-          onChangeCashTendered={setCashTendered}
-          hasCashInput={hasCashInput}
-          parsedCashTendered={parsedCashTendered}
-          isCashUnderpaid={isCashUnderpaid}
-          cashShortfall={cashShortfall}
-          cashChange={cashChange}
-          splitCashInput={splitCashInput}
-          onChangeSplitCashInput={setSplitCashInput}
-          isSplitValid={isSplitValid}
-          calculatedSplitCard={calculatedSplitCard}
-          creditPaidNowInput={creditPaidNowInput}
-          onChangeCreditPaidNowInput={setCreditPaidNowInput}
-          creditRemainingDebt={creditRemainingDebt}
-          isCreditCustomerValid={isCreditCustomerValid}
-          userRole={userRole}
-          currency={currency}
-          dialect={dialect}
-          isEnglish={isEn}
-          onFastCash={handleFastCash}
-          onFastCard={handleFastCard}
-          onCheckout={handleCheckout}
-        />
-        )}
       </div>
 
-      {/* LEFT SIDE (RTL Col 2): Products Catalog & Categories Workspace (7-8 cols) */}
-      <div className={`md:order-1 md:col-span-7 xl:col-span-8 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${mobilePosTab === 'cart' ? 'hidden md:flex' : 'flex'}`}>
-        {/* Sector special hub panel (extracted: pos/SectorHubPanel) */}
+      {/* LEFT SIDE (RTL Col 2): Dedicated Sector Selling Workspace + Products */}
+      <div
+        className={`flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
+          isPortraitCompact
+            ? mobilePosTab === 'cart'
+              ? 'hidden'
+              : 'flex col-span-1'
+            : 'order-1 col-span-7 xl:col-span-8 flex'
+        }`}
+      >
+        {/* Sector special hub panel (for sectors not yet extracted to dedicated workspaces) */}
         <React.Suspense fallback={null}>
           <SectorHubPanelLazy
             isOpen={isSpecialHubOpen}
@@ -2551,7 +2461,6 @@ export const PosView: React.FC<PosViewProps> = ({
           />
         </React.Suspense>
 
-
         {/* Beauty salon stylist strip (extracted: pos/SectorHubPanel) */}
         <SalonStylistStripLazy
           isVisible={businessType === 'beauty_salon'}
@@ -2566,59 +2475,62 @@ export const PosView: React.FC<PosViewProps> = ({
           onOpenCommission={() => setIsSalonCommissionModalOpen(true)}
         />
 
-
-        {useNewPosUi ? (
-          <ProductTileGrid
-            showSearch={false}
-            favorites={favoriteProducts}
-            onToggleFavorite={handleToggleFavorite}
-            bestSellerIds={bestSellerIds}
-            products={filteredProducts}
-            categories={categories.filter((cat) => cat.id !== 'all')}
-            currency={currency}
-            dialect={dialect}
-            selectedCategoryId={gridCategoryId ?? selectedCategory}
-            onSelectCategory={setGridCategoryId}
-            onActivateProduct={handleProductTileActivate}
-            isOutOfStock={(prod) =>
-              prod.stock <= 0 || Boolean(outOfStock86Map[prod.id] || prod.isOutOfStock86)
-            }
-          />
-        ) : (
-        <ProductGrid
-          products={filteredProducts}
-          modeProductsCount={modeProducts.length}
-          categories={categories}
-          selectedCategory={selectedCategory}
-          onSelectCategory={setSelectedCategory}
-          layoutMode={layoutMode}
-          onLayoutModeChange={setLayoutMode}
-          isTouchModeLarge={isTouchModeLarge}
-          cart={cart}
-          outOfStock86Map={outOfStock86Map}
-          is86ManageMode={is86ManageMode}
-          onToggle86ManageMode={() => setIs86ManageMode((prev) => !prev)}
-          onToggleProduct86={toggleProduct86Status}
-          onActivateProduct={handleProductTileActivate}
-          onEditProductRequest={(product) => {
-            setEditingPosProduct(product);
-            setIsQuickAddOpen(true);
-          }}
-          onRestoreDefaultProducts={onRestoreDefaultProducts}
+        <SectorPosWorkspaceRouter
           businessType={businessType}
-          userRole={userRole}
+          storeName={currentBranch.name}
+          products={filteredProducts}
+          categories={categories.filter((cat) => cat.id !== 'all')}
+          favorites={favoriteProducts}
+          onToggleFavorite={handleToggleFavorite}
+          bestSellerIds={bestSellerIds}
           currency={currency}
           dialect={dialect}
-          isEnglish={isEn}
-          fallbackImageUrl={getOfflineFallbackImage()}
-          canManageProducts={canManageProducts}
-          canSeeStockAndProfits={canSeeStockAndProfits}
-          selectedVirtualBrandId={selectedVirtualBrandId}
-          onSelectVirtualBrand={setSelectedVirtualBrandId}
+          selectedCategoryId={gridCategoryId ?? selectedCategory}
+          onSelectCategory={setGridCategoryId}
+          onActivateProduct={handleProductTileActivate}
+          onAddProductWithOptions={handleAddProductWithOptions}
+          isOutOfStock={(prod) =>
+            prod.stock <= 0 || Boolean(outOfStock86Map[prod.id] || prod.isOutOfStock86)
+          }
+          salonGenderMode={salonGenderMode}
+          userRole={userRole}
+          canViewProfits={userRole !== 'cashier' || Boolean(permissions?.cashier?.canViewProfits)}
+          canViewCustomerDatabase={canCashierViewCustomerDb}
+          isTouchLayout={isTouchLayout}
+          tables={tables}
+          selectedTableId={selectedTableId}
+          onSelectTableId={setSelectedTableId}
+          onAddQuickItemToCart={handleAddQuickItemToCart}
+          onApplyBakeryHappyHourDiscount={(discPct) => {
+            setDiscountPercent(discPct);
+            grantManagerDiscountUnlock();
+            setActiveComboBadge(`خصم المخبوزات المسائي التلقائي (-${discPct}%)`);
+          }}
         />
-        )}
       </div>
       </div>
+
+      {/* Portrait Tablet / Mobile Sticky Bottom Checkout Bar */}
+      {isPortraitCompact && mobilePosTab === 'catalog' && cart.length > 0 && (
+        <div className="shrink-0 rounded-2xl border border-[var(--md-sys-color-primary)]/40 bg-[var(--md-sys-color-primary-container)] px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-sm">
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold text-[var(--md-sys-color-on-primary-container)]">
+              في الفاتورة ({cart.reduce((s, i) => s + i.quantity, 0)} صنف)
+            </div>
+            <div className="font-mono tabular-nums text-base font-black text-[var(--md-sys-color-primary)]">
+              {formatCurrency(total, currency, dialect)}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobilePosTab('cart')}
+            className="pos-touch-target h-11 px-4 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-extrabold cursor-pointer flex items-center gap-1.5 shrink-0"
+          >
+            <ShoppingCart className="h-4 w-4" />
+            <span>فتح الفاتورة والتحصيل</span>
+          </button>
+        </div>
+      )}
 
       {/* Modal: Held / Parked Orders */}
       {/* Held orders modal (extracted: pos/CashierToolsModals) */}

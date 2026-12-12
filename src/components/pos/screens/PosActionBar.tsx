@@ -41,7 +41,7 @@ export const PosActionBar: React.FC<PosActionBarProps> = ({
     <Button
       type="button"
       variant="outline"
-      className="h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-bold whitespace-normal leading-tight transition-transform duration-100 active:scale-[0.97]"
+      className="pos-touch-target h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-bold whitespace-normal leading-tight transition-transform duration-100 active:scale-[0.97] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[#1A2533] dark:text-[#EDF5FA] dark:border-[#33465C] dark:hover:bg-[#243244] dark:hover:text-white disabled:opacity-60"
       onClick={onHoldOrder}
       disabled={holdDisabled || !onHoldOrder}
     >
@@ -52,7 +52,7 @@ export const PosActionBar: React.FC<PosActionBarProps> = ({
     <Button
       type="button"
       variant="outline"
-      className="relative h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-bold whitespace-normal leading-tight transition-transform duration-100 active:scale-[0.97]"
+      className="pos-touch-target relative h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-bold whitespace-normal leading-tight transition-transform duration-100 active:scale-[0.97] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[#1A2533] dark:text-[#EDF5FA] dark:border-[#33465C] dark:hover:bg-[#243244] dark:hover:text-white disabled:opacity-60"
       onClick={onResumeOrders}
       disabled={resumeDisabled || !onResumeOrders}
     >
@@ -71,7 +71,7 @@ export const PosActionBar: React.FC<PosActionBarProps> = ({
     <Button
       type="button"
       variant="outline"
-      className="h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-bold whitespace-normal leading-tight transition-transform duration-100 active:scale-[0.97]"
+      className="pos-touch-target h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-bold whitespace-normal leading-tight transition-transform duration-100 active:scale-[0.97] bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] hover:text-[var(--md-sys-color-on-surface)] dark:bg-[#1A2533] dark:text-[#EDF5FA] dark:border-[#33465C] dark:hover:bg-[#243244] dark:hover:text-white disabled:opacity-60"
       onClick={onPrint}
       disabled={printDisabled || !onPrint}
     >
@@ -81,7 +81,7 @@ export const PosActionBar: React.FC<PosActionBarProps> = ({
 
     <Button
       type="button"
-      className="h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-extrabold whitespace-normal leading-tight shadow-sm transition-transform duration-100 active:scale-[0.97]"
+      className="pos-touch-target h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-extrabold whitespace-normal leading-tight shadow-sm transition-transform duration-100 active:scale-[0.97]"
       onClick={onPay}
       disabled={payDisabled || isPaying || !onPay}
     >

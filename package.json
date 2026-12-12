@@ -11,6 +11,7 @@
     "dev:bun": "bun server.ts",
     "start": "NODE_ENV=production node server.ts",
     "build": "vite build",
+    "build:sector": "node scripts/build-sector.mjs",
     "desktop:prepare": "vite build && node scripts/build-desktop.mjs",
     "desktop:start": "electron .",
     "desktop:dist": "bun run desktop:prepare && electron-builder --win --x64",

@@ -53,8 +53,88 @@ function hesbaAppManifestCleanupPlugin(): Plugin {
   };
 }
 
+const SECTOR_PWA_META: Record<string, { shortName: string; name: string; description: string }> = {
+  electrical_hardware: {
+    shortName: 'حِسبة للكهرباء',
+    name: 'حِسبة للكهرباء — نظام كاشير وإدارة محلات الأدوات الكهربائية والضمان',
+    description: 'نظام نقاط البيع والمخزون والبيع بالمتر والسيريال وشهادات الضمان لمحلات الكهرباء والعدد',
+  },
+  patisserie_sweets: {
+    shortName: 'حِسبة للحلواني',
+    name: 'حِسبة للحلواني — نظام كاشير الحلواني والباتيسري والميزان وحجز التورت',
+    description: 'نظام نقاط البيع بالميزان التلقائي وعلب المشكل وحجز التورت وشاشة المعمل',
+  },
+  gym_fitness: {
+    shortName: 'حِسبة للجيم',
+    name: 'حِسبة للجيم — نظام إدارة الاشتراكات وبوابة الدخول والمكملات',
+    description: 'نظام إدارة الأندية الصحية والاشتراكات والتجديد والتجميد وبوابة الدخول ومبيعات المكملات',
+  },
+  supermarket: {
+    shortName: 'حِسبة للسوبر ماركت',
+    name: 'حِسبة للسوبر ماركت — كاشير الباركود السريع وتواريخ الصلاحية',
+    description: 'نظام نقاط البيع السريع بالباركود والباكت والقطعة وتتبع الصلاحية لمحلات البقالة والسوبر ماركت',
+  },
+  produce_market: {
+    shortName: 'حِسبة للخضار',
+    name: 'حِسبة للخضار والفاكهة — كاشير الميزان السريع وبورصة الأقفاص',
+    description: 'نظام نقاط البيع بالوزن السريع وبورصة الأسعار اليومية وتالف الأقفاص لمحلات الخضار والفاكهة',
+  },
+  coffee_mill_only: {
+    shortName: 'حِسبة للمخابز',
+    name: 'حِسبة للمخابز — كاشير البيكري والفرن والبيع بالقطعة والوزن',
+    description: 'نظام المخابز والبيكري لإدارة شاشة الفرن والبيع بالقطعة والوزن وخصم آخر اليوم',
+  },
+  restaurant_cafe: {
+    shortName: 'حِسبة للمطاعم',
+    name: 'حِسبة للمطاعم — كاشير الصالة والطاولات وشاشة المطبخ والدليفري',
+    description: 'نظام المطاعم والمشويات لإدارة الصالة والطاولات وشاشة المطبخ KDS والتوصيل',
+  },
+  cafe_only: {
+    shortName: 'حِسبة للكافيهات',
+    name: 'حِسبة للكافيهات — كاشير الباريستا ومحمصة البن بالوزن',
+    description: 'نظام الكافيهات ومحامص البن لكبسات الباريستا السريعة وبيع البن بالوزن ودرجة الطحن',
+  },
+  retail_fashion: {
+    shortName: 'حِسبة للملابس',
+    name: 'حِسبة للملابس — كاشير المقاسات والألوان والاستبدال السريع',
+    description: 'نظام محلات الملابس والأحذية بمصفوفة المقاس واللون والباركود والاستبدال الفوري',
+  },
+  perfumery: {
+    shortName: 'حِسبة للعطور',
+    name: 'حِسبة للعطور — كاشير ومعمل تركيب البرفانات والبخور',
+    description: 'نظام محلات العطور لمعمل تركيب الزيوت بالجرام والمللي وبيع البخور والعود',
+  },
+  bookstore_stationary: {
+    shortName: 'حِسبة للمكتبات',
+    name: 'حِسبة للمكتبات — كاشير المكتبات وحاسبة التصوير والطباعة',
+    description: 'نظام المكتبات ومراكز التصوير لحساب الورق والتصوير والتغليف وبيع الكتب والأدوات',
+  },
+  beauty_salon: {
+    shortName: 'حِسبة للصالونات',
+    name: 'حِسبة للصالونات — إدارة الكراسي والمواعيد والعمولات',
+    description: 'نظام صالونات الحلاقة والبيوتي سنتر لإدارة الكراسي والمختصات والحجوزات والعمولات',
+  },
+  general_commercial: {
+    shortName: 'حِسبة للتجارة',
+    name: 'حِسبة للتجارة العامة — كاشير القطاعي ونصف الجملة والجملة',
+    description: 'نظام التجارة العامة والتجزئة بالأسعار المتدرجة وشهادات الضمان والباركود',
+  },
+};
+
 export default defineConfig(() => {
+  const rawSector = String(process.env.VITE_SECTOR || '').trim();
+  const pinnedSector = rawSector && rawSector !== 'all' && rawSector !== 'both' ? rawSector : null;
+  const pwaMeta = (pinnedSector && SECTOR_PWA_META[pinnedSector]) || {
+    shortName: 'حِسبة POS',
+    name: 'حِسبة — كل شغلك محسوب | نظام الكاشير وإدارة الأعمال المتكامل',
+    description:
+      'النظام الذكي المتكامل لإدارة وتشغيل المطاعم، الكافيهات، السوبر ماركت، ومحلات الملابس والأزياء (أوفلاين وأونلاين) - تنفيذ م. محمد نبيل',
+  };
+
   return {
+    define: {
+      __HESBA_BUILD_SECTOR__: JSON.stringify(pinnedSector),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -71,16 +151,15 @@ export default defineConfig(() => {
           'app-manifest.webmanifest',
         ],
         manifest: {
-          id: '/',
-          name: 'حِسبة — كل شغلك محسوب | نظام الكاشير وإدارة الأعمال المتكامل',
-          short_name: 'حِسبة POS',
-          description:
-            'النظام الذكي المتكامل لإدارة وتشغيل المطاعم، الكافيهات، السوبر ماركت، ومحلات الملابس والأزياء (أوفلاين وأونلاين) - تنفيذ م. محمد نبيل',
-          theme_color: '#050C0A',
-          background_color: '#F4F7F6',
+          id: pinnedSector ? `/?sector=${pinnedSector}` : '/',
+          name: pwaMeta.name,
+          short_name: pwaMeta.shortName,
+          description: pwaMeta.description,
+          theme_color: '#0082DF',
+          background_color: '#0B1118',
           display: 'standalone',
           orientation: 'any',
-          start_url: '/',
+          start_url: pinnedSector ? `/?activity=${pinnedSector}` : '/',
           scope: '/',
           dir: 'rtl',
           lang: 'ar',

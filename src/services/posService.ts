@@ -222,6 +222,10 @@ export function addItemToCart(
     modifiers?: CartItemSelectedModifier[];
     businessType?: BusinessActivityMode;
     activeSalonStylist?: string;
+    selectedSize?: string;
+    selectedColor?: string;
+    notes?: string;
+    appliedUnitPrice?: number;
   }
 ): CartItem[] {
   const safeQty = roundQuantity(customQuantity);
@@ -232,10 +236,18 @@ export function addItemToCart(
   const chosenVariant = options?.variant;
   const chosenModifiers =
     options?.modifiers && options.modifiers.length > 0 ? options.modifiers : undefined;
-  const baseUnitPrice = chosenVariant ? chosenVariant.price : product.price;
+  const baseUnitPrice =
+    typeof options?.appliedUnitPrice === 'number' && Number.isFinite(options.appliedUnitPrice)
+      ? Math.max(0, options.appliedUnitPrice)
+      : chosenVariant
+      ? chosenVariant.price
+      : product.price;
   const modifiersSum = sumMoney((chosenModifiers || []).map((modifier) => modifier.priceDelta || 0));
   const computedUnitPrice = addMoney(baseUnitPrice, modifiersSum);
-  const hasCustomPrice = Boolean(chosenVariant) || Boolean(chosenModifiers);
+  const hasCustomPrice =
+    Boolean(chosenVariant) ||
+    Boolean(chosenModifiers) ||
+    (typeof options?.appliedUnitPrice === 'number' && Number.isFinite(options.appliedUnitPrice));
 
   const candidateItem: CartItem = {
     product,
@@ -245,16 +257,20 @@ export function addItemToCart(
     selectedModifiers: chosenModifiers,
     appliedUnitPrice: hasCustomPrice ? computedUnitPrice : undefined,
     selectedSize:
-      options?.businessType === 'retail_fashion'
+      options?.selectedSize ||
+      (options?.businessType === 'retail_fashion'
         ? product.availableSizes?.[1] || product.availableSizes?.[0] || 'L'
-        : undefined,
+        : undefined),
     selectedColor:
-      options?.businessType === 'retail_fashion'
+      options?.selectedColor ||
+      (options?.businessType === 'retail_fashion'
         ? product.availableColors?.[0] || 'أسود'
-        : undefined,
+        : undefined),
     notes:
-      options?.businessType === 'cafe_only' &&
-      (product.category === 'espresso_drinks' || product.category === 'cold_signature')
+      options?.notes !== undefined
+        ? options.notes
+        : options?.businessType === 'cafe_only' &&
+          (product.category === 'espresso_drinks' || product.category === 'cold_signature')
         ? 'سكر مظبوط'
         : options?.businessType === 'beauty_salon' && options.activeSalonStylist
         ? options.activeSalonStylist

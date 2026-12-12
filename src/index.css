@@ -996,6 +996,8 @@ button:not(:disabled):active {
     --hesba-sector-container-dark: #0F3242 !important;
   }
 
+  .dark,
+  .dark body,
   .dark .activity-restaurant_cafe, .dark .activity-both, .dark .activity-cafe_only,
   .dark .activity-patisserie_sweets, .dark .activity-coffee_mill_only,
   .dark .activity-supermarket, .dark .activity-retail_fashion,
@@ -1003,6 +1005,7 @@ button:not(:disabled):active {
   .dark .activity-electrical_hardware, .dark .activity-bookstore_stationary,
   .dark .activity-perfumery, .dark .activity-produce_market,
   .dark .activity-beauty_salon,
+  .dark[data-sector],
   .dark [data-sector="restaurant_cafe"], .dark [data-sector="both"], .dark [data-sector="cafe_only"],
   .dark [data-sector="patisserie_sweets"], .dark [data-sector="coffee_mill_only"],
   .dark [data-sector="supermarket"], .dark [data-sector="retail_fashion"],
@@ -1027,6 +1030,11 @@ button:not(:disabled):active {
     --md-sys-color-on-primary-container: #A5F3FC !important;
     --md-sys-color-secondary-container: #152534 !important;
     --md-sys-color-on-secondary-container: #BAE6FD !important;
+    --md-sys-color-tertiary-container: #2B2210 !important;
+    --md-sys-color-on-tertiary-container: #E2AE4B !important;
+    --md-sys-color-error: #F87171 !important;
+    --md-sys-color-error-container: #4C1717 !important;
+    --md-sys-color-on-error-container: #FECACA !important;
     --hesba-accent: #22D3EE !important;
     --hesba-accent-hover: #38BDF8 !important;
     --hesba-accent-on-dark: #22D3EE !important;
@@ -1047,7 +1055,12 @@ button:not(:disabled):active {
    أسماء shadcn تشير إلى توكنز M3 الموجودة فعليًا. لا hex جديد هنا.
    ========================================================================== */
 @layer base {
-  :root {
+  :root,
+  .dark,
+  .dark body,
+  [data-sector],
+  .dark[data-sector],
+  .dark [data-sector] {
     --background: var(--md-sys-color-surface);
     --foreground: var(--md-sys-color-on-surface);
 
@@ -1117,5 +1130,22 @@ button:not(:disabled):active {
   }
   .md3-pos-cart-dock {
     box-shadow: 0 1px 2px rgba(var(--hesba-shadow-rgb), 0.05), 0 16px 32px -20px rgba(var(--hesba-shadow-rgb), 0.25);
+  }
+
+  /* Multi-Device POS Ergonomics: Touch POS (1024x768/tablet) vs Compact Desktop */
+  [data-pos-density="touch"] {
+    --pos-ctrl-h: 48px;
+    --pos-ctrl-sm-h: 44px;
+  }
+  [data-pos-density="compact"] {
+    --pos-ctrl-h: 34px;
+    --pos-ctrl-sm-h: 28px;
+  }
+  [data-pos-density="touch"] .pos-touch-target {
+    min-height: 48px !important;
+    font-size: 0.85rem;
+  }
+  [data-pos-density="touch"] .pos-touch-target-sm {
+    min-height: 44px !important;
   }
 }

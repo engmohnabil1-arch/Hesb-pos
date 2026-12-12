@@ -23,6 +23,7 @@ export interface CartPanelProps {
   onAppendNoteTag?: (lineKey: string, tag: string) => void;
   emptyTitle?: string;
   emptyHint?: string;
+  noteQuickTags?: string[];
 }
 
 export const CartPanel: React.FC<CartPanelProps> = ({
@@ -38,6 +39,7 @@ export const CartPanel: React.FC<CartPanelProps> = ({
   onAppendNoteTag,
   emptyTitle = 'السلة فارغة',
   emptyHint = 'اضغط على منتج لإضافته هنا.',
+  noteQuickTags = ['بدون سكر', 'سكر زيادة', 'ثلج', 'حار'],
 }) => {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const prevCountRef = useRef<number>(items.length);
@@ -96,7 +98,7 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-6.5 w-6.5 shrink-0 text-destructive hover:text-destructive"
+                  className="pos-touch-target-sm h-7 w-7 shrink-0 text-destructive hover:text-destructive"
                   onClick={() => onRemove?.(lineKey)}
                   aria-label="حذف الصنف"
                 >
@@ -110,11 +112,11 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                     type="button"
                     variant="outline"
                     size="icon"
-                    className="h-7 w-7 rounded-md transition-transform duration-100 active:scale-90"
+                    className="pos-touch-target-sm h-7 w-7 rounded-md transition-transform duration-100 active:scale-90"
                     onClick={() => onDecrement?.(lineKey)}
                     aria-label="تقليل الكمية"
                   >
-                    <Minus className="h-3 w-3" />
+                    <Minus className="h-3.5 w-3.5" />
                   </Button>
                   <span
                     key={`qty-label-${lineKey}-${item.quantity}`}
@@ -129,11 +131,11 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                     type="button"
                     variant="outline"
                     size="icon"
-                    className="h-7 w-7 rounded-md transition-transform duration-100 active:scale-90"
+                    className="pos-touch-target-sm h-7 w-7 rounded-md transition-transform duration-100 active:scale-90"
                     onClick={() => onIncrement?.(lineKey)}
                     aria-label="زيادة الكمية"
                   >
-                    <Plus className="h-3 w-3" />
+                    <Plus className="h-3.5 w-3.5" />
                   </Button>
                   {onSetExactQuantity ? (
                     <input
@@ -146,7 +148,7 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                         const v = Number(e.target.value);
                         if (Number.isFinite(v) && v >= 0) onSetExactQuantity(lineKey, v);
                       }}
-                      className="h-7 w-12 rounded-md border bg-background px-1 text-center text-[10.5px] tabular-nums focus:outline-none focus:border-primary"
+                      className="pos-touch-target-sm h-7 w-14 rounded-md border bg-background px-1 text-center text-[11px] tabular-nums focus:outline-none focus:border-primary"
                       aria-label="كمية دقيقة"
                     />
                   ) : null}
@@ -165,10 +167,10 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                   value={item.notes ?? ''}
                   onChange={(e) => onUpdateNotes?.(lineKey, e.target.value)}
                   placeholder="ملاحظة…"
-                  className="h-6.5 min-w-20 flex-1 rounded-md border bg-background px-1.5 text-[10.5px]"
+                  className="h-7 min-w-20 flex-1 rounded-md border bg-background px-1.5 text-[10.5px]"
                   aria-label="ملاحظة الصنف"
                 />
-                {['بدون سكر', 'سكر زيادة', 'ثلج', 'حار'].map((tag) => (
+                {noteQuickTags.map((tag) => (
                   <button
                     key={tag}
                     type="button"

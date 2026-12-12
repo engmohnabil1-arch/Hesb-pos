@@ -261,23 +261,27 @@ export const AppLogo: React.FC<AppLogoProps> = ({
   theme = 'obsidian',
   className = '',
 }) => {
+  const uid = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+  const gradLightId = `hesba-ha-light-${uid}`;
+  const gradDarkId = `hesba-ha-dark-${uid}`;
+
   const containerClasses =
     size === 'sm'
-      ? 'h-9 px-2.5 gap-2 rounded-lg'
+      ? 'h-9 px-2 gap-2 rounded-lg'
       : size === 'lg'
-      ? 'h-13 px-3.5 gap-2.5 rounded-xl'
+      ? 'h-13 px-3 gap-2.5 rounded-xl'
       : size === 'xl'
-      ? 'h-16 px-5 gap-3 rounded-xl'
-      : 'h-10 px-3 gap-2.5 rounded-lg';
+      ? 'h-16 px-4 gap-3 rounded-xl'
+      : 'h-10 px-2.5 gap-2.5 rounded-lg';
 
   const iconBoxSize =
     size === 'sm'
-      ? 'h-6 w-6 rounded-md text-xs'
+      ? 'h-7 w-7 rounded-md'
       : size === 'lg'
-      ? 'h-8 w-8 rounded-lg text-base'
+      ? 'h-10 w-10 rounded-lg'
       : size === 'xl'
-      ? 'h-10 w-10 rounded-lg text-lg'
-      : 'h-7 w-7 rounded-md text-sm';
+      ? 'h-12 w-12 rounded-xl'
+      : 'h-8 w-8 rounded-md';
 
   const wordmarkSize =
     size === 'sm'
@@ -297,9 +301,8 @@ export const AppLogo: React.FC<AppLogoProps> = ({
       ? 'text-[11px]'
       : 'text-[9px]';
 
-  const isWhiteSurface = theme === 'white' || theme === 'thermal';
-  // v2 Brand Mark: حرف ح بضربة واحدة + حبة الكسرة الكهرمانية (#E8B04B)
-  const markStroke = theme === 'thermal' ? '#FFFFFF' : '#FFFFFF';
+  const isThermal = theme === 'thermal';
+  const isWhiteSurface = theme === 'white';
 
   return (
     <div
@@ -307,45 +310,207 @@ export const AppLogo: React.FC<AppLogoProps> = ({
       title="حِسبة — كل شغلك محسوب"
       dir="rtl"
     >
-      {/* Geometric Ledger Emblem */}
+      {/* Refined «حِسبة HESBA» Vector Emblem: POS Dashboard + Sculpted ح Growth Arrow */}
       <div
-        style={
-          theme === 'thermal'
-            ? { backgroundColor: '#000000', color: '#FFFFFF' }
-            : isWhiteSurface
-            ? { backgroundColor: 'var(--md-sys-color-primary, #0082DF)', color: '#FFFFFF' }
-            : {
-                backgroundColor: 'color-mix(in srgb, var(--md-sys-color-on-primary) 14%, transparent)',
-                color: 'var(--md-sys-color-on-primary, #FFFFFF)',
-              }
-        }
-        className={`flex items-center justify-center shrink-0 font-bold leading-none ${iconBoxSize}`}
+        className={`flex items-center justify-center shrink-0 overflow-hidden ${iconBoxSize}`}
       >
-        <svg
-          viewBox="0 0 120 126"
-          aria-hidden="true"
-          style={{ height: '72%', width: 'auto', display: 'block' }}
-        >
-          {theme === 'thermal' ? (
-            <circle
-              cx="50"
-              cy="30"
-              r="10"
-              fill="none"
-              stroke="#FFFFFF"
-              strokeWidth="7"
-            />
-          ) : (
-            <circle cx="50" cy="30" r="10" fill={isWhiteSurface ? '#22D3EE' : 'var(--md-sys-color-on-primary, #FFFFFF)'} />
-          )}
-          <path
-            d="M90 42 C62 32 40 50 44 74 C48 96 74 104 92 94 C100 89 102 78 97 72 M97 72 C84 94 56 106 30 101"
+        {isThermal ? (
+          <svg
+            viewBox="0 0 64 64"
             fill="none"
-            stroke={isWhiteSurface ? '#FFFFFF' : 'var(--md-sys-color-on-primary, #FFFFFF)'}
-            strokeWidth="11"
-            strokeLinecap="round"
-          />
-        </svg>
+            aria-hidden="true"
+            className="w-full h-full block"
+          >
+            <rect
+              x="3"
+              y="3"
+              width="58"
+              height="58"
+              rx="13"
+              fill="#FFFFFF"
+              stroke="#000000"
+              strokeWidth="3"
+            />
+            <rect
+              x="14"
+              y="11"
+              width="36"
+              height="25"
+              rx="5"
+              fill="#FFFFFF"
+              stroke="#000000"
+              strokeWidth="3"
+            />
+            <path
+              d="M17 25C24 22 30 23 35 25C23 29 18 37 21 45C23.5 51 32 51 39 45L43 41L46 44L53 34"
+              stroke="#000000"
+              strokeWidth="5.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M46.5 34H53V40.5"
+              stroke="#000000"
+              strokeWidth="4.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ) : isWhiteSurface ? (
+          <svg
+            viewBox="0 0 64 64"
+            fill="none"
+            aria-hidden="true"
+            className="w-full h-full block"
+          >
+            <defs>
+              <linearGradient
+                id={gradLightId}
+                x1="15"
+                y1="24"
+                x2="52"
+                y2="48"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop stopColor="#005EB8" />
+                <stop offset="0.55" stopColor="#0082DF" />
+                <stop offset="1" stopColor="#22D3EE" />
+              </linearGradient>
+            </defs>
+            <rect
+              x="3"
+              y="3"
+              width="58"
+              height="58"
+              rx="14"
+              className="fill-[#FFFFFF] dark:fill-[#0F1722] stroke-[#E2E6EA] dark:stroke-[#22D3EE]/45"
+              strokeWidth="2"
+            />
+            <rect
+              x="15"
+              y="11"
+              width="35"
+              height="25"
+              rx="5"
+              className="fill-[#F0F8FF] dark:fill-[#111822] stroke-[#0B1118] dark:stroke-[#9CB0C2]"
+              strokeWidth="2.6"
+            />
+            <path
+              d="M15 16C15 13.2 17.2 11 20 11H45C47.8 11 50 13.2 50 16V18.5H15V16Z"
+              className="fill-[#0B1118] dark:fill-[#1E293B]"
+            />
+            <circle cx="19.5" cy="14.7" r="1.2" fill="#22D3EE" />
+            <circle cx="23.2" cy="14.7" r="1.2" fill="#22D3EE" />
+            <rect
+              x="32"
+              y="21.5"
+              width="13"
+              height="10.5"
+              rx="2"
+              className="fill-[#E0F2FE] dark:fill-[#0F3242] stroke-[#0082DF] dark:stroke-[#22D3EE]"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M35.5 29.8V26.8M38.5 29.8V25M41.5 29.8V23.5"
+              className="stroke-[#0082DF] dark:stroke-[#22D3EE]"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            <path
+              d="M17 25C24 22 30 23 35 25C23 29 18 37 21 45C23.5 51 32 51 39 45L43 41L46 44L51.2 36.3"
+              stroke={`url(#${gradLightId})`}
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M46.5 34H53V40.5"
+              stroke="#FFB020"
+              strokeWidth="4.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        ) : (
+          <svg
+            viewBox="0 0 64 64"
+            fill="none"
+            aria-hidden="true"
+            className="w-full h-full block"
+          >
+            <defs>
+              <linearGradient
+                id={gradDarkId}
+                x1="15"
+                y1="24"
+                x2="52"
+                y2="48"
+                gradientUnits="userSpaceOnUse"
+              >
+                <stop stopColor="#38BDF8" />
+                <stop offset="0.58" stopColor="#22D3EE" />
+                <stop offset="1" stopColor="#A5F3FC" />
+              </linearGradient>
+            </defs>
+            <rect
+              x="3"
+              y="3"
+              width="58"
+              height="58"
+              rx="14"
+              fill="#0B1118"
+              stroke="#22D3EE"
+              strokeOpacity="0.45"
+              strokeWidth="2"
+            />
+            <rect
+              x="15"
+              y="11"
+              width="35"
+              height="25"
+              rx="5"
+              fill="#111C29"
+              stroke="#9CB0C2"
+              strokeWidth="2.5"
+            />
+            <path
+              d="M15 16C15 13.2 17.2 11 20 11H45C47.8 11 50 13.2 50 16V18.5H15V16Z"
+              fill="#1E293B"
+            />
+            <circle cx="19.5" cy="14.7" r="1.2" fill="#22D3EE" />
+            <circle cx="23.2" cy="14.7" r="1.2" fill="#22D3EE" />
+            <rect
+              x="32"
+              y="21.5"
+              width="13"
+              height="10.5"
+              rx="2"
+              fill="#0F3242"
+              stroke="#22D3EE"
+              strokeWidth="1.2"
+            />
+            <path
+              d="M35.5 29.8V26.8M38.5 29.8V25M41.5 29.8V23.5"
+              stroke="#22D3EE"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+            <path
+              d="M17 25C24 22 30 23 35 25C23 29 18 37 21 45C23.5 51 32 51 39 45L43 41L46 44L51.2 36.3"
+              stroke={`url(#${gradDarkId})`}
+              strokeWidth="5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M46.5 34H53V40.5"
+              stroke="#FFB020"
+              strokeWidth="4.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
       </div>
 
       {/* Crisp Typographic Lockup */}
@@ -358,8 +523,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
           </span>
           <span
             style={{
-              backgroundColor:
-                theme === 'thermal' ? '#000000' : 'var(--hesba-bean, #E8B04B)',
+              backgroundColor: isThermal ? '#000000' : '#FFB020',
             }}
             className="h-1.5 w-1.5 rounded-full shrink-0"
           />
@@ -367,7 +531,7 @@ export const AppLogo: React.FC<AppLogoProps> = ({
         <span
           className={`hesba-sub-word ${subTagSize} font-semibold leading-none whitespace-nowrap mt-1`}
         >
-          {size === 'sm' ? 'POS · ERP' : 'كل شغلك محسوب'}
+          {size === 'sm' ? 'HESBA · POS' : 'كل شغلك محسوب'}
         </span>
       </div>
     </div>

@@ -60,6 +60,7 @@ import { PosSessionLockScreen } from './components/PosSessionLockScreen';
 import { Header } from './components/Header';
 import { AppShell, APP_SHELL_NAV_ITEMS } from './components/ui/AppShell';
 import { getVisibleTabsForRole } from './utils/tabVisibility';
+import { getSectorManifest } from './sectors/manifests';
 import { ViewSuspenseFallback } from './components/ViewSuspenseFallback';
 import { KdsReadyBanner } from './components/KdsReadyBanner';
 import { LaunchSplashScreen } from './components/LaunchSplashScreen';
@@ -745,7 +746,7 @@ export default function App() {
       document.documentElement.classList.toggle('dark', colorMode === 'dark');
       const themeMeta = document.querySelector('meta[name="theme-color"]');
       if (themeMeta) {
-        themeMeta.setAttribute('content', colorMode === 'dark' ? '#111418' : '#F8FAFD');
+        themeMeta.setAttribute('content', colorMode === 'dark' ? '#0B1118' : '#0082DF');
       }
     }
   }, [colorMode]);
@@ -6542,11 +6543,10 @@ export default function App() {
   // كان useManagementSidebar يُطفئ الشل عند pos فيرجع شكل الإدارة القديم؛ الآن المنفصل وفق dedicatedMode فقط (pos/kds).
 
   const appShellItems = React.useMemo(() => {
-    const businessType = systemSetup.businessType;
-    const hasKitchenKds = businessType === 'cafe_only' || businessType === 'patisserie_sweets' || businessType === 'coffee_mill_only' || (businessType as string) === 'both';
-    const showKds = hasKitchenKds && (systemSetup.kitchenWorkflow === 'printer_plus_kds' || systemSetup.kitchenWorkflow === 'hybrid_printers_kds');
-    const showTables = businessType === 'restaurant_cafe' || businessType === 'cafe_only' || (businessType as string) === 'both' || businessType === 'patisserie_sweets';
-    const showDelivery = businessType !== 'gym_fitness' && (businessType as string) !== 'beauty_salon';
+    const manifest = getSectorManifest(systemSetup.businessType);
+    const showKds = manifest.capabilities.hasKds && (systemSetup.kitchenWorkflow === 'printer_plus_kds' || systemSetup.kitchenWorkflow === 'hybrid_printers_kds');
+    const showTables = manifest.capabilities.hasTables;
+    const showDelivery = manifest.capabilities.hasDelivery;
     const allowed = getVisibleTabsForRole(userRole, {
       showTables, showDelivery, showKds,
       cashierCanEditPrices: Boolean(permissions?.cashier?.canEditPrices),

@@ -1074,11 +1074,11 @@ export async function buildStandaloneBundleHtmlString(
     () => `${T_OPEN}${pageTitle}${T_CLOSE}`
   );
 
-  // Embed Official Hesba Shield Logo as inline SVG Data URI so offline windows & shortcuts always show the Hesba Logo
+  // Embed Official Hesba Brand Icon as pure-path inline SVG Data URI so offline windows & shortcuts always show the refined Hesba Logo
   const hesbaSvgIconDataUri =
     'data:image/svg+xml;utf8,' +
     encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512"><rect width="512" height="512" rx="112" fill="#051C14"/><path d="M256 65 L395 105 C395 240 345 325 256 385 C167 325 117 240 117 105 Z" fill="#064E3B" stroke="#10B981" stroke-width="14"/><text x="256" y="290" font-family="sans-serif" font-size="190" font-weight="900" fill="#FFFFFF" text-anchor="middle">ح</text><circle cx="256" cy="315" r="14" fill="#34D399"/><text x="256" y="445" font-family="sans-serif" font-size="46" font-weight="900" fill="#34D399" text-anchor="middle">حِسبة</text></svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none"><rect width="512" height="512" rx="112" fill="#0B1118"/><rect x="10" y="10" width="492" height="492" rx="102" stroke="#22D3EE" stroke-opacity="0.38" stroke-width="5"/><rect x="118" y="94" width="286" height="206" rx="38" fill="#111C29" stroke="#9CB0C2" stroke-width="18"/><path d="M118 132C118 111 135 94 156 94H366C387 94 404 111 404 132V152H118V132Z" fill="#1E293B"/><circle cx="156" cy="123" r="10" fill="#22D3EE"/><circle cx="188" cy="123" r="10" fill="#22D3EE"/><rect x="256" y="176" width="108" height="88" rx="16" fill="#0F3242" stroke="#22D3EE" stroke-width="10"/><path d="M286 244V218M311 244V202M336 244V192" stroke="#22D3EE" stroke-width="14" stroke-linecap="round"/><path d="M134 202C194 176 246 184 282 202C186 236 144 300 168 366C190 416 258 416 314 366L348 332L374 358L420 298" stroke="#22D3EE" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/><path d="M380 280H434V334" stroke="#FFB020" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/></svg>`
     );
 
   rawHtml = rawHtml.replace(
