@@ -3,18 +3,11 @@
 // Props are exactly what the block used: products + onAddQuickItemToCart.
 import React from 'react';
 import { ShieldAlert } from 'lucide-react';
-import type { Product } from '../types';
+import type { Product, QuickItemInput } from '../types';
 
 export interface GeneralCommercialPanelProps {
   products: Product[];
-  onAddQuickItemToCart: (item: {
-    nameAr: string;
-    price: number;
-    unit: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (item: QuickItemInput) => void;
 }
 
 export const GeneralCommercialPanel: React.FC<GeneralCommercialPanelProps> = ({
@@ -44,6 +37,8 @@ export const GeneralCommercialPanel: React.FC<GeneralCommercialPanelProps> = ({
                     price: prod.price,
                     unit: prod.unit || 'قطعة',
                     notes: 'شامل ضمان الوكيل سنة — معاينة واستلام بالمحل',
+                    // AUDIT H-09: these are real catalog units, not a service.
+                    source: { productId: prod.id, quantity: 1, unitPrice: prod.price },
                   })
                 }
                 className="px-3 py-2 rounded-xl text-xs font-bold border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] hover:border-[var(--md-sys-color-primary)] transition-colors cursor-pointer"

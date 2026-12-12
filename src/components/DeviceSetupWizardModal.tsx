@@ -19,7 +19,8 @@ import {
   Loader2,
 } from 'lucide-react';
 import { BusinessActivityMode, AppDedicatedMode } from '../types';
-import { ALL_12_SECTORS_CATALOG } from '../data/sectorsCatalog';
+import { getActiveSectorsCatalog } from '../data/sectorsCatalog';
+import { getPinnedBuildSectorId } from '../sectors/manifests';
 import { ModalShell, StatusIndicator } from './ui/SaasPrimitives';
 import {
   DeviceLicenseState,
@@ -97,15 +98,21 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
 
   const lockedActivity = getLockedDeviceActivity();
   const isProvisioned = isDeviceSetupProvisioned();
+  // SECURITY (audit sector-pin): in a single-sector build the licence must activate this
+  // build's sector only — a code for another sector is refused before anything is saved,
+  // so activation can never re-point this copy to a different activity.
+  const pinnedBuildSector = getPinnedBuildSectorId();
+  const sectorCatalog = getActiveSectorsCatalog();
+  const isPinnedBuild = pinnedBuildSector !== null;
 
   useEffect(() => {
     if (isOpen) {
-      const normalized = currentBusinessType;
-      setSelectedSector(lockedActivity || normalized);
+      const normalized = pinnedBuildSector || lockedActivity || currentBusinessType;
+      setSelectedSector(normalized);
       setSalonGender(currentSalonGender || 'men_barber');
       setSelectedRole(currentDedicatedMode || 'full');
       setStoreNameInput(
-        getCustomStoreNameForActivity(lockedActivity || normalized) ||
+        getCustomStoreNameForActivity(normalized) ||
           currentStoreName ||
           ''
       );
@@ -215,6 +222,13 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
       return;
     }
 
+    if (pinnedBuildSector && verification.activityMode !== pinnedBuildSector) {
+      setErrorMsg(
+        'هذا الكود مخصص لقطاع آخر، ولا يفعّل نسخة هذا النشاط. يرجى طلب كود تفعيل لهذا النشاط من الدعم.'
+      );
+      return;
+    }
+
     const normalizedToken = verification.normalizedToken || rawToken;
     const cleanStore =
       storeNameInput.trim() || verification.customerName || undefined;
@@ -241,8 +255,14 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
     setSuccessMsg('');
     setIsSyncingCloud(true);
     try {
-      const res = await syncCloudActivationForDevice(deviceSerial, selectedSector);
+      const res = await syncCloudActivationForDevice(deviceSerial, pinnedBuildSector || selectedSector);
       if (res.status === 'activated' && res.state && res.activityMode) {
+        if (pinnedBuildSector && res.activityMode !== pinnedBuildSector) {
+          setErrorMsg(
+            'الترخيص السحابي لهذا الجهاز مخصص لقطاع آخر، ولا يفعّل نسخة هذا النشاط.'
+          );
+          return;
+        }
         setLicenseKeyInput(res.state.licenseKey || '');
         finalizeSetupWithVerifiedLicense(
           res.activityMode,
@@ -439,7 +459,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-            {ALL_12_SECTORS_CATALOG.map((sec) => {
+            {sectorCatalog.map((sec) => {
               const isSelected = selectedSector === sec.id;
               const luxTheme = getLuxurySectorTheme(
                 sec.id as BusinessActivityMode,
@@ -449,7 +469,9 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 <button
                   key={sec.id}
                   type="button"
+                  disabled={isPinnedBuild}
                   onClick={() => {
+                    if (isPinnedBuild) return;
                     setSelectedSector(sec.id as BusinessActivityMode);
                     if (
                       selectedRole === 'kds' &&

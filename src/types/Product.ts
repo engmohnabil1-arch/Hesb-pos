@@ -125,8 +125,13 @@ export interface Product {
   /** True when cost was system-estimated (quick item / menu-import default), not owner-entered. */
   costEstimated?: boolean;
   /** Where the cost came from, for display/audit. */
-  costSource?: 'entered' | 'quick_item' | 'menu_import_default';
+  costSource?: 'entered' | 'quick_item' | 'menu_import_default' | 'service_line';
   stock: number;
+  /**
+   * False for explicit service/manufactured quick lines: they have no inventory and must never be
+   * capped, deducted or reported as stocked goods. Absent = true (all catalog products).
+   */
+  trackStock?: boolean;
   unit: string;
   variants?: ProductVariant[];
   modifiers?: ProductModifierGroup[];

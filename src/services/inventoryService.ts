@@ -459,6 +459,19 @@ export function aggregateOrderQuantities(
   return quantitiesByProductId;
 }
 
+// ACCOUNTING (audit H-07): every availability read (sale precheck, B2B, waste) must agree on which
+// stock it measures. A product that already has per-branch entries is branch-tracked, so a missing
+// entry means "no stock in this branch" — not "fall back to another branch's figure". Only a product
+// with no branch map at all (legacy single-stock data) falls back to the company-level `stock`.
+export function getAvailableStockForBranch(product: Product, branchId?: string): number {
+  if (branchId) {
+    const branchEntry = product.branchStocks?.[branchId];
+    if (branchEntry) return Math.max(0, Number(branchEntry.stock) || 0);
+    if (product.branchStocks && Object.keys(product.branchStocks).length > 0) return 0;
+  }
+  return Math.max(0, Number(product.stock) || 0);
+}
+
 export function validateOrderStockAvailability(params: {
   products: readonly Product[];
   items: readonly CartItem[];
@@ -475,8 +488,7 @@ export function validateOrderStockAvailability(params: {
     const requestedQty = nextQtyMap.get(product.id) ?? 0;
     const previouslyDeductedQty = oldQtyMap.get(product.id) ?? 0;
     const netDeduction = roundQuantity(requestedQty - previouslyDeductedQty);
-    const branchEntry = params.branchId ? product.branchStocks?.[params.branchId] : undefined;
-    const availableStock = branchEntry ? branchEntry.stock : product.stock;
+    const availableStock = getAvailableStockForBranch(product, params.branchId);
 
     if (netDeduction > 0 && availableStock + 0.0001 < netDeduction) {
       return {
@@ -775,7 +787,14 @@ export function deductProductStock(
   if (quantityToDeduct <= 0) return [...products];
   return products.map((product) => {
     if (product.id !== productId) return product;
-    const nextStock = Math.max(0, roundQuantity(product.stock - quantityToDeduct));
+    // ACCOUNTING (audit H-08): this used to subtract from `product.stock` (which can be the last
+    // traded branch's figure) and then write the result into the *requested* branch — a sale/waste
+    // in branch B was able to overwrite branch A's balance with B's number. Measure the same slot
+    // the write targets.
+    const nextStock = Math.max(
+      0,
+      roundQuantity(getAvailableStockForBranch(product, branchId) - quantityToDeduct)
+    );
     const nextBatches = consumeBatchesFefo(product.batches, quantityToDeduct, branchId).nextBatches;
     const updated = updateProductBranchEntry(product, branchId, nextStock, product.cost);
     return {

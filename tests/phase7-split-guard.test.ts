@@ -929,8 +929,12 @@ expect(!posSrc37.includes("businessType === 'beauty_salon' && (() => {"), 'salon
 expect(posSrc37.includes("React.lazy(() => import('./pos/SectorHubPanel')"), 'hub module lazy-loaded');
 expect(posSrc37.includes('<SectorHubPanelLazy'), 'PosView renders hub panel');
 expect(posSrc37.includes('<SalonStylistStripLazy'), 'PosView renders salon strip');
-expect(posSrc37.includes('const handleAddQuickItemToCart = (params: {'), 'quick-item handler stays in PosView');
-expect(posSrc37.includes('costEstimated: true'), 'unknown-cost flag preserved in quick item');
+expect(posSrc37.includes('const handleAddQuickItemToCart = (params: QuickItemInput) => {'), 'quick-item handler stays in PosView');
+// AUDIT H-09: the handler no longer fabricates a product; the "unknown cost, never a guessed
+// margin" rule moved into the pure builder and must still hold there.
+const quickItemSrc = readFileSync(join(process.cwd(), 'src/services/quickItemService.ts'), 'utf8');
+expect(quickItemSrc.includes('costEstimated: true'), 'unknown-cost flag preserved in quick item');
+expect(!posSrc37.includes('stock: 999'), 'no phantom 999 stock in the quick-item path');
 expect(posSrc37.includes('onOpenBookings={() => setIsSalonBookingsModalOpen(true)}'), 'bookings opener wired through');
 
 // --- step 38: global alerts + factory-PIN gate extracted into components/GlobalAlerts (verbatim) ---

@@ -168,6 +168,8 @@ export interface CartItem {
   notes?: string;
   pricingTier?: 'retail' | 'semi_wholesale' | 'wholesale';
   appliedUnitPrice?: number;
+  /** Explicit service/manufactured line: no inventory movement, no product COGS. */
+  isService?: boolean;
 }
 
 export function getCartItemUnitPrice(cartItem: CartItem): number {

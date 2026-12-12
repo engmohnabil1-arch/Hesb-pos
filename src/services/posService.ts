@@ -226,10 +226,19 @@ export function addItemToCart(
     selectedColor?: string;
     notes?: string;
     appliedUnitPrice?: number;
+    /**
+     * Caller already validated availability against the SELLING BRANCH (quick-item sales do this in
+     * quickItemService). Skip the company-level `product.stock` cap, which can reflect another
+     * branch's figure and would otherwise reject a sale the branch can fulfil.
+     */
+    skipStockCap?: boolean;
   }
 ): CartItem[] {
   const safeQty = roundQuantity(customQuantity);
-  if (product.stock <= 0 || safeQty <= 0) {
+  // Service/manufactured lines (trackStock === false) have no inventory by design; everything else
+  // keeps the existing stock gate. See src/types/QuickItem.ts for the two quick-sale shapes.
+  const tracksStock = product.trackStock !== false;
+  if (safeQty <= 0 || (tracksStock && !options?.skipStockCap && product.stock <= 0)) {
     return [...currentCart];
   }
 
@@ -287,7 +296,11 @@ export function addItemToCart(
       .reduce((sum, cartItem) => sum + cartItem.quantity, 0)
   );
 
-  if (roundQuantity(totalProductQtyInCart + safeQty) > product.stock + 0.0001) {
+  if (
+    !options?.skipStockCap &&
+    tracksStock &&
+    roundQuantity(totalProductQtyInCart + safeQty) > product.stock + 0.0001
+  ) {
     return [...currentCart];
   }
 

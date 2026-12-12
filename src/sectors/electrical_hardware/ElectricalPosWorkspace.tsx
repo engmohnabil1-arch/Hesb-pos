@@ -8,7 +8,7 @@ import {
   ShieldCheck,
   Wrench,
 } from 'lucide-react';
-import type { Currency, Dialect, Product, UserRole } from '../../types';
+import type { Currency, Dialect, Product, QuickItemInput, UserRole } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 import {
   ProductTileGrid,
@@ -31,14 +31,7 @@ export interface ElectricalPosWorkspaceProps {
   isOutOfStock: (product: Product) => boolean;
   userRole: UserRole;
   isTouchLayout: boolean;
-  onAddQuickItemToCart: (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (params: QuickItemInput) => void;
 }
 
 type ElectricalTab = 'catalog' | 'cable_cut' | 'serial_warranty';
@@ -125,6 +118,21 @@ export const ElectricalPosWorkspace: React.FC<ElectricalPosWorkspaceProps> = ({
   const grossCutTotal = metersNum * unitPriceNum;
   const netCutTotal = Math.round(grossCutTotal * (1 - tradeDiscountPct / 100) * 100) / 100;
 
+  // AUDIT H-09: a cut is a real stock movement. Wires are stocked in rolls (100 m / 5 m), so the
+  // cart quantity must be expressed in the product's own stock unit — never as a phantom metre.
+  const metersPerStockUnitOf = (wire: Product): number =>
+    wire.unit.includes('100') ? 100 : wire.unit.includes('5 متر') ? 5 : 1;
+
+  const wireSourceFor = (wire: Product, meters: number, total: number) => {
+    const stockQty = meters / metersPerStockUnitOf(wire);
+    return {
+      productId: wire.id,
+      quantity: stockQty,
+      unitPrice: Math.round((total / stockQty) * 100) / 100,
+      warrantyMonths,
+    };
+  };
+
   const handleAddCableCutToCart = () => {
     if (!activeWire || metersNum <= 0 || netCutTotal <= 0) return;
     onAddQuickItemToCart({
@@ -138,6 +146,7 @@ export const ElectricalPosWorkspace: React.FC<ElectricalPosWorkspaceProps> = ({
       ]
         .filter(Boolean)
         .join(' | '),
+      source: wireSourceFor(activeWire, metersNum, netCutTotal),
     });
   };
 
@@ -225,6 +234,7 @@ export const ElectricalPosWorkspace: React.FC<ElectricalPosWorkspaceProps> = ({
                           price: total,
                           unit: `قص ${qty} متر`,
                           notes: `سعر المتر: ${pricePerM}`,
+                          source: wireSourceFor(activeWire, qty, total),
                         });
                       }
                     }}
@@ -464,6 +474,13 @@ export const ElectricalPosWorkspace: React.FC<ElectricalPosWorkspaceProps> = ({
                           price: prod.price,
                           unit: prod.unit,
                           notes: `سيريال: ${sn} — ضمان ساري`,
+                          // AUDIT H-09: a serialised unit is a real, single-piece stock movement.
+                          source: {
+                            productId: prod.id,
+                            quantity: 1,
+                            unitPrice: prod.price,
+                            serialNumber: sn,
+                          },
                         });
                       } else {
                         onActivateProduct(prod);

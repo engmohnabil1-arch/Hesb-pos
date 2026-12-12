@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Layers, ShieldCheck, Store } from 'lucide-react';
-import type { Currency, Dialect, Product } from '../../types';
+import type { Currency, Dialect, Product, QuickItemInput } from '../../types';
 import {
   ProductTileGrid,
   type ProductTileGridCategory,
@@ -24,12 +24,7 @@ export interface GeneralCommercialPosWorkspaceProps {
     options?: { notes?: string; appliedUnitPrice?: number }
   ) => void;
   isOutOfStock: (product: Product) => boolean;
-  onAddQuickItemToCart: (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-  }) => void;
+  onAddQuickItemToCart: (params: QuickItemInput) => void;
 }
 
 type PriceTier = 'retail' | 'semi_wholesale' | 'wholesale';

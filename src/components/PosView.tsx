@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { shortId, codeId } from '../utils/generateId';
 import {
   Search,
   Plus,
@@ -37,6 +36,7 @@ import {
   validateAndRepriceQrOrderItems,
 } from '../utils/qrOrderBridge';
 import { validateOrderStockAvailability } from '../services/inventoryService';
+import { addQuickItemToCart } from '../services/quickItemService';
 import { getOrCreateDeviceSerial } from '../utils/licenseManager';
 import { readEncryptedJson, writeEncryptedJson } from '../utils/securityEngine';
 import { useBarcodeScanner } from '../hooks/useBarcodeScanner';
@@ -76,6 +76,7 @@ import {
   ProductVariant,
   CartItemSelectedModifier,
   ShiftZReport,
+  QuickItemInput,
   getCartItemDisplayTitle,
   getCartItemLineKey,
   getCartItemUnitPrice,
@@ -277,6 +278,7 @@ export const PosView: React.FC<PosViewProps> = ({
   const [mobilePosTab, setMobilePosTab] = useState<'catalog' | 'cart'>('catalog');
   const [isSpecialHubOpen, setIsSpecialHubOpen] = useState<boolean>(false);
   const [isTouchModeLarge, setIsTouchModeLarge] = useState<boolean>(false);
+  const [quickItemError, setQuickItemError] = useState<string>('');
   const [drawerKickToast, setDrawerKickToast] = useState<string>('');
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [scanFeedback, setScanFeedback] = useState<{
@@ -1297,45 +1299,24 @@ export const PosView: React.FC<PosViewProps> = ({
     addToCart(product, customQty, options);
   };
 
-  // Quick custom item (patisserie/gym/... hubs): builds a throwaway product
-  // with an explicitly unknown cost — never a silently guessed fake margin.
-  const handleAddQuickItemToCart = (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => {
-    const { nameAr, price, unit, notes, customerName: cName, customerPhone: cPhone } = params;
-    const customProd: Product = {
-      id: shortId('swt-custom'),
-      sku: codeId('SWT'),
-      barcode: `22${Date.now().toString().slice(-10)}`,
-      nameAr,
-      nameEg: nameAr,
-      nameEn: nameAr,
-      price,
-      unit: unit || 'قطعة',
-      category: 'specialty_beans',
-      cost: 0, // تكلفة غير محسوبة بعد — لا تخمين صامت
-      costEstimated: true,
-      costSource: 'quick_item',
-      stock: 999,
-      imageUrl: '',
-      lowStockThreshold: 1,
-    };
-    setCart((prev) => [
-      ...prev,
-      {
-        product: customProd,
-        quantity: 1,
-        price,
-        notes,
-      },
-    ]);
-    if (cName) setCustomerName(cName);
-    if (cPhone) setCustomerPhone(cPhone);
+  // Quick sale (patisserie/gym/electrical/... panels). Two explicit shapes — real catalog product
+  // with branch stock + real COGS, or a flagged service line with no invented stock. See
+  // src/services/quickItemService.ts (audit H-09). Failures are shown, never silently swallowed.
+  const handleAddQuickItemToCart = (params: QuickItemInput) => {
+    const result = addQuickItemToCart({
+      cart,
+      products,
+      input: params,
+      branchId: currentBranch.id,
+    });
+    if (!result.ok) {
+      setQuickItemError(result.errorMessage);
+      return;
+    }
+    setCart(result.cart);
+    setQuickItemError('');
+    if (params.customerName) setCustomerName(params.customerName);
+    if (params.customerPhone) setCustomerPhone(params.customerPhone);
   };
 
   const handleConfirmVariantPicker = () => {
@@ -2252,6 +2233,26 @@ export const PosView: React.FC<PosViewProps> = ({
             <span className="text-xs bg-white/20 px-2.5 py-0.5 rounded-full font-bold">
               الدرج
             </span>
+          </div>
+        )}
+
+        {quickItemError && (
+          <div
+            role="alert"
+            className="rounded-xl bg-[var(--md-sys-color-error-container)] text-[var(--md-sys-color-on-error-container)] px-4 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-between gap-2"
+          >
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4" />
+              <span>{quickItemError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setQuickItemError('')}
+              className="h-7 w-7 rounded-full flex items-center justify-center hover:bg-black/10 transition-colors cursor-pointer"
+              aria-label="إغلاق التنبيه"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         )}
       </div>

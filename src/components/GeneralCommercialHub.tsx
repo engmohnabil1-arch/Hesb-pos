@@ -46,6 +46,7 @@ import {
   GeneralSubActivityType,
   GymMemberSubscription,
   Product,
+  QuickItemInput,
   UserRole,
 } from '../types';
 import {
@@ -91,14 +92,7 @@ interface GeneralCommercialHubProps {
   salonGenderMode?: string;
   userRole?: UserRole;
   canViewCustomerDatabase?: boolean;
-  onAddQuickItemToCart: (item: {
-    nameAr: string;
-    price: number;
-    unit: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (item: QuickItemInput) => void;
   products: Product[];
 }
 

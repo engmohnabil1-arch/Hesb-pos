@@ -60,7 +60,7 @@ import { PosSessionLockScreen } from './components/PosSessionLockScreen';
 import { Header } from './components/Header';
 import { AppShell, APP_SHELL_NAV_ITEMS } from './components/ui/AppShell';
 import { getVisibleTabsForRole } from './utils/tabVisibility';
-import { getSectorManifest } from './sectors/manifests';
+import { getPinnedBuildSectorId, getSectorManifest } from './sectors/manifests';
 import { ViewSuspenseFallback } from './components/ViewSuspenseFallback';
 import { KdsReadyBanner } from './components/KdsReadyBanner';
 import { LaunchSplashScreen } from './components/LaunchSplashScreen';
@@ -215,6 +215,7 @@ import {
   commitOrderStockDeduction,
   extractOrderStockMovements,
   deductProductStock,
+  getAvailableStockForBranch,
   restoreStockFromRefund,
   rollbackStockSnapshot,
   setAbsoluteProductStock,
@@ -1298,8 +1299,11 @@ export default function App() {
     salonGenderOverride?: 'men_barber' | 'women_salon' | 'both',
     skipBridgePush?: boolean
   ) => {
-    const businessType: BusinessActivityMode =
-      rawType;
+    // SECURITY (audit sector-pin): a single-sector build is pinned to its build sector for
+    // the whole session — no caller (settings, setup wizard, cloud activation sync) may
+    // re-point this copy to another activity. Activation only ever opens this sector.
+    const pinnedSector = getPinnedBuildSectorId();
+    const businessType: BusinessActivityMode = pinnedSector || rawType;
     const resolvedSalonGender: 'men_barber' | 'women_salon' =
       (salonGenderOverride || systemSetup.salonGenderMode) === 'women_salon'
         ? 'women_salon'
@@ -1500,9 +1504,17 @@ export default function App() {
       try {
         await refreshLicensePublicKeyFromServer();
         if (cancelled) return;
-        const res = await syncCloudActivationForDevice(serial, systemSetup.businessType);
+        const res = await syncCloudActivationForDevice(serial, getPinnedBuildSectorId() || systemSetup.businessType);
         if (cancelled) return;
         if (res.status === 'activated' && res.state && res.activityMode) {
+          // SECURITY (audit sector-pin): in a pinned build, a cloud licence for another
+          // sector must not switch this session — resolve the state for the pinned sector
+          // instead and never call the sector switcher with the foreign activity.
+          const pinnedSector = getPinnedBuildSectorId();
+          if (pinnedSector && res.activityMode !== pinnedSector) {
+            setLicenseState(getSavedLicenseState(pinnedSector));
+            return;
+          }
           setLicenseState(res.state);
           if (res.activityMode !== systemSetup.businessType) {
             selectBusinessTypeRef.current(res.activityMode, undefined, true);
@@ -1543,7 +1555,7 @@ export default function App() {
       try {
         const serial = licenseState.deviceSerial;
         if (!serial) return;
-        const res = await syncCloudActivationForDevice(serial, systemSetup.businessType);
+        const res = await syncCloudActivationForDevice(serial, getPinnedBuildSectorId() || systemSetup.businessType);
         if (disposed) return;
         if ((res.status === 'revoked' || res.status === 'not_found') && res.state) {
           // "not_found" == the subscription row was deleted (cancelled annual plan), see above.
@@ -4701,6 +4713,7 @@ export default function App() {
       products,
       recipes,
       items: paidItems,
+      branchId: activeBranch.id,
     });
     if (!precheck.ok) {
       setTableActionError(
@@ -4714,6 +4727,7 @@ export default function App() {
       existingInvoices: orders,
       items: paidItems,
       branchName: activeBranch.name,
+      branchId: activeBranch.id,
       taxNumber: activeBranch.taxNumber,
       cashierName,
       orderType: 'dine_in',
@@ -5386,10 +5400,11 @@ export default function App() {
     const qtyToBill = Math.max(0.01, Number(productQty ?? weightKg) || 1);
     const matchedProd = productId ? products.find((p) => p.id === productId) : undefined;
     if (productId && productQty && productQty > 0 && matchedProd) {
-      if (matchedProd.stock + 0.0001 < productQty) {
+      const availableInBranch = getAvailableStockForBranch(matchedProd, activeBranch.id);
+      if (availableInBranch + 0.0001 < productQty) {
         return {
           ok: false,
-          errorMessage: `الرصيد المتاح بالمخزن للصنف "${matchedProd.nameEg}" هو ${matchedProd.stock} فقط ولا يكفي لخصم ${productQty}.`,
+          errorMessage: `الرصيد المتاح بالمخزن للصنف "${matchedProd.nameEg}" هو ${availableInBranch} فقط ولا يكفي لخصم ${productQty}.`,
         };
       }
       setProducts((prev) => {
@@ -5447,6 +5462,7 @@ export default function App() {
       existingInvoices: orders,
       items: [b2bCartItem],
       branchName: activeBranch.name,
+      branchId: activeBranch.id,
       taxNumber: activeBranch.taxNumber,
       cashierName: `${cashierName} (B2B)`,
       orderType: 'takeaway',
@@ -7415,6 +7431,7 @@ export default function App() {
               products,
               recipes,
               items: qrOrder.items,
+              branchId: activeBranch.id,
             });
             if (!precheck.ok) {
               return { ok: false, errorMessage: precheck.errorMessage };
@@ -7423,6 +7440,7 @@ export default function App() {
               existingInvoices: orders,
               items: qrOrder.items,
               branchName: qrOrder.branch || activeBranch.name,
+              branchId: activeBranch.id,
               taxNumber: activeBranch.taxNumber,
               cashierName: qrOrder.cashierName || 'طلب ذاتي عبر QR Menu',
               orderType: qrOrder.orderType,
