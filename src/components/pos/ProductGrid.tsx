@@ -122,7 +122,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
     []
   );
 
-  const [categoryWrapMode, setCategoryWrapMode] = React.useState<'scroll' | 'wrapped'>('scroll');
+  const [categoryWrapMode, setCategoryWrapMode] = React.useState<'scroll' | 'wrapped'>('wrapped');
   const catScrollRef = React.useRef<HTMLDivElement | null>(null);
   const dragStateRef = React.useRef<{ active: boolean; startX: number; scrollLeft: number; moved: boolean }>({
     active: false,
@@ -222,7 +222,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
               }}
               className={
                 categoryWrapMode === 'wrapped'
-                  ? 'flex flex-wrap items-center gap-1.5 w-full min-w-0 pr-0.5'
+                  ? 'flex flex-wrap items-center gap-1.5 w-full min-w-0 pr-0.5 max-h-[4.6rem] overflow-y-auto overscroll-contain'
                   : 'flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto scroll-smooth flex-nowrap pb-0.5 cursor-grab active:cursor-grabbing select-none touch-pan-x overscroll-x-contain no-scrollbar'
               }
             >
@@ -259,7 +259,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                       if (dragStateRef.current.moved) return;
                       onSelectCategory(category.id);
                     }}
-                    className={`h-9 sm:h-10 px-3.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 border cursor-pointer shrink-0 ${
+                    className={`h-8 px-3 rounded-full text-[11px] font-bold whitespace-nowrap max-w-full transition-colors flex items-center gap-1.5 border cursor-pointer shrink-0 ${
                       isSelected
                         ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-transparent shadow-2xs'
                         : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)]'
@@ -270,9 +270,9 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                         isSelected ? 'text-[var(--md-sys-color-primary)]' : 'text-[var(--md-sys-color-on-surface-variant)]'
                       }`}
                     />
-                    <span>{category.label}</span>
+                    <span className="truncate">{category.label}</span>
                     <span
-                      className={`text-[11px] font-mono font-bold tabular-nums ${
+                      className={`text-[10px] font-mono font-bold tabular-nums ${
                         isSelected ? 'opacity-80' : 'text-[var(--md-sys-color-outline)]'
                       }`}
                     >
@@ -509,13 +509,13 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                             onEditProductRequest(product);
                           }}
                           title="تعديل الصنف"
-                          className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center border border-[var(--md-sys-color-outline-variant)] cursor-pointer"
+                          className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center border border-[var(--md-sys-color-outline-variant)] cursor-pointer"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
                       )}
                       <span
-                        className={`h-8 w-8 rounded-full flex items-center justify-center transition-colors ${
+                        className={`h-7 w-7 rounded-full flex items-center justify-center transition-colors ${
                           isOutOfStock
                             ? 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)]'
                             : inCartQty > 0
@@ -537,7 +537,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           className={`grid ${
             isTouchModeLarge
               ? 'grid-cols-2 sm:grid-cols-3 gap-3'
-              : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5'
+              : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2'
           } flex-1 min-h-0 overflow-y-auto content-start pb-20 lg:pb-4 pr-0.5`}
         >
           {products.map((product) => {
@@ -570,7 +570,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                 {/* Tier 1: Visual Media Header */}
                 <div
                   className={`relative shrink-0 ${
-                    isTouchModeLarge ? 'h-36 sm:h-40' : 'h-28 sm:h-32'
+                    isTouchModeLarge ? 'h-28 sm:h-32' : 'h-20 sm:h-24'
                   } w-full overflow-hidden bg-[var(--md-sys-color-surface-container)] border-b border-[var(--md-sys-color-outline-variant)]`}
                 >
                   <img
@@ -631,7 +631,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                       )}
                     </div>
 
-                    <p className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors leading-snug line-clamp-2">
+                    <p className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors leading-snug line-clamp-2">
                       {product.nameEg}
                     </p>
 
@@ -693,7 +693,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
 
                   {/* Tier 3: Price & Primary Add Dock */}
                   <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]/70 flex items-center justify-between gap-2">
-                    <span className="font-extrabold text-sm sm:text-base font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
+                    <span className="font-extrabold text-xs sm:text-sm font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
                       {priceSummary.hasVariants
                         ? `${formatCurrency(priceSummary.minPrice, currency, dialect)}+`
                         : formatCurrency(product.price, currency, dialect)}
@@ -708,13 +708,13 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                             onEditProductRequest(product);
                           }}
                           title="تعديل الصنف"
-                          className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors border border-[var(--md-sys-color-outline-variant)] cursor-pointer"
+                          className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors border border-[var(--md-sys-color-outline-variant)] cursor-pointer"
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
                       )}
                       <span
-                        className={`h-8 w-8 rounded-full flex items-center justify-center transition-colors ${
+                        className={`h-7 w-7 rounded-full flex items-center justify-center transition-colors ${
                           isOutOfStock
                             ? 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)]'
                             : inCartQty > 0

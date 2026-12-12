@@ -1,0 +1,313 @@
+From d85b0bc69418c38ec4d7c7b652c59c4317e22139 Mon Sep 17 00:00:00 2001
+From: Hesba Dev <hesba-dev@project.local>
+Date: Sat, 12 Dec 2026 03:27:41 +0000
+Subject: [PATCH] ui: wrap categories, scrollable checkout column, auto-scroll
+ cart, smaller controls
+
+---
+ src/components/PosView.tsx         |  2 +-
+ src/components/pos/Cart.tsx        | 31 ++++++++++++++++++++----------
+ src/components/pos/Payment.tsx     | 14 +++++++-------
+ src/components/pos/ProductGrid.tsx | 26 ++++++++++++-------------
+ 4 files changed, 42 insertions(+), 31 deletions(-)
+
+diff --git a/src/components/PosView.tsx b/src/components/PosView.tsx
+index f00e810..f0db8bc 100644
+--- a/src/components/PosView.tsx
++++ b/src/components/PosView.tsx
+@@ -2837,7 +2837,7 @@ export const PosView: React.FC<PosViewProps> = ({
+       {/* LEFT SIDE (RTL الأخير): M3 Cart & Payment Ticket — العربة في أقصى اليسار حسب v2 */}
+       <div
+         id="pos-checkout-panel"
+-        className={`lg:order-2 lg:col-span-5 xl:col-span-4 md3-pos-cart-dock p-2.5 sm:p-3 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${
++        className={`lg:order-2 lg:col-span-5 xl:col-span-4 md3-pos-cart-dock p-2.5 sm:p-3 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-y-auto overscroll-contain ${
+           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
+         }`}
+       >
+diff --git a/src/components/pos/Cart.tsx b/src/components/pos/Cart.tsx
+index 2f4242a..30f6c5a 100644
+--- a/src/components/pos/Cart.tsx
++++ b/src/components/pos/Cart.tsx
+@@ -254,13 +254,24 @@ export const Cart: React.FC<CartProps> = ({
+     businessType === 'coffee_mill_only' ||
+     businessType === 'general_commercial';
+ 
++  // Keep the newest line in view: a long order used to grow below the fold with no sign of it.
++  const cartListRef = React.useRef<HTMLDivElement | null>(null);
++  const previousCartLength = React.useRef(cart.length);
++  React.useEffect(() => {
++    const list = cartListRef.current;
++    if (list && cart.length > previousCartLength.current) {
++      list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
++    }
++    previousCartLength.current = cart.length;
++  }, [cart.length]);
++
+   return (
+     <>
+       {isMobileCartTab && (
+         <button
+           type="button"
+           onClick={onReturnToCatalogMobile}
+-          className="lg:hidden flex items-center justify-center gap-2 w-full h-11 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors cursor-pointer"
++          className="lg:hidden flex items-center justify-center gap-2 w-full h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors cursor-pointer"
+         >
+           <ArrowRight className="h-4 w-4 rotate-180 rtl:rotate-0 text-[var(--md-sys-color-on-surface-variant)]" />
+           <span>
+@@ -269,7 +280,7 @@ export const Cart: React.FC<CartProps> = ({
+         </button>
+       )}
+ 
+-      <div className="flex flex-col flex-1 min-h-0 gap-2">
++      <div className="flex flex-col flex-1 min-h-[300px] gap-2">
+         {/* Clean M3 Ticket Header */}
+         <div className="shrink-0 pb-2.5 border-b border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-2">
+           <div className="flex items-center gap-2.5 min-w-0">
+@@ -699,10 +710,10 @@ export const Cart: React.FC<CartProps> = ({
+         )}
+ 
+         {/* Cart Items List — Flex-1 so it ALWAYS scrolls independently without pushing Pay buttons off screen */}
+-        <div className="flex-1 min-h-[84px] overflow-y-auto divide-y divide-[var(--md-sys-color-outline-variant)]/70 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-1.5">
++        <div ref={cartListRef} className="flex-1 min-h-[150px] overflow-y-auto overscroll-contain divide-y divide-[var(--md-sys-color-outline-variant)]/70 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-1.5">
+           {cart.length === 0 ? (
+             <div className="py-8 text-center text-[var(--md-sys-color-on-surface-variant)]">
+-              <div className="mx-auto h-11 w-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-[var(--md-sys-color-primary)] mb-2">
++              <div className="mx-auto h-10 w-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-[var(--md-sys-color-primary)] mb-2">
+                 <ShoppingBag className="h-5 w-5" />
+               </div>
+               <p className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
+@@ -771,7 +782,7 @@ export const Cart: React.FC<CartProps> = ({
+                         title={
+                           userRole === 'cashier' ? 'تقليل الكمية يتطلب باسورد المدير' : 'تقليل الكمية'
+                         }
+-                        className="h-10 w-10 flex items-center justify-center rounded-lg text-[var(--md-sys-color-on-surface-variant)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error-container)]/50 hover:text-[var(--md-sys-color-error)] dark:hover:text-[var(--md-sys-color-error)] transition cursor-pointer"
++                        className="h-9 w-10 flex items-center justify-center rounded-lg text-[var(--md-sys-color-on-surface-variant)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error-container)]/50 hover:text-[var(--md-sys-color-error)] dark:hover:text-[var(--md-sys-color-error)] transition cursor-pointer"
+                       >
+                         <Minus className="h-4 w-4 stroke-[2.5]" />
+                       </button>
+@@ -782,7 +793,7 @@ export const Cart: React.FC<CartProps> = ({
+                         type="button"
+                         aria-label={`زيادة كمية ${displayTitle}`}
+                         onClick={() => onUpdateQuantity(lineKey, 1)}
+-                        className="h-10 w-10 flex items-center justify-center rounded-lg text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)] transition cursor-pointer"
++                        className="h-9 w-10 flex items-center justify-center rounded-lg text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)] transition cursor-pointer"
+                       >
+                         <Plus className="h-4 w-4 stroke-[2.5]" />
+                       </button>
+@@ -1780,7 +1791,7 @@ export const Cart: React.FC<CartProps> = ({
+           <button
+             type="button"
+             onClick={onToggleCustomerPanel}
+-            className={`h-10 flex items-center justify-center gap-1.5 px-2.5 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
++            className={`h-9 flex items-center justify-center gap-1.5 px-2.5 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+               showCustomerPanel || customerName || customerPhone
+                 ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
+                 : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
+@@ -1793,7 +1804,7 @@ export const Cart: React.FC<CartProps> = ({
+           <button
+             type="button"
+             onClick={onOpenDiscountPanel}
+-            className={`h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
++            className={`h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+               showDiscountPanel || discountPercent > 0
+                 ? 'bg-[var(--md-sys-color-secondary-container)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-secondary-container)]'
+                 : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
+@@ -1818,7 +1829,7 @@ export const Cart: React.FC<CartProps> = ({
+               type="button"
+               onClick={onOpenSplitBillModal}
+               disabled={cart.length === 0}
+-              className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
++              className="h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+               title="تقسيم الفاتورة"
+             >
+               <Split className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
+@@ -1830,7 +1841,7 @@ export const Cart: React.FC<CartProps> = ({
+             type="button"
+             onClick={onHoldCurrentOrder}
+             disabled={cart.length === 0}
+-            className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
++            className="h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+             title="تعليق الفاتورة"
+           >
+             <PauseCircle className="h-4 w-4 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] shrink-0" />
+diff --git a/src/components/pos/Payment.tsx b/src/components/pos/Payment.tsx
+index 8cd3366..16c1a12 100644
+--- a/src/components/pos/Payment.tsx
++++ b/src/components/pos/Payment.tsx
+@@ -118,7 +118,7 @@ export const Payment: React.FC<PaymentProps> = ({
+     paymentMethod !== 'credit';
+ 
+   return (
+-    <div className="shrink-0 flex flex-col min-h-0 max-h-[56vh] border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]">
++    <div className="shrink-0 flex flex-col min-h-0 max-h-[46vh] border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]">
+       {/* Scrollable Secondary Breakdown & Payment Options (Never pushes Sticky Pay Footer off-screen) */}
+       <div className="flex-1 min-h-0 overflow-y-auto pt-2.5 pb-2 space-y-2 pr-0.5">
+         {/* Financial Breakdown Ledger */}
+@@ -513,7 +513,7 @@ export const Payment: React.FC<PaymentProps> = ({
+               type="button"
+               onClick={onCheckout}
+               disabled={!isSplitValid}
+-              className="flex-1 h-12 rounded-2xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-extrabold text-sm transition disabled:opacity-40 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap px-3"
++              className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-extrabold text-sm transition disabled:opacity-40 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap px-3"
+             >
+               <Split className="h-4 w-4 shrink-0" />
+               <span>تأكيد الدفع المختلط (كاش + فيزا)</span>
+@@ -521,7 +521,7 @@ export const Payment: React.FC<PaymentProps> = ({
+             <button
+               type="button"
+               onClick={() => onChangePaymentMethod('cash')}
+-              className="h-12 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
++              className="h-10 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
+             >
+               كاش/فيزا
+             </button>
+@@ -532,7 +532,7 @@ export const Payment: React.FC<PaymentProps> = ({
+               type="button"
+               onClick={onCheckout}
+               disabled={!isCreditCustomerValid}
+-              className="flex-1 h-12 rounded-2xl bg-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error)] text-white font-extrabold text-sm transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
++              className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error)] text-white font-extrabold text-sm transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
+             >
+               {userRole === 'cashier' && <Lock className="h-4 w-4 shrink-0" />}
+               <span>
+@@ -542,7 +542,7 @@ export const Payment: React.FC<PaymentProps> = ({
+             <button
+               type="button"
+               onClick={() => onChangePaymentMethod('cash')}
+-              className="h-12 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
++              className="h-10 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
+             >
+               كاش/فيزا
+             </button>
+@@ -552,7 +552,7 @@ export const Payment: React.FC<PaymentProps> = ({
+             <button
+               type="button"
+               onClick={onCheckout}
+-              className="flex-1 h-12 rounded-2xl bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-extrabold text-sm transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap px-3"
++              className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-extrabold text-sm transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap px-3"
+             >
+               <Smartphone className="h-4 w-4 shrink-0" />
+               <span>تأكيد الدفع ({paymentMethod}) وطباعة الفاتورة</span>
+@@ -560,7 +560,7 @@ export const Payment: React.FC<PaymentProps> = ({
+             <button
+               type="button"
+               onClick={() => onChangePaymentMethod('cash')}
+-              className="h-12 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
++              className="h-10 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
+             >
+               كاش/فيزا
+             </button>
+diff --git a/src/components/pos/ProductGrid.tsx b/src/components/pos/ProductGrid.tsx
+index 66a9c6c..023b01c 100644
+--- a/src/components/pos/ProductGrid.tsx
++++ b/src/components/pos/ProductGrid.tsx
+@@ -122,7 +122,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
+     []
+   );
+ 
+-  const [categoryWrapMode, setCategoryWrapMode] = React.useState<'scroll' | 'wrapped'>('scroll');
++  const [categoryWrapMode, setCategoryWrapMode] = React.useState<'scroll' | 'wrapped'>('wrapped');
+   const catScrollRef = React.useRef<HTMLDivElement | null>(null);
+   const dragStateRef = React.useRef<{ active: boolean; startX: number; scrollLeft: number; moved: boolean }>({
+     active: false,
+@@ -222,7 +222,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
+               }}
+               className={
+                 categoryWrapMode === 'wrapped'
+-                  ? 'flex flex-wrap items-center gap-1.5 w-full min-w-0 pr-0.5'
++                  ? 'flex flex-wrap items-center gap-1.5 w-full min-w-0 pr-0.5 max-h-[4.6rem] overflow-y-auto overscroll-contain'
+                   : 'flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto scroll-smooth flex-nowrap pb-0.5 cursor-grab active:cursor-grabbing select-none touch-pan-x overscroll-x-contain no-scrollbar'
+               }
+             >
+@@ -259,7 +259,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
+                       if (dragStateRef.current.moved) return;
+                       onSelectCategory(category.id);
+                     }}
+-                    className={`h-9 sm:h-10 px-3.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors flex items-center gap-1.5 border cursor-pointer shrink-0 ${
++                    className={`h-8 px-3 rounded-full text-[11px] font-bold whitespace-nowrap max-w-full transition-colors flex items-center gap-1.5 border cursor-pointer shrink-0 ${
+                       isSelected
+                         ? 'bg-[var(--md-sys-color-secondary-container)] text-[var(--md-sys-color-on-secondary-container)] border-transparent shadow-2xs'
+                         : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)] hover:text-[var(--md-sys-color-on-surface)]'
+@@ -270,9 +270,9 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
+                         isSelected ? 'text-[var(--md-sys-color-primary)]' : 'text-[var(--md-sys-color-on-surface-variant)]'
+                       }`}
+                     />
+-                    <span>{category.label}</span>
++                    <span className="truncate">{category.label}</span>
+                     <span
+-                      className={`text-[11px] font-mono font-bold tabular-nums ${
++                      className={`text-[10px] font-mono font-bold tabular-nums ${
+                         isSelected ? 'opacity-80' : 'text-[var(--md-sys-color-outline)]'
+                       }`}
+                     >
+@@ -509,13 +509,13 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
+                             onEditProductRequest(product);
+                           }}
+                           title="تعديل الصنف"
+-                          className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center border border-[var(--md-sys-color-outline-variant)] cursor-pointer"
++                          className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container-lowest)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface-variant)] flex items-center justify-center border border-[var(--md-sys-color-outline-variant)] cursor-pointer"
+                         >
+                           <Edit3 className="h-3.5 w-3.5" />
+                         </button>
+                       )}
+                       <span
+-                        className={`h-8 w-8 rounded-full flex items-center justify-center transition-colors ${
++                        className={`h-7 w-7 rounded-full flex items-center justify-center transition-colors ${
+                           isOutOfStock
+                             ? 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)]'
+                             : inCartQty > 0
+@@ -537,7 +537,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
+           className={`grid ${
+             isTouchModeLarge
+               ? 'grid-cols-2 sm:grid-cols-3 gap-3'
+-              : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5'
++              : 'grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2'
+           } flex-1 min-h-0 overflow-y-auto content-start pb-20 lg:pb-4 pr-0.5`}
+         >
+           {products.map((product) => {
+@@ -570,7 +570,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
+                 {/* Tier 1: Visual Media Header */}
+                 <div
+                   className={`relative shrink-0 ${
+-                    isTouchModeLarge ? 'h-36 sm:h-40' : 'h-28 sm:h-32'
++                    isTouchModeLarge ? 'h-28 sm:h-32' : 'h-20 sm:h-24'
+                   } w-full overflow-hidden bg-[var(--md-sys-color-surface-container)] border-b border-[var(--md-sys-color-outline-variant)]`}
+                 >
+                   <img
+@@ -631,7 +631,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
+                       )}
+                     </div>
+ 
+-                    <p className="text-sm font-extrabold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors leading-snug line-clamp-2">
++                    <p className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)] group-hover:text-[var(--md-sys-color-primary)] transition-colors leading-snug line-clamp-2">
+                       {product.nameEg}
+                     </p>
+ 
+@@ -693,7 +693,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
+ 
+                   {/* Tier 3: Price & Primary Add Dock */}
+                   <div className="pt-2.5 border-t border-[var(--md-sys-color-outline-variant)]/70 flex items-center justify-between gap-2">
+-                    <span className="font-extrabold text-sm sm:text-base font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
++                    <span className="font-extrabold text-xs sm:text-sm font-mono tabular-nums text-[var(--md-sys-color-on-surface)]">
+                       {priceSummary.hasVariants
+                         ? `${formatCurrency(priceSummary.minPrice, currency, dialect)}+`
+                         : formatCurrency(product.price, currency, dialect)}
+@@ -708,13 +708,13 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
+                             onEditProductRequest(product);
+                           }}
+                           title="تعديل الصنف"
+-                          className="h-8 w-8 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors border border-[var(--md-sys-color-outline-variant)] cursor-pointer"
++                          className="h-7 w-7 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] flex items-center justify-center transition-colors border border-[var(--md-sys-color-outline-variant)] cursor-pointer"
+                         >
+                           <Edit3 className="h-3.5 w-3.5" />
+                         </button>
+                       )}
+                       <span
+-                        className={`h-8 w-8 rounded-full flex items-center justify-center transition-colors ${
++                        className={`h-7 w-7 rounded-full flex items-center justify-center transition-colors ${
+                           isOutOfStock
+                             ? 'bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-outline)]'
+                             : inCartQty > 0
+-- 
+2.43.0
+

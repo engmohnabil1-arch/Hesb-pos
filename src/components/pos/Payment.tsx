@@ -118,7 +118,7 @@ export const Payment: React.FC<PaymentProps> = ({
     paymentMethod !== 'credit';
 
   return (
-    <div className="shrink-0 flex flex-col min-h-0 max-h-[56vh] border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]">
+    <div className="shrink-0 flex flex-col min-h-0 max-h-[46vh] border-t border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]">
       {/* Scrollable Secondary Breakdown & Payment Options (Never pushes Sticky Pay Footer off-screen) */}
       <div className="flex-1 min-h-0 overflow-y-auto pt-2.5 pb-2 space-y-2 pr-0.5">
         {/* Financial Breakdown Ledger */}
@@ -513,7 +513,7 @@ export const Payment: React.FC<PaymentProps> = ({
               type="button"
               onClick={onCheckout}
               disabled={!isSplitValid}
-              className="flex-1 h-12 rounded-2xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-extrabold text-sm transition disabled:opacity-40 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap px-3"
+              className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-extrabold text-sm transition disabled:opacity-40 cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap px-3"
             >
               <Split className="h-4 w-4 shrink-0" />
               <span>تأكيد الدفع المختلط (كاش + فيزا)</span>
@@ -521,7 +521,7 @@ export const Payment: React.FC<PaymentProps> = ({
             <button
               type="button"
               onClick={() => onChangePaymentMethod('cash')}
-              className="h-12 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
+              className="h-10 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
             >
               كاش/فيزا
             </button>
@@ -532,7 +532,7 @@ export const Payment: React.FC<PaymentProps> = ({
               type="button"
               onClick={onCheckout}
               disabled={!isCreditCustomerValid}
-              className="flex-1 h-12 rounded-2xl bg-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error)] text-white font-extrabold text-sm transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
+              className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error)] text-white font-extrabold text-sm transition disabled:opacity-50 cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap px-3"
             >
               {userRole === 'cashier' && <Lock className="h-4 w-4 shrink-0" />}
               <span>
@@ -542,7 +542,7 @@ export const Payment: React.FC<PaymentProps> = ({
             <button
               type="button"
               onClick={() => onChangePaymentMethod('cash')}
-              className="h-12 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
+              className="h-10 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
             >
               كاش/فيزا
             </button>
@@ -552,7 +552,7 @@ export const Payment: React.FC<PaymentProps> = ({
             <button
               type="button"
               onClick={onCheckout}
-              className="flex-1 h-12 rounded-2xl bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-extrabold text-sm transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap px-3"
+              className="flex-1 h-10 rounded-2xl bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] text-white font-extrabold text-sm transition cursor-pointer flex items-center justify-center gap-2 whitespace-nowrap px-3"
             >
               <Smartphone className="h-4 w-4 shrink-0" />
               <span>تأكيد الدفع ({paymentMethod}) وطباعة الفاتورة</span>
@@ -560,7 +560,7 @@ export const Payment: React.FC<PaymentProps> = ({
             <button
               type="button"
               onClick={() => onChangePaymentMethod('cash')}
-              className="h-12 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
+              className="h-10 px-3.5 rounded-2xl bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] text-[var(--md-sys-color-on-surface)] font-bold text-xs border border-[var(--md-sys-color-outline-variant)] cursor-pointer whitespace-nowrap shrink-0"
             >
               كاش/فيزا
             </button>

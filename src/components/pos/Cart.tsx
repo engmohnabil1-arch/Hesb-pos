@@ -254,13 +254,24 @@ export const Cart: React.FC<CartProps> = ({
     businessType === 'coffee_mill_only' ||
     businessType === 'general_commercial';
 
+  // Keep the newest line in view: a long order used to grow below the fold with no sign of it.
+  const cartListRef = React.useRef<HTMLDivElement | null>(null);
+  const previousCartLength = React.useRef(cart.length);
+  React.useEffect(() => {
+    const list = cartListRef.current;
+    if (list && cart.length > previousCartLength.current) {
+      list.scrollTo({ top: list.scrollHeight, behavior: 'smooth' });
+    }
+    previousCartLength.current = cart.length;
+  }, [cart.length]);
+
   return (
     <>
       {isMobileCartTab && (
         <button
           type="button"
           onClick={onReturnToCatalogMobile}
-          className="lg:hidden flex items-center justify-center gap-2 w-full h-11 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors cursor-pointer"
+          className="lg:hidden flex items-center justify-center gap-2 w-full h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors cursor-pointer"
         >
           <ArrowRight className="h-4 w-4 rotate-180 rtl:rotate-0 text-[var(--md-sys-color-on-surface-variant)]" />
           <span>
@@ -269,7 +280,7 @@ export const Cart: React.FC<CartProps> = ({
         </button>
       )}
 
-      <div className="flex flex-col flex-1 min-h-0 gap-2">
+      <div className="flex flex-col flex-1 min-h-[300px] gap-2">
         {/* Clean M3 Ticket Header */}
         <div className="shrink-0 pb-2.5 border-b border-[var(--md-sys-color-outline-variant)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -699,10 +710,10 @@ export const Cart: React.FC<CartProps> = ({
         )}
 
         {/* Cart Items List — Flex-1 so it ALWAYS scrolls independently without pushing Pay buttons off screen */}
-        <div className="flex-1 min-h-[84px] overflow-y-auto divide-y divide-[var(--md-sys-color-outline-variant)]/70 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-1.5">
+        <div ref={cartListRef} className="flex-1 min-h-[150px] overflow-y-auto overscroll-contain divide-y divide-[var(--md-sys-color-outline-variant)]/70 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-1.5">
           {cart.length === 0 ? (
             <div className="py-8 text-center text-[var(--md-sys-color-on-surface-variant)]">
-              <div className="mx-auto h-11 w-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-[var(--md-sys-color-primary)] mb-2">
+              <div className="mx-auto h-10 w-11 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-[var(--md-sys-color-primary)] mb-2">
                 <ShoppingBag className="h-5 w-5" />
               </div>
               <p className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
@@ -771,7 +782,7 @@ export const Cart: React.FC<CartProps> = ({
                         title={
                           userRole === 'cashier' ? 'تقليل الكمية يتطلب باسورد المدير' : 'تقليل الكمية'
                         }
-                        className="h-10 w-10 flex items-center justify-center rounded-lg text-[var(--md-sys-color-on-surface-variant)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error-container)]/50 hover:text-[var(--md-sys-color-error)] dark:hover:text-[var(--md-sys-color-error)] transition cursor-pointer"
+                        className="h-9 w-10 flex items-center justify-center rounded-lg text-[var(--md-sys-color-on-surface-variant)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error-container)]/50 hover:text-[var(--md-sys-color-error)] dark:hover:text-[var(--md-sys-color-error)] transition cursor-pointer"
                       >
                         <Minus className="h-4 w-4 stroke-[2.5]" />
                       </button>
@@ -782,7 +793,7 @@ export const Cart: React.FC<CartProps> = ({
                         type="button"
                         aria-label={`زيادة كمية ${displayTitle}`}
                         onClick={() => onUpdateQuantity(lineKey, 1)}
-                        className="h-10 w-10 flex items-center justify-center rounded-lg text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)] transition cursor-pointer"
+                        className="h-9 w-10 flex items-center justify-center rounded-lg text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-primary)] hover:text-[var(--md-sys-color-on-primary)] transition cursor-pointer"
                       >
                         <Plus className="h-4 w-4 stroke-[2.5]" />
                       </button>
@@ -1813,7 +1824,7 @@ export const Cart: React.FC<CartProps> = ({
           <button
             type="button"
             onClick={onToggleCustomerPanel}
-            className={`h-10 flex items-center justify-center gap-1.5 px-2.5 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+            className={`h-9 flex items-center justify-center gap-1.5 px-2.5 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
               showCustomerPanel || customerName || customerPhone
                 ? 'bg-[var(--md-sys-color-primary)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
                 : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
@@ -1826,7 +1837,7 @@ export const Cart: React.FC<CartProps> = ({
           <button
             type="button"
             onClick={onOpenDiscountPanel}
-            className={`h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
+            className={`h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold border transition-colors cursor-pointer whitespace-nowrap ${
               showDiscountPanel || discountPercent > 0
                 ? 'bg-[var(--md-sys-color-secondary-container)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-secondary-container)]'
                 : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
@@ -1851,7 +1862,7 @@ export const Cart: React.FC<CartProps> = ({
               type="button"
               onClick={onOpenSplitBillModal}
               disabled={cart.length === 0}
-              className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+              className="h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
               title="تقسيم الفاتورة"
             >
               <Split className="h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] shrink-0" />
@@ -1863,7 +1874,7 @@ export const Cart: React.FC<CartProps> = ({
             type="button"
             onClick={onHoldCurrentOrder}
             disabled={cart.length === 0}
-            className="h-10 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
+            className="h-9 flex items-center justify-center gap-1.5 px-3 rounded-xl font-bold bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap"
             title="تعليق الفاتورة"
           >
             <PauseCircle className="h-4 w-4 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] shrink-0" />

@@ -2222,7 +2222,7 @@ export const PosView: React.FC<PosViewProps> = ({
       {/* LEFT SIDE (RTL الأخير): M3 Cart & Payment Ticket — العربة في أقصى اليسار حسب v2 */}
       <div
         id="pos-checkout-panel"
-        className={`lg:order-2 lg:col-span-5 xl:col-span-4 md3-pos-cart-dock p-2 flex flex-col gap-1.5 min-h-0 min-w-0 h-full overflow-hidden ${
+        className={`lg:order-2 lg:col-span-5 xl:col-span-4 md3-pos-cart-dock p-2 flex flex-col gap-1.5 min-h-0 min-w-0 h-full overflow-y-auto overscroll-contain ${
           mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
         }`}
       >
