@@ -119,8 +119,8 @@ export function AppTopBar(props: AppTopBarProps) {
       {/* Unified Top Sticky Bar */}
       <div className="shrink-0 bg-[var(--md-sys-color-surface-container-lowest)] z-40">
         {!licenseState.isActivated && (
-          <div className="bg-amber-50/90 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 px-3 sm:px-5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold border-b border-amber-200 dark:border-amber-800/60">
-            <div className="flex items-center gap-2">
+          <div className="bg-amber-50/90 dark:bg-amber-950/50 text-amber-950 dark:text-amber-100 px-3 sm:px-4 py-1 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold border-b border-amber-200 dark:border-amber-800/60">
+            <div className="flex items-center gap-1.5">
               <span className="md3-status-pip pending shrink-0" />
               <span>
                 وضع العرض والمعاينة فقط: يمكنك استكشاف الواجهات بحرية، ولكن إصدار الفواتير وتقفيل الورديات والحفظ الفعلي يتطلب كود تفعيل رسمي من المطور (م. محمد نبيل: 01151586158).
@@ -129,7 +129,7 @@ export function AppTopBar(props: AppTopBarProps) {
             <button
               type="button"
               onClick={() => onOpenLicenseModal()}
-              className="px-3.5 py-1 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-[11px] transition cursor-pointer whitespace-nowrap shrink-0"
+              className="px-2.5 py-0.5 rounded-lg bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] font-bold text-[10.5px] transition cursor-pointer whitespace-nowrap shrink-0"
             >
               إدخال كود التفعيل
             </button>

@@ -425,7 +425,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
         <div className="md3-card p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-[#0F172A] dark:bg-[#0D131D] text-emerald-400 text-xs font-bold flex items-center justify-center tabular-nums">
+              <span className="h-6 w-6 rounded-full bg-[#0F172A] dark:bg-[#0D131D] text-[#22D3EE] text-xs font-bold flex items-center justify-center tabular-nums">
                 1
               </span>
               <h3 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
@@ -463,7 +463,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   }}
                   className={`relative flex items-center gap-2.5 p-3 rounded-2xl border text-right transition-all cursor-pointer bg-[#0F172A] dark:bg-[#0D131D] ${
                     isSelected
-                      ? 'border-emerald-500 ring-2 ring-emerald-500/40'
+                      ? 'border-[#22D3EE] ring-2 ring-[#22D3EE]/40'
                       : `${luxTheme.border} opacity-90 hover:opacity-100`
                   }`}
                 >

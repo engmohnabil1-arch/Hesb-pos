@@ -2,10 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { Package, Search, Star } from 'lucide-react';
 import type { Currency, Dialect, Product } from '../../../types';
 import { formatCurrency } from '../../../utils/formatters';
-import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
-import { ScrollArea } from '../../ui/scroll-area';
 import { cn } from '../../../lib/utils';
 
 export interface ProductTileGridCategory {
@@ -33,6 +31,7 @@ export interface ProductTileGridProps {
   onActivateProduct: (product: Product) => void;
   isOutOfStock?: (product: Product) => boolean;
   searchPlaceholder?: string;
+  showSearch?: boolean;
 }
 
 const FAVORITES_CATEGORY_ID = '__favorites__';
@@ -73,6 +72,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
   onActivateProduct,
   isOutOfStock,
   searchPlaceholder = 'ابحث بالاسم أو الباركود…',
+  showSearch = true,
 }) => {
   const [internalCategoryId, setInternalCategoryId] = useState<string | null>(
     selectedCategoryId ?? null,
@@ -94,6 +94,10 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
   const favoriteIdSet = useMemo(
     () => new Set((favorites ?? []).map((product) => product.id)),
     [favorites],
+  );
+  const categoryLabelMap = useMemo(
+    () => new Map(categories.map((cat) => [cat.id, cat.label])),
+    [categories],
   );
 
   const filterTabs = useMemo(() => {
@@ -127,13 +131,16 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
     } else if (activeCategoryId && activeCategoryId !== 'all') {
       list = list.filter((product) => product.category === activeCategoryId);
     }
-    return query.trim() ? list.filter((product) => matchesSearch(product, query)) : list;
+    return showSearch && query.trim()
+      ? list.filter((product) => matchesSearch(product, query))
+      : list;
   }, [
     activeCategoryId,
     bestSellerIdSet,
     favoriteIdSet,
     products,
     query,
+    showSearch,
   ]);
 
   const handleSelectCategory = (categoryId: string) => {
@@ -148,60 +155,77 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
   };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex flex-col gap-2">
-        <div className="relative min-w-52 flex-1">
-          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder={searchPlaceholder}
-            className="h-11 ps-9 text-base"
-            aria-label="بحث المنتجات"
-          />
-        </div>
-        <div className="min-w-0 w-full overflow-x-auto no-scrollbar">
-          <div className="flex gap-2 pb-1">
-            {filterTabs.map((tab) => {
-              const isActive =
-                tab.id === activeCategoryId ||
-                (tab.id === 'all' && !activeCategoryId);
-              return (
-                <Button
-                  key={tab.id}
-                  type="button"
-                  variant={isActive ? 'default' : 'outline'}
-                  className="h-11 min-w-24 shrink-0 whitespace-nowrap rounded-full px-3.5 transition-transform duration-150 active:scale-95"
-                  onClick={() => handleSelectCategory(tab.id)}
-                >
-                  {tab.id === BEST_SELLERS_CATEGORY_ID || tab.id === FAVORITES_CATEGORY_ID ? (
-                    <Star className="h-4 w-4" />
-                  ) : null}
-                  <span>{tab.label}</span>
-                  <Badge variant={isActive ? 'secondary' : 'outline'}>
-                    {tab.count}
-                  </Badge>
-                </Button>
-              );
-            })}
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="shrink-0 flex flex-col gap-1.5">
+        {showSearch ? (
+          <div className="relative min-w-48 flex-1">
+            <Search className="pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={searchPlaceholder}
+              className="h-9 ps-8 text-xs font-semibold"
+              aria-label="بحث المنتجات"
+            />
           </div>
+        ) : null}
+        <div
+          className="flex min-w-0 w-full flex-wrap items-center gap-1.5"
+          role="tablist"
+          aria-label="تصنيفات المنتجات"
+        >
+          {filterTabs.map((tab) => {
+            const isActive =
+              tab.id === activeCategoryId ||
+              (tab.id === 'all' && !activeCategoryId);
+            return (
+              <Button
+                key={tab.id}
+                type="button"
+                size="sm"
+                variant={isActive ? 'default' : 'outline'}
+                className="h-7 sm:h-8 w-auto min-w-0 shrink-0 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap transition-transform duration-150 active:scale-95"
+                onClick={() => handleSelectCategory(tab.id)}
+              >
+                {tab.id === BEST_SELLERS_CATEGORY_ID || tab.id === FAVORITES_CATEGORY_ID ? (
+                  <Star className="h-3 w-3 shrink-0" />
+                ) : null}
+                <span>{tab.label}</span>
+                <span
+                  className={cn(
+                    'rounded-md px-1.5 py-0 text-[10px] font-bold leading-4 tabular-nums',
+                    isActive
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : 'bg-muted text-muted-foreground',
+                  )}
+                >
+                  {tab.count}
+                </span>
+              </Button>
+            );
+          })}
         </div>
       </div>
 
       {visibleProducts.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-xl border border-dashed bg-card p-8 text-center text-muted-foreground">
-          <Package className="h-10 w-10" />
-          <p className="font-semibold text-foreground">لا توجد منتجات مطابقة</p>
-          <p className="text-sm">جرّب تغيير البحث أو التصنيف.</p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed bg-card p-6 text-center text-muted-foreground">
+          <Package className="h-8 w-8" />
+          <p className="text-sm font-semibold text-foreground">لا توجد منتجات مطابقة</p>
+          <p className="text-xs">جرّب تغيير البحث أو التصنيف.</p>
         </div>
       ) : (
-        <ScrollArea className="min-h-0 flex-1">
-          <div className="grid grid-cols-2 gap-3 pb-2 sm:grid-cols-3 xl:grid-cols-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1">
+          <div className="grid grid-cols-2 gap-2 pb-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
             {visibleProducts.map((product) => {
               const outOfStock = isOutOfStock?.(product) ?? false;
               const isBestSeller = bestSellerIdSet.has(product.id);
+              const isFavorite = favoriteIdSet.has(product.id);
               const displayName =
                 product.nameEg || product.nameAr || product.nameEn || product.sku;
+              const categoryDisplay =
+                product.categoryNameAr ||
+                categoryLabelMap.get(product.category) ||
+                product.category;
               return (
                 <button
                   key={product.id}
@@ -210,88 +234,82 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                   disabled={outOfStock}
                   onClick={() => onActivateProduct(product)}
                   className={cn(
-                    'group flex min-h-24 flex-col justify-between gap-1.5 rounded-xl border bg-card p-2.5 text-start shadow-sm transition-[transform,border-color,background-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary hover:shadow-md active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55',
+                    'group flex flex-col justify-between gap-1.5 rounded-xl border bg-card p-2 text-start shadow-2xs transition-[transform,border-color,background-color,box-shadow] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary hover:shadow-md active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55',
                     outOfStock && 'bg-muted/60',
                   )}
                 >
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="min-w-0">
-                      <span className="block text-[13px] font-bold leading-snug text-card-foreground [overflow-wrap:anywhere]">
-                        {displayName}
+                  <div className="relative w-full overflow-hidden rounded-lg">
+                    {product.imageUrl ? (
+                      <img
+                        src={product.imageUrl}
+                        alt=""
+                        className="h-14 sm:h-16 w-full rounded-lg object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="flex h-12 sm:h-14 w-full items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                        <Package className="h-4 w-4" />
                       </span>
-                      <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
-                        {product.categoryNameAr || product.category}
+                    )}
+
+                    {isBestSeller ? (
+                      <span className="absolute top-1 start-1 inline-flex items-center gap-0.5 rounded-md bg-primary/95 px-1.5 py-0.5 text-[9.5px] font-bold leading-none text-primary-foreground shadow-xs">
+                        <Star className="h-2.5 w-2.5 shrink-0" />
+                        <span>الأكثر مبيعًا</span>
                       </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1">
-                      {isBestSeller ? (
-                        <Badge className="shrink-0">
-                          <Star className="h-3 w-3" />
-                          الأكثر مبيعًا
-                        </Badge>
-                      ) : null}
-                      {onToggleFavorite ? (
-                        <span
-                          role="button"
-                          tabIndex={0}
-                          aria-label={
-                            favoriteIdSet.has(product.id)
-                              ? 'إزالة من المفضلة'
-                              : 'إضافة للمفضلة'
-                          }
-                          aria-pressed={favoriteIdSet.has(product.id)}
-                          title={
-                            favoriteIdSet.has(product.id)
-                              ? 'إزالة من المفضلة'
-                              : 'إضافة للمفضلة'
-                          }
-                          onClick={(event) => {
+                    ) : null}
+
+                    {onToggleFavorite ? (
+                      <span
+                        role="button"
+                        tabIndex={0}
+                        aria-label={
+                          isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'
+                        }
+                        aria-pressed={isFavorite}
+                        title={isFavorite ? 'إزالة من المفضلة' : 'إضافة للمفضلة'}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onToggleFavorite(product);
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
                             event.stopPropagation();
                             onToggleFavorite(product);
-                          }}
-                          onKeyDown={(event) => {
-                            if (event.key === 'Enter' || event.key === ' ') {
-                              event.preventDefault();
-                              event.stopPropagation();
-                              onToggleFavorite(product);
-                            }
-                          }}
+                          }
+                        }}
+                        className={cn(
+                          'absolute top-1 end-1 flex h-6 w-6 items-center justify-center rounded-full border shadow-xs backdrop-blur-xs transition-transform duration-150 active:scale-90',
+                          isFavorite
+                            ? 'border-amber-400 bg-amber-50/95 text-amber-500 dark:bg-amber-950/85'
+                            : 'border-[var(--md-sys-color-outline-variant)] bg-card/90 text-muted-foreground hover:text-amber-500',
+                        )}
+                      >
+                        <Star
                           className={cn(
-                            'flex h-7 w-7 items-center justify-center rounded-full border transition-transform duration-150 active:scale-90',
-                            favoriteIdSet.has(product.id)
-                              ? 'border-amber-400 bg-amber-50 text-amber-500 dark:bg-amber-950/40'
-                              : 'border-[var(--md-sys-color-outline-variant)] bg-card text-muted-foreground hover:text-amber-500',
+                            'h-3 w-3',
+                            isFavorite && 'fill-amber-400',
                           )}
-                        >
-                          <Star
-                            className={cn(
-                              'h-3.5 w-3.5',
-                              favoriteIdSet.has(product.id) && 'fill-amber-400',
-                            )}
-                          />
-                        </span>
-                      ) : null}
-                    </span>
-                  </span>
+                        />
+                      </span>
+                    ) : null}
+                  </div>
 
-                  {product.imageUrl ? (
-                    <img
-                      src={product.imageUrl}
-                      alt=""
-                      className="h-12 w-full rounded-lg object-cover"
-                      loading="lazy"
-                    />
-                  ) : (
-                    <span className="flex h-12 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                      <Package className="h-5 w-5" />
+                  <div className="min-w-0 w-full space-y-0.5">
+                    <span className="block w-full text-xs font-bold leading-snug text-card-foreground break-words line-clamp-2">
+                      {displayName}
                     </span>
-                  )}
+                    <span className="block w-full truncate text-[10px] leading-tight text-muted-foreground">
+                      {categoryDisplay}
+                    </span>
+                  </div>
 
-                  <span className="flex items-end justify-between gap-2">
-                    <span className="text-sm font-extrabold text-primary">
+                  <span className="flex w-full items-end justify-between gap-1.5 pt-0.5">
+                    <span className="text-xs sm:text-[13px] font-extrabold tabular-nums text-primary">
                       {formatCurrency(product.price, currency, dialect)}
                     </span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-[10px] tabular-nums text-muted-foreground whitespace-nowrap">
                       {outOfStock ? 'ناقص' : `المخزون: ${product.stock}`}
                     </span>
                   </span>
@@ -299,7 +317,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
               );
             })}
           </div>
-        </ScrollArea>
+        </div>
       )}
     </div>
   );

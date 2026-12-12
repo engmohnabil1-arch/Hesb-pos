@@ -62,6 +62,7 @@ import { AppShell, APP_SHELL_NAV_ITEMS } from './components/ui/AppShell';
 import { getVisibleTabsForRole } from './utils/tabVisibility';
 import { ViewSuspenseFallback } from './components/ViewSuspenseFallback';
 import { KdsReadyBanner } from './components/KdsReadyBanner';
+import { LaunchSplashScreen } from './components/LaunchSplashScreen';
 const GlobalAlertsLazy = React.lazy(() => import('./components/GlobalAlerts').then((m) => ({ default: m.GlobalAlerts })));
 const FactoryPinGateLazy = React.lazy(() => import('./components/GlobalAlerts').then((m) => ({ default: m.FactoryPinGate })));
 const AppModalsLazy = React.lazy(() => import('./components/AppModals').then((m) => ({ default: m.AppModals })));
@@ -6583,6 +6584,7 @@ export default function App() {
   if (!isAuthenticated) {
     return (
       <>
+        <LaunchSplashScreen storeName={receiptSettings.cafeName} />
         <LoginScreen
           branches={branches}
           activeBranch={activeBranch}
@@ -6713,14 +6715,14 @@ export default function App() {
         {import.meta.env.DEV && (
           <div
             dir="rtl"
-            className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-2xl bg-[#050C0A]/95 text-white border border-emerald-500/40 px-3 py-2 shadow-2xl backdrop-blur-md"
+            className="fixed bottom-4 left-4 z-50 flex items-center gap-2 rounded-2xl bg-[#0B1118]/95 text-white border border-[#22D3EE]/40 px-3 py-2 shadow-2xl backdrop-blur-md"
           >
             <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-mono text-[10px] font-extrabold">
               DEV
             </span>
             <a
               href="/owner-drive-sync"
-              className="h-8 px-3 rounded-lg bg-[#10B981] hover:bg-[#34D399] text-[#050C0A] text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+              className="h-8 px-3 rounded-lg bg-[#22D3EE] hover:bg-[#38BDF8] text-[#041E2B] text-[11.5px] font-extrabold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               <span>استوديو المالك و Google Drive</span>
             </a>
@@ -6779,6 +6781,7 @@ export default function App() {
           : 'min-h-screen bg-[var(--md-sys-color-surface)]'
       }`}
     >
+      <LaunchSplashScreen storeName={receiptSettings.cafeName} />
       {/* POS Session Lock — PIN gate for cashier sessions with clean close/exit options */}
       {isPosSessionLocked && (
         <PosSessionLockScreen
@@ -6886,17 +6889,17 @@ export default function App() {
               !(activeTab === 'inventory' && permissions.cashier.canEditPrices))) && (
             <>
               {userRole === 'admin' && dedicatedMode !== 'pos' && (
-                <div className="mb-1.5 shrink-0 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] px-3.5 py-1.5 flex items-center justify-between text-xs font-semibold shadow-2xs">
-                  <div className="flex items-center gap-2">
+                <div className="mb-1 shrink-0 rounded-xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] px-3 py-1 flex items-center justify-between text-[11px] font-semibold shadow-2xs">
+                  <div className="flex items-center gap-1.5">
                     <span className="md3-status-pip online" />
                     <span>وضع نقطة البيع المباشر — صلاحية المالك</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setActiveTab('dashboard')}
-                    className="px-3 py-1 rounded-full bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-xs transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                    className="px-2.5 py-0.5 rounded-lg bg-[var(--md-sys-color-secondary-container)] hover:opacity-90 text-[var(--md-sys-color-on-secondary-container)] font-bold text-[11px] transition cursor-pointer flex items-center gap-1 whitespace-nowrap shrink-0"
                   >
-                    <LayoutDashboard className="h-3.5 w-3.5" />
+                    <LayoutDashboard className="h-3 w-3" />
                     <span>العودة للوحة الإدارة</span>
                   </button>
                 </div>

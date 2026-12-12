@@ -5,12 +5,13 @@ import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './fonts.css';
 import './index.css';
 
-// Unregister stale Service Workers only inside Electron/file:// wrapper; keep active on https/http for PWA offline mode
+// Unregister stale Service Workers in dev mode or inside Electron/file:// wrapper; keep active in production https/http PWA
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  const isElectronOrFile =
+  const shouldUnregisterSw =
+    import.meta.env.DEV ||
     window.location.protocol === 'file:' ||
     Boolean((window as unknown as { electronAPI?: { isElectron?: boolean } }).electronAPI?.isElectron);
-  if (isElectronOrFile) {
+  if (shouldUnregisterSw) {
     try {
       navigator.serviceWorker
         .getRegistrations()

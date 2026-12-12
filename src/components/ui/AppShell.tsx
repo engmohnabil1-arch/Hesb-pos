@@ -16,7 +16,6 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { Button } from './button';
-import { ScrollArea } from './scroll-area';
 import { cn } from '@/src/lib/utils';
 
 export type AppShellTab =
@@ -63,21 +62,21 @@ export const APP_SHELL_NAV_ITEMS: AppShellNavItem[] = [
 ];
 
 const NAV_ICONS: Record<AppShellTab, React.ReactNode> = {
-  dashboard: <LayoutDashboard className="h-5 w-5" />,
-  pos: <LayoutGrid className="h-5 w-5" />,
-  tables: <LayoutGrid className="h-5 w-5" />,
-  delivery: <LayoutGrid className="h-5 w-5" />,
-  aggregators: <LayoutGrid className="h-5 w-5" />,
-  kds: <ChefHat className="h-5 w-5" />,
-  inventory: <Boxes className="h-5 w-5" />,
-  wholesale: <Boxes className="h-5 w-5" />,
-  suppliers: <Boxes className="h-5 w-5" />,
-  expenses: <Boxes className="h-5 w-5" />,
-  staff: <Boxes className="h-5 w-5" />,
-  reports: <BarChart3 className="h-5 w-5" />,
-  permissions: <Settings className="h-5 w-5" />,
-  code: <Settings className="h-5 w-5" />,
-  about: <LayoutDashboard className="h-5 w-5" />,
+  dashboard: <LayoutDashboard className="h-4 w-4 shrink-0" />,
+  pos: <LayoutGrid className="h-4 w-4 shrink-0" />,
+  tables: <LayoutGrid className="h-4 w-4 shrink-0" />,
+  delivery: <LayoutGrid className="h-4 w-4 shrink-0" />,
+  aggregators: <LayoutGrid className="h-4 w-4 shrink-0" />,
+  kds: <ChefHat className="h-4 w-4 shrink-0" />,
+  inventory: <Boxes className="h-4 w-4 shrink-0" />,
+  wholesale: <Boxes className="h-4 w-4 shrink-0" />,
+  suppliers: <Boxes className="h-4 w-4 shrink-0" />,
+  expenses: <Boxes className="h-4 w-4 shrink-0" />,
+  staff: <Boxes className="h-4 w-4 shrink-0" />,
+  reports: <BarChart3 className="h-4 w-4 shrink-0" />,
+  permissions: <Settings className="h-4 w-4 shrink-0" />,
+  code: <Settings className="h-4 w-4 shrink-0" />,
+  about: <LayoutDashboard className="h-4 w-4 shrink-0" />,
 };
 
 export interface AppShellProps {
@@ -120,24 +119,29 @@ export const AppShell: React.FC<AppShellProps> = ({
   <div
     className={cn(
       fillHeight
-        ? 'flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background text-foreground md:flex-row'
-        : 'flex min-h-screen bg-background text-foreground',
+        ? 'flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background text-foreground lg:flex-row'
+        : 'flex min-h-0 flex-1 bg-background text-foreground',
       className,
     )}
   >
     {showNavigation ? (
-    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-e bg-card md:flex">
-      <div className="flex h-16 items-center gap-2 border-b px-4">
-        <LayoutDashboard className="h-6 w-6 text-primary" />
+    <aside
+      className={cn(
+        'hidden w-48 xl:w-52 shrink-0 flex-col border-e bg-card lg:flex',
+        fillHeight ? 'h-full min-h-0 overflow-hidden' : 'sticky top-0 h-[calc(100dvh-3.5rem)] max-h-[calc(100dvh-3.5rem)]',
+      )}
+    >
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b px-3">
+        <LayoutDashboard className="h-4 w-4 shrink-0 text-primary" />
         <div className="min-w-0">
-          <p className="truncate font-extrabold">{storeName}</p>
+          <p className="truncate text-sm font-extrabold leading-tight">{storeName}</p>
           {userName ? (
-            <p className="truncate text-xs text-muted-foreground">{userName}</p>
+            <p className="truncate text-[11px] leading-tight text-muted-foreground">{userName}</p>
           ) : null}
         </div>
       </div>
-      <ScrollArea className="flex-1">
-        <nav className="space-y-3 p-3" aria-label="التنقل الرئيسي">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <nav className="space-y-2 p-2" aria-label="التنقل الرئيسي">
           {(['overview', 'operations', 'finance', 'system'] as const).map((groupKey) => {
             const groupItems = items.filter((i) => (i.group ?? 'system') === groupKey);
             if (groupItems.length === 0) return null;
@@ -150,21 +154,28 @@ export const AppShell: React.FC<AppShellProps> = ({
                     ? 'المخزون والحسابات'
                     : 'الإدارة والنظام';
             return (
-              <div key={groupKey} className="space-y-1">
-                <p className="px-3 pb-1 text-[11px] font-bold text-muted-foreground">{groupLabel}</p>
+              <div key={groupKey} className="space-y-0.5">
+                <p className="px-2.5 pb-0.5 text-[10px] font-bold text-muted-foreground">{groupLabel}</p>
                 {groupItems.map((item) => (
             <Button
               key={item.id}
               type="button"
               variant={activeTab === item.id ? 'default' : 'ghost'}
-              className="h-12 w-full justify-start gap-3 px-3 text-base"
+              className="h-8.5 w-full justify-start gap-2.5 rounded-lg px-2.5 text-xs font-semibold transition-all duration-150 active:scale-[0.98]"
               aria-current={activeTab === item.id ? 'page' : undefined}
               onClick={() => onNavigate(item.id)}
             >
               {NAV_ICONS[item.id]}
               <span className="min-w-0 flex-1 truncate text-start">{item.label}</span>
               {item.badge !== undefined && item.badge > 0 ? (
-                <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold tabular-nums text-primary-foreground">
+                <span
+                  key={item.badge}
+                  className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none tabular-nums animate-hesba-pop ${
+                    activeTab === item.id
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : 'bg-primary text-primary-foreground'
+                  }`}
+                >
                   {item.badge}
                 </span>
               ) : null}
@@ -174,29 +185,29 @@ export const AppShell: React.FC<AppShellProps> = ({
             );
           })}
         </nav>
-      </ScrollArea>
-      <div className="flex items-center gap-2 border-t p-3 text-xs text-muted-foreground">
-        {isOnline ? <Wifi className="h-4 w-4 text-primary" /> : <WifiOff className="h-4 w-4 text-destructive" />}
+      </div>
+      <div className="flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-[11px] text-muted-foreground">
+        {isOnline ? <Wifi className="h-3.5 w-3.5 text-primary" /> : <WifiOff className="h-3.5 w-3.5 text-destructive" />}
         <span>{isOnline ? 'متصل' : 'غير متصل'}</span>
         {onToggleDark ? (
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="ms-auto h-11 w-11"
+            className="ms-auto h-7 w-7"
             onClick={onToggleDark}
             aria-label={isDark ? 'الوضع النهاري' : 'الوضع الليلي'}
           >
-            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
         ) : null}
       </div>
       {onFooterAction ? (
-        <div className="border-t p-3">
+        <div className="shrink-0 border-t p-2">
           <Button
             type="button"
             variant="outline"
-            className="h-11 w-full"
+            className="h-8 w-full text-xs font-bold"
             onClick={onFooterAction}
           >
             {footerActionLabel ?? 'إجراء'}
@@ -207,26 +218,63 @@ export const AppShell: React.FC<AppShellProps> = ({
     ) : null}
 
     <div className="flex min-w-0 min-h-0 flex-1 flex-col">
-      <header className="sticky top-0 z-10 flex h-16 items-center gap-2 border-b bg-card px-4 md:hidden">
-        <LayoutDashboard className="h-6 w-6 text-primary" />
+      <header className="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-card px-3 md:hidden">
+        <LayoutDashboard className="h-4 w-4 text-primary" />
         <div className="min-w-0 flex-1">
-          <p className="truncate font-extrabold">{storeName}</p>
-          {userName ? <p className="truncate text-xs text-muted-foreground">{userName}</p> : null}
+          <p className="truncate text-sm font-extrabold leading-tight">{storeName}</p>
+          {userName ? <p className="truncate text-[11px] leading-tight text-muted-foreground">{userName}</p> : null}
         </div>
-        {isOnline ? <Wifi className="h-5 w-5 text-primary" /> : <WifiOff className="h-5 w-5 text-destructive" />}
+        {isOnline ? <Wifi className="h-4 w-4 text-primary" /> : <WifiOff className="h-4 w-4 text-destructive" />}
         {onToggleDark ? (
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="h-12 w-12"
+            className="h-8 w-8"
             onClick={onToggleDark}
             aria-label={isDark ? 'الوضع النهاري' : 'الوضع الليلي'}
           >
-            {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </Button>
         ) : null}
       </header>
+
+      {showNavigation ? (
+        <nav
+          className="hidden md:flex lg:hidden shrink-0 items-center gap-1 overflow-x-auto no-scrollbar border-b bg-card px-2.5 py-1"
+          aria-label="تنقل التابلت"
+        >
+          {items.map((item) => (
+            <Button
+              key={item.id}
+              type="button"
+              variant={activeTab === item.id ? 'default' : 'ghost'}
+              className="h-7.5 shrink-0 gap-1.5 rounded-lg px-2.5 text-[11px] font-bold whitespace-nowrap transition-all duration-150 active:scale-[0.97]"
+              aria-current={activeTab === item.id ? 'page' : undefined}
+              onClick={() => onNavigate(item.id)}
+            >
+              {NAV_ICONS[item.id]}
+              <span>{item.label}</span>
+              {item.badge !== undefined && item.badge > 0 ? (
+                <span
+                  key={item.badge}
+                  className={`rounded-full px-1.5 py-0 text-[10px] font-bold leading-4 tabular-nums animate-hesba-pop ${
+                    activeTab === item.id
+                      ? 'bg-primary-foreground/20 text-primary-foreground'
+                      : 'bg-primary text-primary-foreground'
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              ) : null}
+            </Button>
+          ))}
+          <div className="ms-auto flex shrink-0 items-center gap-1.5 ps-2 text-[11px] text-muted-foreground">
+            {isOnline ? <Wifi className="h-3.5 w-3.5 text-primary" /> : <WifiOff className="h-3.5 w-3.5 text-destructive" />}
+            <span>{isOnline ? 'متصل' : 'غير متصل'}</span>
+          </div>
+        </nav>
+      ) : null}
 
       <main className={cn('min-w-0 min-h-0 flex-1 md:pb-0', fillHeight ? 'overflow-hidden' : 'pb-20')}>{children}</main>
 

@@ -219,7 +219,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
               type="button"
               onClick={onSyncNow}
               disabled={isSyncingCloud}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#131518] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#22D3EE] hover:bg-[#38BDF8] text-[#041E2B] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${isSyncingCloud ? 'animate-spin' : ''}`} />
               <span>تحديث فوري</span>
@@ -228,7 +228,7 @@ export const LiveOwnerMonitorBanner: React.FC<LiveOwnerMonitorBannerProps> = ({
             <button
               type="button"
               onClick={onOpenCloudModal}
-              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-[#131518] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#22D3EE] hover:bg-[#38BDF8] text-[#041E2B] text-[11px] font-extrabold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Cloud className="h-3.5 w-3.5" />
               <span>تفعيل البث المباشر</span>

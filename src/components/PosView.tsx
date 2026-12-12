@@ -1980,7 +1980,7 @@ export const PosView: React.FC<PosViewProps> = ({
   return (
     <div className="flex flex-col flex-1 min-h-0 min-w-0 gap-2 overflow-hidden">
       {/* Mobile-Only Segmented Top Switcher (Catalog vs Cart) */}
-      <div className="lg:hidden shrink-0 md3-segmented w-full">
+      <div className="md:hidden shrink-0 md3-segmented w-full">
         <button
           type="button"
           onClick={() => setMobilePosTab('catalog')}
@@ -1996,23 +1996,29 @@ export const PosView: React.FC<PosViewProps> = ({
         >
           <ShoppingCart className="h-4 w-4" />
           <span>{isEn ? 'Order Cart' : 'سلة البيع'}</span>
-          {cart.length > 0 && (
-            <span className="rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums">
-              {cart.reduce((s, i) => s + i.quantity, 0)}
-            </span>
-          )}
+          {cart.length > 0 && (() => {
+            const cartCount = cart.reduce((s, i) => s + i.quantity, 0);
+            return (
+              <span
+                key={cartCount}
+                className="rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] px-2 py-0.5 text-[11px] font-bold font-mono tabular-nums animate-hesba-pop"
+              >
+                {cartCount}
+              </span>
+            );
+          })()}
         </button>
       </div>
 
       {/* TOP FULL-WIDTH M3 SEARCH & QUICK COMMAND BAR */}
       <div
-        className={`shrink-0 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-2 space-y-2 shadow-xs ${
-          mobilePosTab === 'cart' ? 'hidden lg:block' : ''
+        className={`shrink-0 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-1.5 space-y-1.5 shadow-2xs ${
+          mobilePosTab === 'cart' ? 'hidden md:block' : ''
         }`}
       >
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-2">
+        <div className="flex flex-col lg:flex-row items-stretch lg:items-center gap-1.5">
           <div className="relative flex-1 min-w-0">
-            <Search className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--md-sys-color-on-surface-variant)] pointer-events-none" />
+            <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--md-sys-color-on-surface-variant)] pointer-events-none" />
             <input
               ref={searchInputRef}
               type="text"
@@ -2020,17 +2026,17 @@ export const PosView: React.FC<PosViewProps> = ({
               onChange={(event) => setSearchQuery(event.target.value)}
               onKeyDown={handleSearchKeyDown}
               placeholder={searchBarPlaceholder}
-              className="w-full h-10 sm:h-11 rounded-full pr-10 pl-32 text-xs sm:text-sm font-bold focus:outline-none"
+              className="w-full h-8 sm:h-9 rounded-lg pr-8 pl-28 text-xs font-bold focus:outline-none"
             />
-            <div className="absolute left-1.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+            <div className="absolute left-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="h-8 w-8 rounded-full flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-error)] dark:hover:text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error-container)]/50 cursor-pointer"
+                  className="h-6.5 w-6.5 rounded-md flex items-center justify-center text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-error)] dark:hover:text-[var(--md-sys-color-error)] hover:bg-[var(--md-sys-color-error-container)] dark:hover:bg-[var(--md-sys-color-error-container)]/50 cursor-pointer"
                   aria-label="مسح البحث"
                 >
-                  <X className="h-4 w-4" />
+                  <X className="h-3.5 w-3.5" />
                 </button>
               )}
               {businessType !== 'beauty_salon' && (
@@ -2038,27 +2044,27 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="button"
                   onClick={onOpenBarcodeScanner}
                   title={isEn ? 'Scan barcode or scale item' : 'مسح باركود الصنف أو الميزان'}
-                  className="h-8 sm:h-9 px-3.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 text-xs font-bold text-[var(--md-sys-color-on-primary)] flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+                  className="h-6.5 sm:h-7 px-2.5 rounded-md bg-[var(--md-sys-color-primary)] hover:opacity-95 text-[11px] font-bold text-[var(--md-sys-color-on-primary)] flex items-center gap-1 transition-colors cursor-pointer whitespace-nowrap"
                 >
-                  <Scan className="h-4 w-4" />
+                  <Scan className="h-3.5 w-3.5" />
                   <span>{isEn ? 'Barcode' : 'باركود'}</span>
                 </button>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0 max-w-full">
+          <div className="flex flex-wrap items-center gap-1 shrink-0 max-w-full">
             <button
               type="button"
               onClick={() => setIsQrOrdersModalOpen(true)}
-              className={`h-10 sm:h-11 px-3.5 rounded-full border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
+              className={`h-8 sm:h-9 px-2.5 rounded-lg border text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1 ${
                 pendingQrCount > 0
                   ? 'bg-[var(--md-sys-color-primary)] text-white border-[var(--md-sys-color-primary)] shadow-sm animate-pulse'
                   : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
               }`}
               title={isEn ? 'Live QR Self-Orders' : 'طلبات QR الذاتية من الطاولات'}
             >
-              <QrCode className={`h-4 w-4 shrink-0 ${pendingQrCount > 0 ? 'text-white' : 'text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]'}`} />
+              <QrCode className={`h-3.5 w-3.5 shrink-0 ${pendingQrCount > 0 ? 'text-white' : 'text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)]'}`} />
               <span className="font-mono tabular-nums">
                 {isEn ? `QR Orders (${activeQrQueue.length})` : `طلبات QR (${activeQrQueue.length})`}
               </span>
@@ -2067,13 +2073,13 @@ export const PosView: React.FC<PosViewProps> = ({
             <button
               type="button"
               onClick={() => setShowHeldOrdersModal(true)}
-              className={`h-10 sm:h-11 px-3.5 rounded-full border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
+              className={`h-8 sm:h-9 px-2.5 rounded-lg border text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1 ${
                 heldOrders.length > 0
                   ? 'bg-[var(--md-sys-color-tertiary-container)] dark:bg-[var(--md-sys-color-tertiary-container)]/40 border-[var(--md-sys-color-on-tertiary-container)] dark:border-[var(--md-sys-color-on-tertiary-container)]/60 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)] hover:bg-[var(--md-sys-color-tertiary-container)] dark:hover:bg-[var(--md-sys-color-tertiary-container)]/50'
                   : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
               }`}
             >
-              <PauseCircle className="h-4 w-4 shrink-0 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]" />
+              <PauseCircle className="h-3.5 w-3.5 shrink-0 text-[var(--md-sys-color-on-tertiary-container)] dark:text-[var(--md-sys-color-on-tertiary-container)]" />
               <span className="font-mono tabular-nums">
                 {isEn ? `Held (${heldOrders.length})` : `المعلقة (${heldOrders.length})`}
               </span>
@@ -2083,10 +2089,10 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={handleOpenRefundModal}
-                className="h-10 sm:h-11 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                className="h-8 sm:h-9 px-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1"
                 title={isEn ? 'Refund / Return' : 'استرجاع جزئي أو استبدال'}
               >
-                <RotateCcw className="h-4 w-4 shrink-0 text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)]" />
+                <RotateCcw className="h-3.5 w-3.5 shrink-0 text-[var(--md-sys-color-error)] dark:text-[var(--md-sys-color-error)]" />
                 <span>{isEn ? 'Refund' : 'مرتجع'}</span>
               </button>
             )}
@@ -2095,10 +2101,10 @@ export const PosView: React.FC<PosViewProps> = ({
               <button
                 type="button"
                 onClick={() => setIsLocalXReportOpen(true)}
-                className="h-10 sm:h-11 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+                className="h-8 sm:h-9 px-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1"
                 title={isEn ? 'X-Report' : 'تقرير X للوردية'}
               >
-                <Receipt className="h-4 w-4 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
+                <Receipt className="h-3.5 w-3.5 shrink-0 text-[var(--md-sys-color-on-surface-variant)]" />
                 <span>{isEn ? 'X-Report' : 'تقرير X'}</span>
               </button>
             )}
@@ -2110,24 +2116,24 @@ export const PosView: React.FC<PosViewProps> = ({
                 setDrawerKickToast('تم إرسال نبضة فتح درج النقدية بنجاح (F12)');
                 setTimeout(() => setDrawerKickToast(''), 3500);
               }}
-              className="h-10 sm:h-11 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5"
+              className="h-8 sm:h-9 px-2.5 rounded-lg bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[11px] font-bold text-[var(--md-sys-color-on-surface)] whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1"
               title={isEn ? 'Open Cash Drawer (F12)' : 'فتح درج النقدية (F12)'}
             >
-              <Coins className="h-4 w-4 text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)] shrink-0" />
+              <Coins className="h-3.5 w-3.5 text-[var(--md-sys-color-primary)] dark:text-[var(--md-sys-color-primary)] shrink-0" />
               <span>{isEn ? 'Drawer' : 'الدرج'}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setIsMoreToolsOpen((prev) => !prev)}
-              className={`h-10 sm:h-11 px-3.5 rounded-full border text-xs font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1.5 ${
+              className={`h-8 sm:h-9 px-2.5 rounded-lg border text-[11px] font-bold whitespace-nowrap transition-colors cursor-pointer shrink-0 flex items-center gap-1 ${
                 isMoreToolsOpen
                   ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
                   : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
               }`}
               title="أدوات وعمليات إضافية"
             >
-              <SlidersHorizontal className="h-4 w-4 shrink-0" />
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
               <span>{isEn ? 'More' : 'العمليات'}</span>
             </button>
           </div>
@@ -2217,78 +2223,87 @@ export const PosView: React.FC<PosViewProps> = ({
       </React.Suspense>
 
 
-      {/* SPLIT POS WORKSPACE: Fixed Viewport Height Columns across all screen sizes */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 flex-1 min-h-0 min-w-0 overflow-hidden">
+      {/* SPLIT POS WORKSPACE: Fixed Viewport Height Columns across tablet & desktop */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 lg:gap-3 flex-1 min-h-0 min-w-0 overflow-hidden">
       {/* LEFT SIDE (RTL الأخير): M3 Cart & Payment Ticket — العربة في أقصى اليسار حسب v2 */}
       <div
         id="pos-checkout-panel"
-        className={`lg:order-2 lg:col-span-5 xl:col-span-4 md3-pos-cart-dock p-2 flex flex-col gap-1.5 min-h-0 min-w-0 h-full overflow-y-auto overscroll-contain ${
-          mobilePosTab === 'catalog' ? 'hidden lg:flex' : 'flex'
+        className={`md:order-2 md:col-span-5 xl:col-span-4 md3-pos-cart-dock p-1.5 flex flex-col gap-1.5 min-h-0 min-w-0 h-full overflow-y-auto overscroll-contain ${
+          mobilePosTab === 'catalog' ? 'hidden md:flex' : 'flex'
         }`}
       >
         {useNewPosUi ? (
-          <div className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden">
+          <div className="flex min-h-0 flex-1 flex-col gap-1.5">
             {/* SECURITY (audit T5-complete): الحقول مربوطة بحالة ومعالجات PosView الحالية حرفيًا — صفر منطق جديد. الخصم يمر بنفس handleOpenDiscountPanel (PIN مدير + سقف). */}
-            <div className="shrink-0 space-y-1.5 rounded-xl border bg-card p-2">
+            <div className="shrink-0 space-y-1 rounded-xl border bg-card p-1.5">
               <div className="flex flex-wrap items-center gap-1" role="group" aria-label="نوع الطلب">
                 {([['dine_in', 'صالة'], ['takeaway', 'استلام'], ['delivery', 'توصيل']] as const).map(([value, label]) => (
-                  <button key={value} type="button" onClick={() => setOrderType(value)} className={`h-9 rounded-full px-3 text-[11px] font-bold leading-tight whitespace-normal transition-transform duration-150 active:scale-95 ${orderType === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
+                  <button key={value} type="button" onClick={() => setOrderType(value)} className={`h-7 rounded-lg px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap transition-transform duration-150 active:scale-95 ${orderType === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
                 ))}
                 {orderType === 'dine_in' && tables.length > 0 ? (
-                  <select value={selectedTableId} onChange={(e) => setSelectedTableId(e.target.value)} className="h-9 max-w-full rounded-full border bg-background px-2 text-[11px] font-bold" aria-label="اختيار الطاولة">
+                  <select value={selectedTableId} onChange={(e) => setSelectedTableId(e.target.value)} className="h-7 max-w-full rounded-lg border bg-background px-2 text-[11px] font-bold" aria-label="اختيار الطاولة">
                     {tables.map((t) => (<option key={t.id} value={t.id}>{t.tableNumber}{t.activeOrder ? ' (مشغولة)' : ''}</option>))}
                   </select>
                 ) : null}
                 {orderType === 'dine_in' ? (
-                  <input type="number" min={1} value={guestCount} onChange={(e) => setGuestCount(Math.max(1, Number(e.target.value) || 1))} className="h-9 w-16 rounded-full border bg-background px-2 text-center text-[11px]" aria-label="عدد الضيوف" />
+                  <input type="number" min={1} value={guestCount} onChange={(e) => setGuestCount(Math.max(1, Number(e.target.value) || 1))} className="h-7 w-14 rounded-lg border bg-background px-1.5 text-center text-[11px] tabular-nums" aria-label="عدد الضيوف" />
                 ) : null}
               </div>
               {orderType === 'delivery' ? (
-                <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                  <select value={selectedDriverId} onChange={(e) => setSelectedDriverId(e.target.value)} className="h-9 min-w-0 rounded-xl border bg-background px-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow" aria-label="اختيار السائق">
+                <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
+                  <select value={selectedDriverId} onChange={(e) => setSelectedDriverId(e.target.value)} className="h-7 min-w-0 rounded-lg border bg-background px-2 text-[11px] focus:outline-none focus:border-primary" aria-label="اختيار السائق">
                     {drivers.map((d) => (<option key={d.id} value={d.id}>{d.name}</option>))}
                   </select>
-                  <input type="number" min={0} step="0.5" value={deliveryFee} onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value) || 0))} className="h-9 min-w-0 rounded-xl border bg-background px-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow tabular-nums" aria-label="رسوم التوصيل" placeholder="رسوم التوصيل" />
-                  <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="h-9 min-w-0 rounded-xl border bg-background px-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow" placeholder="اسم عميل التوصيل" aria-label="اسم العميل" />
-                  <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="h-9 min-w-0 rounded-xl border bg-background px-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow tabular-nums" placeholder="رقم هاتف العميل" aria-label="هاتف العميل" />
-                  <input type="text" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} className="h-9 min-w-0 rounded-xl border bg-background px-2 text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow sm:col-span-2" placeholder="عنوان التوصيل" aria-label="عنوان التوصيل" />
+                  <input type="number" min={0} step="0.5" value={deliveryFee} onChange={(e) => setDeliveryFee(Math.max(0, Number(e.target.value) || 0))} className="h-7 min-w-0 rounded-lg border bg-background px-2 text-[11px] focus:outline-none focus:border-primary tabular-nums" aria-label="رسوم التوصيل" placeholder="رسوم التوصيل" />
+                  <input type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} className="h-7 min-w-0 rounded-lg border bg-background px-2 text-[11px] focus:outline-none focus:border-primary" placeholder="اسم عميل التوصيل" aria-label="اسم العميل" />
+                  <input type="tel" value={customerPhone} onChange={(e) => setCustomerPhone(e.target.value)} className="h-7 min-w-0 rounded-lg border bg-background px-2 text-[11px] focus:outline-none focus:border-primary tabular-nums" placeholder="رقم هاتف العميل" aria-label="هاتف العميل" />
+                  <input type="text" value={customerAddress} onChange={(e) => setCustomerAddress(e.target.value)} className="h-7 min-w-0 rounded-lg border bg-background px-2 text-[11px] focus:outline-none focus:border-primary sm:col-span-2" placeholder="عنوان التوصيل" aria-label="عنوان التوصيل" />
                 </div>
               ) : null}
               <div className="flex flex-wrap items-center gap-1" role="group" aria-label="طريقة الدفع">
                 {([['cash', 'نقدي'], ['card', 'كارت'], ['split', 'مقسّم'], ['credit', 'آجل'], ['instapay', 'انستاباي'], ['mobile_wallet', 'محفظة']] as const).map(([value, label]) => (
-                  <button key={value} type="button" onClick={() => setPaymentMethod(value)} className={`h-9 rounded-full px-3 text-[11px] font-bold leading-tight whitespace-normal transition-transform duration-150 active:scale-95 ${paymentMethod === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
+                  <button key={value} type="button" onClick={() => setPaymentMethod(value)} className={`h-7 rounded-lg px-1.5 xl:px-2 text-[10.5px] xl:text-[11px] font-bold leading-tight whitespace-nowrap transition-transform duration-150 active:scale-95 ${paymentMethod === value ? 'bg-primary text-primary-foreground' : 'border bg-background'}`}>{label}</button>
                 ))}
               </div>
               {paymentMethod === 'cash' ? (
-                <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <input type="number" min={0} step="0.5" value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} className="h-9 w-32 rounded-lg border bg-background px-2 tabular-nums" placeholder="المستلم من العميل" aria-label="المبلغ المستلم" />
+                <div className="flex flex-wrap items-center gap-1 text-[11px]">
+                  <input type="number" min={0} step="0.5" value={cashTendered} onChange={(e) => setCashTendered(e.target.value)} className="h-7 min-w-0 flex-1 max-w-[130px] rounded-md border bg-background px-2 text-[11px] tabular-nums" placeholder="المستلم من العميل" aria-label="المبلغ المستلم" />
                   {isCashUnderpaid ? (<span className="font-bold text-destructive">ناقص {formatCurrency(cashShortfall, currency, dialect)}</span>) : hasCashInput ? (<span className="font-bold text-primary">الباقي {formatCurrency(cashChange, currency, dialect)}</span>) : null}
+                  <button type="button" onClick={handleOpenDiscountPanel} className="ms-auto h-7 shrink-0 rounded-lg border bg-background px-2 text-[11px] font-bold leading-tight whitespace-nowrap">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
                 </div>
               ) : null}
               {paymentMethod === 'split' ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <input type="number" min={0} step="0.5" value={splitCashInput} onChange={(e) => setSplitCashInput(e.target.value)} className="h-9 rounded-lg border bg-background px-2 tabular-nums" placeholder="جزء نقدي" aria-label="الجزء النقدي من الدفع المقسّم" />
+                  <input type="number" min={0} step="0.5" value={splitCashInput} onChange={(e) => setSplitCashInput(e.target.value)} className="h-7 w-24 rounded-md border bg-background px-2 text-[11px] tabular-nums" placeholder="جزء نقدي" aria-label="الجزء النقدي من الدفع المقسّم" />
                   <span className={isSplitValid ? 'font-bold text-primary' : 'font-bold text-destructive'}>كارت: {formatCurrency(calculatedSplitCard, currency, dialect)}</span>
+                  <button type="button" onClick={handleOpenDiscountPanel} className="ms-auto h-7 rounded-lg border bg-background px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
                 </div>
               ) : null}
               {paymentMethod === 'credit' ? (
                 <div className="space-y-1 text-[11px]">
-                  <input type="number" min={0} step="0.5" value={creditPaidNowInput} onChange={(e) => setCreditPaidNowInput(e.target.value)} className="h-9 w-40 rounded-lg border bg-background px-2 tabular-nums" placeholder="المدفوع الآن" aria-label="المدفوع الآن في البيع الآجل" />
-                  <p className="text-xs text-muted-foreground">متبقي آجل: {formatCurrency(creditRemainingDebt, currency, dialect)} — يحتاج اسم وهاتف العميل وموافقة المدير عند الكاشير.</p>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <input type="number" min={0} step="0.5" value={creditPaidNowInput} onChange={(e) => setCreditPaidNowInput(e.target.value)} className="h-7 w-32 rounded-md border bg-background px-2 text-[11px] tabular-nums" placeholder="المدفوع الآن" aria-label="المدفوع الآن في البيع الآجل" />
+                    <button type="button" onClick={handleOpenDiscountPanel} className="ms-auto h-7 rounded-lg border bg-background px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
+                  </div>
+                  <p className="text-[10.5px] text-muted-foreground">متبقي آجل: {formatCurrency(creditRemainingDebt, currency, dialect)} — يحتاج اسم وهاتف العميل وموافقة المدير عند الكاشير.</p>
                 </div>
               ) : null}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <button type="button" onClick={handleOpenDiscountPanel} className="h-9 rounded-full border bg-background px-3 text-[11px] font-bold leading-tight whitespace-normal">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
-                {discountPercent > 0 ? (<span className="text-[11px] font-bold text-primary">خصم {discountPercent}% مطبق</span>) : null}
-              </div>
+              {paymentMethod !== 'cash' && paymentMethod !== 'split' && paymentMethod !== 'credit' ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button type="button" onClick={handleOpenDiscountPanel} className="h-7 rounded-lg border bg-background px-2.5 text-[11px] font-bold leading-tight whitespace-nowrap">{showDiscountPanel ? 'إغلاق الخصم' : `خصم${discountPercent > 0 ? ` (${discountPercent}%)` : ''}`}</button>
+                  {discountPercent > 0 ? (<span className="text-[11px] font-bold text-primary">خصم {discountPercent}% مطبق</span>) : null}
+                </div>
+              ) : discountPercent > 0 ? (
+                <div className="text-[10.5px] font-bold text-primary">خصم {discountPercent}% مطبق</div>
+              ) : null}
               {showDiscountPanel ? (
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-                  <input type="number" min={0} max={100} step="1" value={discountPercent || ''} onChange={(e) => { const v = Number(e.target.value) || 0; setDiscountPercent(Math.max(0, Math.min(maxDiscountAllowed, v))); }} className="h-9 w-24 rounded-lg border bg-background px-2 tabular-nums" placeholder="نسبة الخصم %" aria-label="نسبة الخصم" />
+                  <input type="number" min={0} max={100} step="1" value={discountPercent || ''} onChange={(e) => { const v = Number(e.target.value) || 0; setDiscountPercent(Math.max(0, Math.min(maxDiscountAllowed, v))); }} className="h-7 w-20 rounded-md border bg-background px-2 text-[11px] tabular-nums" placeholder="نسبة الخصم %" aria-label="نسبة الخصم" />
                   <span className="text-muted-foreground">الحد الأقصى المسموح: {maxDiscountAllowed}%</span>
                 </div>
               ) : null}
             </div>
-            <div className="shrink-0">
+            <div className="order-2 shrink-0">
                 <TotalsPanel
                   subtotal={subtotal}
                   discountAmount={discountAmount}
@@ -2299,7 +2314,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   dialect={dialect}
                 />
             </div>
-            <div className="min-h-0 flex-1 overflow-hidden">
+            <div className="order-4 lg:order-3 flex min-h-[130px] flex-1 flex-col overflow-hidden">
                 <CartPanel
                   items={cart}
                   formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
@@ -2312,7 +2327,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   onAppendNoteTag={appendNoteTag}
                 />
             </div>
-            <div className="shrink-0 space-y-1 border-t bg-card pt-1.5">
+            <div className="order-3 lg:order-4 shrink-0 space-y-1 border-b pb-1.5 lg:border-b-0 lg:border-t lg:pb-0 lg:pt-1.5 bg-card">
                 <PosActionBar
                   onHoldOrder={handleHoldCurrentOrder}
                   onResumeOrders={() => setShowHeldOrdersModal(true)}
@@ -2335,7 +2350,7 @@ export const PosView: React.FC<PosViewProps> = ({
                   type="button"
                   onClick={handleClearEntireCart}
                   disabled={cart.length === 0}
-                  className="block w-full py-0.5 text-center text-[11px] font-bold leading-tight text-destructive disabled:opacity-40"
+                  className="block w-full py-0.5 text-center text-[10.5px] font-bold leading-tight text-destructive disabled:opacity-40"
                 >
                   تفريغ السلة بالكامل
                 </button>
@@ -2513,7 +2528,7 @@ export const PosView: React.FC<PosViewProps> = ({
       </div>
 
       {/* LEFT SIDE (RTL Col 2): Products Catalog & Categories Workspace (7-8 cols) */}
-      <div className={`lg:order-1 lg:col-span-7 xl:col-span-8 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${mobilePosTab === 'cart' ? 'hidden lg:flex' : 'flex'}`}>
+      <div className={`md:order-1 md:col-span-7 xl:col-span-8 flex flex-col gap-2 min-h-0 min-w-0 h-full overflow-hidden ${mobilePosTab === 'cart' ? 'hidden md:flex' : 'flex'}`}>
         {/* Sector special hub panel (extracted: pos/SectorHubPanel) */}
         <React.Suspense fallback={null}>
           <SectorHubPanelLazy
@@ -2554,6 +2569,7 @@ export const PosView: React.FC<PosViewProps> = ({
 
         {useNewPosUi ? (
           <ProductTileGrid
+            showSearch={false}
             favorites={favoriteProducts}
             onToggleFavorite={handleToggleFavorite}
             bestSellerIds={bestSellerIds}
@@ -2918,11 +2934,11 @@ export const PosView: React.FC<PosViewProps> = ({
 
       {/* Floating Sticky Mobile Cart Bar when in catalog mode (clears h-14 mobile nav bar) */}
       {mobilePosTab === 'catalog' && cart.length > 0 && (
-        <div className="fixed bottom-[64px] md:bottom-3 inset-x-3 z-30 lg:hidden">
+        <div className="fixed bottom-[64px] md:bottom-3 inset-x-3 z-30 md:hidden">
           <button
             type="button"
             onClick={() => setMobilePosTab('cart')}
-            className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-lg border border-white/15 cursor-pointer"
+            className="w-full flex items-center justify-between p-2.5 rounded-2xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-lg border border-white/15 cursor-pointer transition-transform duration-150 active:scale-[0.98]"
           >
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="h-9 w-9 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
@@ -2934,7 +2950,10 @@ export const PosView: React.FC<PosViewProps> = ({
                     ? `${cart.reduce((s, i) => s + i.quantity, 0)} items in cart`
                     : `سلة البيع (${cart.reduce((s, i) => s + i.quantity, 0)} قطع)`}
                 </div>
-                <div className="text-sm font-mono tabular-nums font-extrabold">
+                <div
+                  key={total}
+                  className="text-sm font-mono tabular-nums font-extrabold inline-block animate-hesba-pop"
+                >
                   {formatCurrency(total, currency, dialect)}
                 </div>
               </div>

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import type { CartItem } from '../../../types';
 import {
@@ -8,7 +8,6 @@ import {
 } from '../../../types';
 import { cn } from '../../../lib/utils';
 import { Button } from '../../ui/button';
-import { ScrollArea } from '../../ui/scroll-area';
 import { multiplyMoney, roundMoney } from '../../../utils/money';
 
 export interface CartPanelProps {
@@ -35,24 +34,40 @@ export const CartPanel: React.FC<CartPanelProps> = ({
   onRemove,
   onUpdateNotes,
   onSetExactQuantity,
-  onUpdateItemDetails,
+  onUpdateItemDetails: _onUpdateItemDetails,
   onAppendNoteTag,
   emptyTitle = 'السلة فارغة',
   emptyHint = 'اضغط على منتج لإضافته هنا.',
 }) => {
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const prevCountRef = useRef<number>(items.length);
+
+  useEffect(() => {
+    if (items.length > prevCountRef.current && scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({
+        top: scrollContainerRef.current.scrollHeight,
+        behavior: 'smooth',
+      });
+    }
+    prevCountRef.current = items.length;
+  }, [items.length]);
+
   if (items.length === 0) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-1 rounded-xl border border-dashed bg-card p-4 text-center text-muted-foreground">
-        <ShoppingBag className="h-7 w-7" />
-        <p className="text-sm font-semibold text-foreground">{emptyTitle}</p>
-        <p className="text-sm">{emptyHint}</p>
+      <div className="flex h-full min-h-[110px] flex-1 flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed bg-card p-3 text-center text-muted-foreground">
+        <ShoppingBag className="h-6 w-6" />
+        <p className="text-xs font-semibold text-foreground">{emptyTitle}</p>
+        <p className="text-[11px]">{emptyHint}</p>
       </div>
     );
   }
 
   return (
-    <ScrollArea className="min-h-0 flex-1">
-      <div className="flex flex-col gap-1.5 pe-1 pb-1">
+    <div
+      ref={scrollContainerRef}
+      className="h-full min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1"
+    >
+      <div className="flex flex-col gap-1.5 pb-1">
         {items.map((item) => {
           const lineKey = getCartItemLineKey(item);
           const unitPrice = getCartItemUnitPrice(item);
@@ -66,63 +81,22 @@ export const CartPanel: React.FC<CartPanelProps> = ({
           return (
             <div
               key={lineKey}
-              className="rounded-xl border bg-card p-2.5 shadow-sm transition-[border-color,box-shadow] duration-150 hover:border-primary/50 hover:shadow-md"
+              className="rounded-lg border bg-card p-2 shadow-2xs transition-[border-color,box-shadow] duration-150 hover:border-primary/50 hover:shadow-sm"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[13px] font-bold leading-snug text-card-foreground [overflow-wrap:anywhere]">
+              <div className="flex items-start justify-between gap-1.5">
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold leading-snug text-card-foreground break-words">
                     {getCartItemDisplayTitle(item)}
                   </p>
-                  <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                  <p className="mt-0.5 text-[10.5px] leading-tight text-muted-foreground tabular-nums">
                     {unitPriceText} × {item.quantity}
                   </p>
-                  {item.notes ? (
-                    <p className="mt-1 text-[11px] leading-snug text-muted-foreground [overflow-wrap:anywhere]">
-                      ملاحظة: {item.notes}
-                    </p>
-                  ) : null}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-1">
-                    <input
-                      type="text"
-                      value={item.notes ?? ''}
-                      onChange={(e) => onUpdateNotes?.(lineKey, e.target.value)}
-                      placeholder="ملاحظة للصنف (سكر/ثلج…)"
-                      className="h-8 min-w-0 flex-1 rounded-lg border bg-background px-2 text-[11px]"
-                      aria-label="ملاحظة الصنف"
-                    />
-                    {['بدون سكر', 'سكر زيادة', 'ثلج', 'حار'].map((tag) => (
-                      <button
-                        key={tag}
-                        type="button"
-                        disabled={!onAppendNoteTag}
-                        onClick={() => onAppendNoteTag?.(lineKey, tag)}
-                        className="h-8 rounded-full border px-2 whitespace-normal text-[11px] font-bold leading-tight transition-all duration-150 hover:border-primary hover:text-primary active:scale-95 disabled:opacity-40"
-                      >
-                        {tag}
-                      </button>
-                    ))}
-                    {onSetExactQuantity ? (
-                      <input
-                        type="number"
-                        min={0}
-                        step="0.5"
-                        defaultValue={item.quantity}
-                        key={`qty-${lineKey}-${item.quantity}`}
-                        onBlur={(e) => {
-                          const v = Number(e.target.value);
-                          if (Number.isFinite(v) && v >= 0) onSetExactQuantity(lineKey, v);
-                        }}
-                        className="h-8 w-16 rounded-xl border bg-background px-1.5 text-center text-[11px] tabular-nums focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/25 transition-shadow"
-                        aria-label="كمية دقيقة"
-                      />
-                    ) : null}
-                  </div>
                 </div>
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 shrink-0 text-destructive hover:text-destructive"
+                  className="h-6.5 w-6.5 shrink-0 text-destructive hover:text-destructive"
                   onClick={() => onRemove?.(lineKey)}
                   aria-label="حذف الصنف"
                 >
@@ -130,21 +104,22 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                 </Button>
               </div>
 
-              <div className="mt-2 flex items-center justify-between gap-2">
+              <div className="mt-1.5 flex items-center justify-between gap-1.5">
                 <div className="flex items-center gap-1">
                   <Button
                     type="button"
                     variant="outline"
                     size="icon"
-                    className="h-9 w-9"
+                    className="h-7 w-7 rounded-md transition-transform duration-100 active:scale-90"
                     onClick={() => onDecrement?.(lineKey)}
                     aria-label="تقليل الكمية"
                   >
-                    <Minus className="h-3.5 w-3.5" />
+                    <Minus className="h-3 w-3" />
                   </Button>
                   <span
+                    key={`qty-label-${lineKey}-${item.quantity}`}
                     className={cn(
-                      'min-w-10 text-center text-base font-extrabold tabular-nums',
+                      'min-w-7 text-center text-xs font-extrabold tabular-nums inline-block animate-hesba-pop',
                     )}
                     aria-live="polite"
                   >
@@ -154,21 +129,61 @@ export const CartPanel: React.FC<CartPanelProps> = ({
                     type="button"
                     variant="outline"
                     size="icon"
-                    className="h-9 w-9"
+                    className="h-7 w-7 rounded-md transition-transform duration-100 active:scale-90"
                     onClick={() => onIncrement?.(lineKey)}
                     aria-label="زيادة الكمية"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-3 w-3" />
                   </Button>
+                  {onSetExactQuantity ? (
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.5"
+                      defaultValue={item.quantity}
+                      key={`qty-${lineKey}-${item.quantity}`}
+                      onBlur={(e) => {
+                        const v = Number(e.target.value);
+                        if (Number.isFinite(v) && v >= 0) onSetExactQuantity(lineKey, v);
+                      }}
+                      className="h-7 w-12 rounded-md border bg-background px-1 text-center text-[10.5px] tabular-nums focus:outline-none focus:border-primary"
+                      aria-label="كمية دقيقة"
+                    />
+                  ) : null}
                 </div>
-                <p className="text-sm font-extrabold text-primary">
+                <p
+                  key={`line-total-${lineKey}-${lineTotal}`}
+                  className="text-xs sm:text-[13px] font-extrabold tabular-nums text-primary whitespace-nowrap animate-hesba-pop"
+                >
                   {lineTotalText}
                 </p>
+              </div>
+
+              <div className="mt-1.5 flex flex-wrap items-center gap-1">
+                <input
+                  type="text"
+                  value={item.notes ?? ''}
+                  onChange={(e) => onUpdateNotes?.(lineKey, e.target.value)}
+                  placeholder="ملاحظة…"
+                  className="h-6.5 min-w-20 flex-1 rounded-md border bg-background px-1.5 text-[10.5px]"
+                  aria-label="ملاحظة الصنف"
+                />
+                {['بدون سكر', 'سكر زيادة', 'ثلج', 'حار'].map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    disabled={!onAppendNoteTag}
+                    onClick={() => onAppendNoteTag?.(lineKey, tag)}
+                    className="h-6 rounded-md border px-1.5 text-[10px] font-semibold leading-none transition-all duration-150 hover:border-primary hover:text-primary active:scale-95 disabled:opacity-40 whitespace-nowrap"
+                  >
+                    {tag}
+                  </button>
+                ))}
               </div>
             </div>
           );
         })}
       </div>
-    </ScrollArea>
+    </div>
   );
 };

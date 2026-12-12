@@ -34,32 +34,35 @@ export const PosActionBar: React.FC<PosActionBarProps> = ({
 }) => (
   <div
     className={cn(
-      'grid grid-cols-2 gap-1.5 sm:grid-cols-4',
+      'grid grid-cols-2 gap-1.5 xl:grid-cols-4',
       className,
     )}
   >
     <Button
       type="button"
       variant="outline"
-      className="h-11 px-2 text-[13px] whitespace-normal leading-tight"
+      className="h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-bold whitespace-normal leading-tight transition-transform duration-100 active:scale-[0.97]"
       onClick={onHoldOrder}
       disabled={holdDisabled || !onHoldOrder}
     >
-      <PauseCircle className="h-4 w-4 shrink-0" />
+      <PauseCircle className="h-3.5 w-3.5 shrink-0" />
       تعليق الطلب
     </Button>
 
     <Button
       type="button"
       variant="outline"
-      className="relative h-11 px-2 text-[13px] whitespace-normal leading-tight"
+      className="relative h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-bold whitespace-normal leading-tight transition-transform duration-100 active:scale-[0.97]"
       onClick={onResumeOrders}
       disabled={resumeDisabled || !onResumeOrders}
     >
-      <PlayCircle className="h-4 w-4 shrink-0" />
+      <PlayCircle className="h-3.5 w-3.5 shrink-0" />
       الطلبات المعلّقة
       {heldCount > 0 ? (
-        <span className="absolute -top-1.5 end-1.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-bold text-primary-foreground">
+        <span
+          key={heldCount}
+          className="absolute -top-1.5 end-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground animate-hesba-pop"
+        >
           {heldCount}
         </span>
       ) : null}
@@ -68,21 +71,21 @@ export const PosActionBar: React.FC<PosActionBarProps> = ({
     <Button
       type="button"
       variant="outline"
-      className="h-11 px-2 text-[13px] whitespace-normal leading-tight"
+      className="h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-bold whitespace-normal leading-tight transition-transform duration-100 active:scale-[0.97]"
       onClick={onPrint}
       disabled={printDisabled || !onPrint}
     >
-      <Printer className="h-4 w-4 shrink-0" />
+      <Printer className="h-3.5 w-3.5 shrink-0" />
       طباعة
     </Button>
 
     <Button
       type="button"
-      className="h-11 rounded-xl px-2 text-[13px] font-extrabold whitespace-normal leading-tight shadow-sm"
+      className="h-8 sm:h-9 gap-1 rounded-lg px-1.5 text-[11px] font-extrabold whitespace-normal leading-tight shadow-sm transition-transform duration-100 active:scale-[0.97]"
       onClick={onPay}
       disabled={payDisabled || isPaying || !onPay}
     >
-      <Wallet className="h-4 w-4 shrink-0" />
+      <Wallet className="h-3.5 w-3.5 shrink-0" />
       {isPaying ? 'جارٍ الدفع…' : payLabel}
     </Button>
   </div>

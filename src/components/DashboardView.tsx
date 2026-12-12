@@ -720,15 +720,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* =====================================================================
           ROW 0: MD3 EXECUTIVE HERO COCKPIT + DAYLIGHT PACE BAR
          ===================================================================== */}
-      <div className="md3-card overflow-hidden">
+      <div className="md3-card overflow-hidden animate-hesba-fade-up">
         {/* Dominant MD3 Executive Hero Strip */}
-        <div className="bg-[#131518] dark:bg-[#111417] text-white p-5 sm:p-7">
+        <div className="bg-[#0B1118] dark:bg-[#0B1118] text-white p-5 sm:p-7">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1.5 flex-wrap text-xs text-slate-400">
                 <span
                   className="font-semibold"
-                  style={{ color: 'var(--hesba-accent-on-dark, #4EC3A5)' }}
+                  style={{ color: 'var(--hesba-accent-on-dark, #22D3EE)' }}
                 >
                   {currentActivity.titleAr}
                 </span>
@@ -764,7 +764,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <h2 className="text-lg sm:text-2xl font-extrabold text-white tracking-tight flex items-center gap-2 flex-wrap">
                     <span>{dayGreeting}</span>
                     {!isGenericRoleTitle && firstToken && (
-                      <span style={{ color: 'var(--hesba-accent-on-dark, #4EC3A5)' }}>
+                      <span style={{ color: 'var(--hesba-accent-on-dark, #22D3EE)' }}>
                         يا {firstToken}
                       </span>
                     )}
@@ -782,7 +782,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() => setBranchScope('current_branch')}
                     className={`px-3 py-1.5 rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                       branchScope === 'current_branch'
-                        ? 'bg-[var(--md-sys-color-primary)] text-[#131518]'
+                        ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
                         : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -793,7 +793,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() => setBranchScope('all_branches')}
                     className={`px-3 py-1.5 rounded-full transition-colors cursor-pointer whitespace-nowrap ${
                       branchScope === 'all_branches'
-                        ? 'bg-[var(--md-sys-color-primary)] text-[#131518]'
+                        ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)]'
                         : 'text-slate-300 hover:text-white'
                     }`}
                   >
@@ -804,11 +804,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onNavigateTab('pos')}
-                className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-[#131518] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-slate-100 px-4 py-2.5 text-xs font-extrabold text-[#131518] transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <ShoppingCart
                   className="h-4 w-4 shrink-0"
-                  style={{ color: 'var(--hesba-accent, #2F9D82)' }}
+                  style={{ color: 'var(--hesba-accent, #0082DF)' }}
                 />
                 <span>فتح نقطة البيع</span>
               </button>
@@ -816,7 +816,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenShiftClosing}
-                  className="inline-flex items-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] hover:bg-[var(--md-sys-color-primary)] px-4 py-2.5 text-xs font-extrabold text-[#131518] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-95 px-4 py-2.5 text-xs font-extrabold text-[var(--md-sys-color-on-primary)] transition-all duration-150 active:scale-[0.98] whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <FileCheck2 className="h-4 w-4 shrink-0" />
                   <span>إغلاق الوردية والملخص</span>
@@ -1051,7 +1051,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* =====================================================================
           ROW 1: UNIFIED 4-COLUMN M3 EXECUTIVE LEDGER STRIP
          ===================================================================== */}
-      <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="animate-hesba-fade-up" style={{ animationDelay: '60ms' }}>
+        <Md3KpiGrid columnsClass="grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
         <button
           type="button"
           onClick={() => onNavigateTab('reports')}
@@ -1154,6 +1155,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </button>
       </Md3KpiGrid>
+      </div>
 
       <ExecutiveFinancialCharts
         orders={scopedOrders}
@@ -1163,7 +1165,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         dialect={dialect}
       />
 
-      <div className="md3-card overflow-hidden">
+      <div className="md3-card overflow-hidden animate-hesba-fade-up" style={{ animationDelay: '120ms' }}>
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--md-sys-color-outline-variant)] px-5 sm:px-6 py-4 bg-[var(--md-sys-color-surface-container-low)]">
           <div className="flex items-center gap-3">
             <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">

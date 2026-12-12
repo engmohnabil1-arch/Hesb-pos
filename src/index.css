@@ -25,37 +25,35 @@ html, body {
   .activity-both {
     color-scheme: light;
 
-    /* HESBA v2 «التصميم الهادئ» — ورق دافي نهاري (Paper & Ink Calm) */
+    /* HESBA — الخلفية المحايدة الموحدة + الأزرق السماوي الكهربائي (Option B) */
     --md-sys-color-surface: #F6F7F8;
     --md-sys-color-surface-dim: #ECEEF0;
     --md-sys-color-surface-container-lowest: #FFFFFF;
-    --md-sys-color-surface-container-low: #EFF1F3;
-    --md-sys-color-surface-container: #E7EAED;
-    --md-sys-color-surface-container-high: #DBDFE4;
-    --md-sys-color-surface-container-highest: #CCD2D9;
+    --md-sys-color-surface-container-low: #EFF2F6;
+    --md-sys-color-surface-container: #E7ECF1;
+    --md-sys-color-surface-container-high: #DCE3EA;
+    --md-sys-color-surface-container-highest: #CFD8E2;
 
     --md-sys-color-on-surface: #171A1E;
     --md-sys-color-on-surface-variant: #53585F;
-    --md-sys-color-outline: #878D96;
+    --md-sys-color-outline: #838E9B;
     --md-sys-color-outline-variant: #E2E6EA;
 
-    /* الأخضر الترابي الوحيد — يظهر في العنصر المهم فقط لكل شاشة */
-    --md-sys-color-primary: #0B7A5C;
+    /* الأزرق السماوي الكهربائي الموحد (Option B) */
+    --md-sys-color-primary: #0082DF;
     --md-sys-color-on-primary: #FFFFFF;
-    --md-sys-color-primary-container: #DCF2E9;
-    --md-sys-color-on-primary-container: #063B2E;
-    --md-sys-color-secondary-container: #E8ECEF;
-    --md-sys-color-on-secondary-container: #343A41;
+    --md-sys-color-primary-container: #E0F2FE;
+    --md-sys-color-on-primary-container: #063654;
+    --md-sys-color-secondary-container: #E6F4FD;
+    --md-sys-color-on-secondary-container: #0B3A5B;
     --md-sys-color-tertiary-container: #FAF0D9;
     --md-sys-color-on-tertiary-container: #6B4A0E;
 
-    --md-sys-color-error: #A33B30;
-    --md-sys-color-error-container: #F9DCD8;
-    --md-sys-color-on-error-container: #4A130D;
+    --md-sys-color-error: #C9352B;
+    --md-sys-color-error-container: #FDE2DF;
+    --md-sys-color-on-error-container: #5A120D;
 
-    /* حبة الكسرة الكهرمانية — الشعار وحدها الملونة */
-    --hesba-bean: #E8B04B;
-    /* تحذير صلب (زر تحذيري بنص فاتح) — يُستخدم من خريطة الألوان v2 */
+    --hesba-bean: #22D3EE;
     --hesba-warn: #9A681C;
 
     /* Shape & Touch Scale */
@@ -68,51 +66,49 @@ html, body {
 
     /* Brand & Shadow Tokens synced to M3 */
     --hesba-accent: var(--md-sys-color-primary);
-    --hesba-accent-hover: #095E47;
-    --hesba-accent-on-dark: #4EC3A5;
-    --hesba-shadow-rgb: 30, 28, 20;
+    --hesba-accent-hover: #006BB8;
+    --hesba-accent-on-dark: #22D3EE;
+    --hesba-shadow-rgb: 10, 26, 48;
   }
 
-  /* Dark Mode — «طباشير وأردواز» رمادي دافي (Calm Slate) */
+  /* Dark Mode — خلفية فحمية كحلية داكنة مع السيان النيون (#22D3EE) */
   .dark,
   .dark body,
   /* الكلاس النشط للقطاع موجود على body نفسه — لازم نغطيه بـ ancestor ليكسر الـ tie */
   .dark .activity-restaurant_cafe,
   .dark .activity-both {
     color-scheme: dark;
-    --md-sys-color-surface: #131518;
-    --md-sys-color-surface-dim: #0E1013;
-    --md-sys-color-surface-container-lowest: #16191A;
-    --md-sys-color-surface-container-low: #1B1E22;
-    --md-sys-color-surface-container: #202328;
-    --md-sys-color-surface-container-high: #23262B;
-    --md-sys-color-surface-container-highest: #2B2F34;
+    --md-sys-color-surface: #0B1118;
+    --md-sys-color-surface-dim: #080D12;
+    --md-sys-color-surface-container-lowest: #111822;
+    --md-sys-color-surface-container-low: #151E29;
+    --md-sys-color-surface-container: #1A2533;
+    --md-sys-color-surface-container-high: #212E3E;
+    --md-sys-color-surface-container-highest: #29384B;
 
-    --md-sys-color-on-surface: #E9E8E3;
-    --md-sys-color-on-surface-variant: #9F9C95;
-    --md-sys-color-outline: #6F6D66;
-    --md-sys-color-outline-variant: #2B2F34;
+    --md-sys-color-on-surface: #EDF5FA;
+    --md-sys-color-on-surface-variant: #9CB0C2;
+    --md-sys-color-outline: #5E7387;
+    --md-sys-color-outline-variant: #223040;
 
-    --md-sys-color-primary: #35B08C;
-    --md-sys-color-on-primary: #0D1512;
-    --md-sys-color-primary-container: #17332B;
-    --md-sys-color-on-primary-container: #9BE8CE;
-    --md-sys-color-secondary-container: #23262B;
-    --md-sys-color-on-secondary-container: #D6D3CB;
+    --md-sys-color-primary: #22D3EE;
+    --md-sys-color-on-primary: #041E2B;
+    --md-sys-color-primary-container: #0F3242;
+    --md-sys-color-on-primary-container: #A5F3FC;
+    --md-sys-color-secondary-container: #152534;
+    --md-sys-color-on-secondary-container: #BAE6FD;
     --md-sys-color-tertiary-container: #2B2210;
-    --md-sys-color-on-tertiary-container: #D9A13C;
+    --md-sys-color-on-tertiary-container: #E2AE4B;
 
-    --md-sys-color-error: #D97E6F;
-    --md-sys-color-error-container: #5A1F18;
-    --md-sys-color-on-error-container: #F6D5CF;
+    --md-sys-color-error: #F87171;
+    --md-sys-color-error-container: #4C1717;
+    --md-sys-color-on-error-container: #FECACA;
 
-    --hesba-bean: #E8B04B;
+    --hesba-bean: #22D3EE;
+    --hesba-warn: #E2AE4B;
 
-    /* كهرمان التحذير في الليل — فاتح على الأردواز (Contrast AA) */
-    --hesba-warn: #D4A85C;
-
-    --hesba-accent-hover: #4EC3A5;
-    --hesba-accent-on-dark: #3DB89D;
+    --hesba-accent-hover: #38BDF8;
+    --hesba-accent-on-dark: #22D3EE;
     --hesba-shadow-rgb: 0, 0, 0;
   }
 
@@ -629,9 +625,9 @@ html, body {
   transform: scale(0.98);
 }
 
-/* v2: العربة في أقصى اليسار في RTL عند الديسكتوب — قاعدة ثابتة بالـ ID حماية من أي كاش CSS قديم */
+/* v2: العربة في أقصى اليسار في RTL عند التابلت والديسكتوب — قاعدة ثابتة بالـ ID حماية من أي كاش CSS قديم */
 #pos-checkout-panel { order: 0; }
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
   [dir="rtl"] #pos-checkout-panel { order: 2; }
   [dir="rtl"] #pos-checkout-panel ~ * { order: 1; }
 }
@@ -926,11 +922,39 @@ button:not(:disabled):active {
   }
 }
 
+@keyframes hesba-pop {
+  0% { transform: scale(0.92); opacity: 0.75; }
+  55% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes hesba-fade-up {
+  0% { transform: translateY(8px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes hesba-splash-bar {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+.animate-hesba-pop {
+  animation: hesba-pop 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-hesba-fade-up {
+  animation: hesba-fade-up 0.24s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hesba-splash-bar {
+  transform-origin: right center;
+  animation: hesba-splash-bar 0.95s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 /* ==========================================================================
-   HESBA v2 — SECTOR UNIFY (الهوية الموحدة)
-   القطاع بيبان في المحتوى والمصطلحات مش في سطو على لون النظام.
-   القواعد دي في آخر الملف عن قصد: بتعيد كل القطاعات على توكنات v2.
-   لمسة القطاع بتفضل حية في شاشات قطاعية مخصوصة (sectorLuxuryTheme).
+   HESBA UNIFIED CYAN IDENTITY (Option B — توحيد كل القطاعات الـ 13 بلون ثابت)
+   كل القطاعات تستخدم السماوي الكهربائي (#0082DF نهاري / #22D3EE ليلي)
+   مع نفس السطوح المحايدة الهادئة لضمان التناسق التام عبر كل الأنشطة.
    ========================================================================== */
 @layer base {
   .activity-restaurant_cafe, .activity-both, .activity-cafe_only,
@@ -938,22 +962,38 @@ button:not(:disabled):active {
   .activity-retail_fashion, .activity-gym_fitness, .activity-general_commercial,
   .activity-electrical_hardware, .activity-bookstore_stationary,
   .activity-perfumery, .activity-produce_market, .activity-beauty_salon,
-  [data-sector="restaurant_cafe"], [data-sector="cafe_only"],
+  [data-sector="restaurant_cafe"], [data-sector="both"], [data-sector="cafe_only"],
   [data-sector="patisserie_sweets"], [data-sector="coffee_mill_only"],
   [data-sector="supermarket"], [data-sector="retail_fashion"],
   [data-sector="gym_fitness"], [data-sector="general_commercial"],
   [data-sector="electrical_hardware"], [data-sector="bookstore_stationary"],
   [data-sector="perfumery"], [data-sector="produce_market"],
-  [data-sector="salon_men"], [data-sector="salon_women"] {
-    --md-sys-color-primary: var(--hesba-sector-primary, #0B7A5C) !important;
+  [data-sector="beauty_salon"], [data-sector="salon_men"], [data-sector="salon_women"] {
+    --md-sys-color-surface: #F6F7F8 !important;
+    --md-sys-color-surface-dim: #ECEEF0 !important;
+    --md-sys-color-surface-container-lowest: #FFFFFF !important;
+    --md-sys-color-surface-container-low: #EFF2F6 !important;
+    --md-sys-color-surface-container: #E7ECF1 !important;
+    --md-sys-color-surface-container-high: #DCE3EA !important;
+    --md-sys-color-surface-container-highest: #CFD8E2 !important;
+    --md-sys-color-on-surface: #171A1E !important;
+    --md-sys-color-on-surface-variant: #53585F !important;
+    --md-sys-color-outline: #838E9B !important;
+    --md-sys-color-outline-variant: #E2E6EA !important;
+    --md-sys-color-primary: #0082DF !important;
     --md-sys-color-on-primary: #FFFFFF !important;
-    --md-sys-color-primary-container: var(--hesba-sector-container, #DCF2E9) !important;
-    --md-sys-color-on-primary-container: #063B2E !important;
-    --md-sys-color-secondary-container: #E8ECEF !important;
-    --md-sys-color-on-secondary-container: #343A41 !important;
-    --hesba-accent: var(--md-sys-color-primary) !important;
-    --hesba-accent-hover: #095E47 !important;
-    --hesba-accent-on-dark: #4EC3A5 !important;
+    --md-sys-color-primary-container: #E0F2FE !important;
+    --md-sys-color-on-primary-container: #063654 !important;
+    --md-sys-color-secondary-container: #E6F4FD !important;
+    --md-sys-color-on-secondary-container: #0B3A5B !important;
+    --hesba-accent: #0082DF !important;
+    --hesba-accent-hover: #006BB8 !important;
+    --hesba-accent-on-dark: #22D3EE !important;
+    --hesba-bean: #22D3EE !important;
+    --hesba-sector-primary: #0082DF !important;
+    --hesba-sector-container: #E0F2FE !important;
+    --hesba-sector-primary-dark: #22D3EE !important;
+    --hesba-sector-container-dark: #0F3242 !important;
   }
 
   .dark .activity-restaurant_cafe, .dark .activity-both, .dark .activity-cafe_only,
@@ -963,22 +1003,38 @@ button:not(:disabled):active {
   .dark .activity-electrical_hardware, .dark .activity-bookstore_stationary,
   .dark .activity-perfumery, .dark .activity-produce_market,
   .dark .activity-beauty_salon,
-  .dark [data-sector="restaurant_cafe"], .dark [data-sector="cafe_only"],
+  .dark [data-sector="restaurant_cafe"], .dark [data-sector="both"], .dark [data-sector="cafe_only"],
   .dark [data-sector="patisserie_sweets"], .dark [data-sector="coffee_mill_only"],
   .dark [data-sector="supermarket"], .dark [data-sector="retail_fashion"],
   .dark [data-sector="gym_fitness"], .dark [data-sector="general_commercial"],
   .dark [data-sector="electrical_hardware"], .dark [data-sector="bookstore_stationary"],
   .dark [data-sector="perfumery"], .dark [data-sector="produce_market"],
-  .dark [data-sector="salon_men"], .dark [data-sector="salon_women"] {
-    --md-sys-color-primary: var(--hesba-sector-primary-dark, #35B08C) !important;
-    --md-sys-color-on-primary: #0D1512 !important;
-    --md-sys-color-primary-container: var(--hesba-sector-container-dark, #17332B) !important;
-    --md-sys-color-on-primary-container: #9BE8CE !important;
-    --md-sys-color-secondary-container: #23262B !important;
-    --md-sys-color-on-secondary-container: #D6D3CB !important;
-    --hesba-accent: var(--md-sys-color-primary) !important;
-    --hesba-accent-hover: #4EC3A5 !important;
-    --hesba-accent-on-dark: #3DB89D !important;
+  .dark [data-sector="beauty_salon"], .dark [data-sector="salon_men"], .dark [data-sector="salon_women"] {
+    --md-sys-color-surface: #0B1118 !important;
+    --md-sys-color-surface-dim: #080D12 !important;
+    --md-sys-color-surface-container-lowest: #111822 !important;
+    --md-sys-color-surface-container-low: #151E29 !important;
+    --md-sys-color-surface-container: #1A2533 !important;
+    --md-sys-color-surface-container-high: #212E3E !important;
+    --md-sys-color-surface-container-highest: #29384B !important;
+    --md-sys-color-on-surface: #EDF5FA !important;
+    --md-sys-color-on-surface-variant: #9CB0C2 !important;
+    --md-sys-color-outline: #5E7387 !important;
+    --md-sys-color-outline-variant: #223040 !important;
+    --md-sys-color-primary: #22D3EE !important;
+    --md-sys-color-on-primary: #041E2B !important;
+    --md-sys-color-primary-container: #0F3242 !important;
+    --md-sys-color-on-primary-container: #A5F3FC !important;
+    --md-sys-color-secondary-container: #152534 !important;
+    --md-sys-color-on-secondary-container: #BAE6FD !important;
+    --hesba-accent: #22D3EE !important;
+    --hesba-accent-hover: #38BDF8 !important;
+    --hesba-accent-on-dark: #22D3EE !important;
+    --hesba-bean: #22D3EE !important;
+    --hesba-sector-primary: #0082DF !important;
+    --hesba-sector-container: #E0F2FE !important;
+    --hesba-sector-primary-dark: #22D3EE !important;
+    --hesba-sector-container-dark: #0F3242 !important;
   }
 }
 

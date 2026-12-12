@@ -422,20 +422,20 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="relative z-20 border-b border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)]/95 backdrop-blur-md">
-      <div className="mx-auto flex h-[52px] sm:h-[60px] max-w-[1680px] items-center justify-between gap-3 sm:gap-4 px-3 sm:px-5">
+      <div className="mx-auto flex h-12 sm:h-[52px] max-w-[1680px] items-center justify-between gap-2 sm:gap-3 px-3 sm:px-4">
         {/* RIGHT: Clean M3 Brand + Store Context */}
-        <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <AppLogo size="sm" theme="obsidian" />
 
           <div className="h-5 w-px bg-[var(--md-sys-color-outline-variant)] hidden sm:block shrink-0" />
 
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 min-w-0">
-              <h1 className="text-sm sm:text-[15px] font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)] truncate max-w-[140px] sm:max-w-[260px] lg:max-w-none">
+              <h1 className="text-sm sm:text-[15px] font-extrabold tracking-tight text-[var(--md-sys-color-on-surface)] truncate">
                 {cafeName || currentBrand.nameAr}
               </h1>
 
-              <div className="hidden md:flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium shrink-0">
+              <div className="hidden lg:flex items-center gap-1.5 text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium shrink-0">
                 <span className="opacity-40">·</span>
                 <span className="inline-flex items-center gap-1">
                   {renderSectorIcon()}
@@ -614,7 +614,7 @@ export const Header: React.FC<HeaderProps> = ({
                       isSyncingCloud ? 'animate-spin' : ''
                     }`}
                   />
-                  <span className="hidden md:inline">{isEn ? 'Sync' : 'مزامنة'}</span>
+                  <span className="hidden lg:inline">{isEn ? 'Sync' : 'مزامنة'}</span>
                 </>
               )}
             </button>

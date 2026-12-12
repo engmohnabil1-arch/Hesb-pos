@@ -271,7 +271,7 @@ export const Cart: React.FC<CartProps> = ({
         <button
           type="button"
           onClick={onReturnToCatalogMobile}
-          className="lg:hidden flex items-center justify-center gap-2 w-full h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors cursor-pointer"
+          className="md:hidden flex items-center justify-center gap-2 w-full h-10 px-3 rounded-xl bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold transition-colors cursor-pointer"
         >
           <ArrowRight className="h-4 w-4 rotate-180 rtl:rotate-0 text-[var(--md-sys-color-on-surface-variant)]" />
           <span>
