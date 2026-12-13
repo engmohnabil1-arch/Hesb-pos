@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Scissors } from 'lucide-react';
-import type { Currency, Dialect, Product } from '../../types';
+import type { Currency, Dialect, Product, QuickItemInput } from '../../types';
 import {
   ProductTileGrid,
   type ProductTileGridCategory,
@@ -31,14 +31,7 @@ export interface SalonPosWorkspaceProps {
   onActivateProduct: (product: Product) => void;
   isOutOfStock: (product: Product) => boolean;
   salonGenderMode: 'men_barber' | 'women_salon';
-  onAddQuickItemToCart: (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (params: QuickItemInput) => void;
 }
 
 type SalonTab = 'services_catalog' | 'appointments_commissions';

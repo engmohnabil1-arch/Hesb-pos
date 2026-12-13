@@ -5,6 +5,7 @@ import type {
   Currency,
   Dialect,
   Product,
+  QuickItemInput,
   UserRole,
 } from '../types';
 import {
@@ -124,14 +125,7 @@ export interface SectorPosWorkspaceRouterProps {
   tables: CafeTable[];
   selectedTableId: string;
   onSelectTableId: (tableId: string) => void;
-  onAddQuickItemToCart: (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (params: QuickItemInput) => void;
   onApplyBakeryHappyHourDiscount: (discPct: number) => void;
 }
 

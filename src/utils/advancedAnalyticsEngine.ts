@@ -348,6 +348,7 @@ export function analyzeStockDepletionForecast(params: {
   }
 
   return products
+    .filter((prod) => prod.trackStock !== false)
     .map((prod) => {
       const branchSnap = getProductBranchStock(prod, branchId);
       const currentStock = Math.max(0, branchSnap.stock);

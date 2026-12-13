@@ -16,13 +16,13 @@
 
 ## 1) الرؤية والقرارات المتفق عليها
 
-1. **نسخة مستقلة لكل قطاع من الـ13 (`Build-Time Isolation`)** — 🟡 جزئي:
+1. **نسخة مستقلة لكل قطاع من الـ13 (`Build-Time Isolation`)** — ✅ في البناء المستقل عبر Vite:
 
-   - ✅ من كود مصدر واحد، يُبنى لكل قطاع عبر `VITE_SECTOR=<sector_id>` (`vite.config.ts:124-137`, `scripts/build-sector.mjs`, `package.json` → `build:sector`).
-   - ✅ هوية PWA **بالاسم والوصف** لكل قطاع (`SECTOR_PWA_META`، `vite.config.ts:56-122`).
-   - ⛔ **عزل البيانات غير محقَّق:** كل بذور الـ13 مستوردة استيرادًا ثابتًا في `src/data/initialData.ts:20-36`، و`initialData` يُستورد من `App.tsx` — فتسافر بذور كل القطاعات داخل الحزمة الرئيسية في **كل** بناء، بما فيه بناء القطاع الواحد. (مثبَّت في اختبار الحارس كـ«دَين معروف».)
-   - ⛔ **إخفاء محوّل الأنشطة غير منفَّذ:** `getActiveSectorsCatalog()` التي كانت ستُخفيه (`src/data/sectorsCatalog.ts:31-35`) **لا يستدعيها أي ملف**، و`isSingleSectorBuild()` (`manifests.ts:493`) بلا مستهلك. وتظهر قائمة الـ13 في: `DeviceSetupWizardModal.tsx:442`، `MenuPhotoImportModal.tsx:789`، `CloudAndBackupModal.tsx:2520`.
-   - ⛔ **العنوان والأيقونة واللون غير مخصّصة:** `index.html` يحمل عنوانًا ثابتًا (`رويال كافيه ومحمصة | حِسبة POS & ERP`)، والأيقونات نفسها لكل القطاعات، و`theme_color` ثابت `#0082DF` (`vite.config.ts:158`).
+   - ✅ من كود مصدر واحد، يُبنى لكل قطاع عبر `VITE_SECTOR=<sector_id>` (`vite.config.ts`, `scripts/build-sector.mjs`, `package.json` → `build:sector`).
+   - ✅ هوية PWA **بالاسم والوصف ولون السمة** لكل قطاع (`SECTOR_PWA_META`، `vite.config.ts`) مع تعديل `<title>` و`description` و`og:*` و`theme-color` في `index.html` وقت البناء عبر `transformIndexHtml`.
+   - ✅ **عزل البيانات والمساحات وقت البناء:** `hesbaSectorBuildIsolationPlugin` في `vite.config.ts` يستبدل في بناء القطاع المفصول (`VITE_SECTOR=<id>`) جميع ملفات `seedData.ts` و`*PosWorkspace.tsx` الخاصة بالقطاعات الـ12 الأخرى بوحدات فارغة على مستوى Rollup (`resolveId`/`load`) مع إبقاء وضع التطوير والاختبارات كاملاً. (`pickInitialSeedProduct` في `initialData.ts` يحمي الطلبات الافتراضية من المصفوفات المفرّغة.)
+   - ✅ **إخفاء محوّل الأنشطة:** `getActiveSectorsCatalog()` و`getPinnedBuildSectorId()` مستخدمان الآن لقفل الاختيار على القطاع المثبَّت في `DeviceSetupWizardModal.tsx` و`CloudAndBackupModal.tsx` و`MenuPhotoImportModal.tsx`.
+   - 🟡 **الأيقونات البصرية المستقلة:** ما زالت الأيقونات (`/pwa-192x192.png`, `/pwa-512x512.png`, `/icon.svg`) مشتركة بين القطاعات.
    - **قرار مرفوض:** نسخ المشروع إلى 13 مستودعًا — مرفوض لسبب صحيح (مضاعفة صيانة المحاسبة والأمان 13 مرة).
 
 2. **حرية التصميم النظيف في مرحلة التطوير** — ✅ لا بيانات عملاء إنتاجية، فلا حاجة لمسارات UI قديمة أو ترحيل تاريخي. (فرع `!useNewPosUi` الميت أُزيل فعلًا من `PosView`؛ لكن بقيت مسارات مزدوجة أخرى: `useNewReportsUi` في `ReportsView.tsx:807` و`useNewInventoryUi` في `InventoryView.tsx:421`.)
@@ -70,34 +70,36 @@
 
 | # | المعرّف | الكود | المساحة | طريقة الإضافة | الحالة المالية |
 |---|---|---|---|---|---|
-| 1 | `electrical_hardware` | ELC | `ElectricalPosWorkspace.tsx` (485) | صنف سريع مربوط بالكتالوج + activate | ✅ قص الكابل والسيريال يخصمان المخزون الآن عبر `source` |
-| 2 | `patisserie_sweets` | SWT | `PatisseriePosWorkspace.tsx` (357) | سريع + `onAddProductWithOptions` | 🟡 الوزن/Auto-Tare بلا مخزون |
-| 3 | `gym_fitness` | GYM | `GymPosWorkspace.tsx` (138) يلفّ `GymPanel` (2078) | سريع + activate | 🟡 العضويات خدمة (مقبول)، المكملات عبر النواة |
+| 1 | `electrical_hardware` | ELC | `ElectricalPosWorkspace.tsx` (485) | صنف سريع مربوط بالكتالوج + activate | ✅ قص الكابل والسيريال واللوحة السريعة يخصمون المخزون و`serialNumbers` |
+| 2 | `patisserie_sweets` | SWT | `PatisseriePosWorkspace.tsx` (357) | سريع + `onAddProductWithOptions` | 🟡 مربوط بالكتالوج عبر `source` (التحضير متعدد المكونات BOM ما زال مبسطًا بصنف رئيسي)؛ التحصيل المالي خدمة |
+| 3 | `gym_fitness` | GYM | `GymPosWorkspace.tsx` (138) يلفّ `GymPanel` (2078) | سريع + activate | ✅ الباقات `trackStock: false` (خدمة)، المكملات عبر النواة |
 | 4 | `supermarket` | MKT | `SupermarketPosWorkspace.tsx` (351) | `onAddProductWithOptions` | ✅ النواة |
-| 5 | `produce_market` | VEG | `ProducePosWorkspace.tsx` (334) | سريع + options | 🟡 الوزن بلا خصم |
-| 6 | `coffee_mill_only` | MIL | `BakeryPosWorkspace.tsx` (270) | سريع + options | 🟡 الساليزون بلا خصم |
+| 5 | `produce_market` | VEG | `ProducePosWorkspace.tsx` (334) | سريع + options | ✅ مطابقة بالكتالوج عبر `source` (واليدوي غير المسجل خدمة) |
+| 6 | `coffee_mill_only` | MIL | `BakeryPosWorkspace.tsx` (270) | سريع + options | 🟡 الساليزون/التشكيل مربوط عند توفر الصنف (BOM الكامل لاحقًا) |
 | 7 | `restaurant_cafe` | RST | `RestaurantPosWorkspace.tsx` (203) | options | ✅ النواة |
 | 8 | `cafe_only` | CAF | `CafePosWorkspace.tsx` (267) | options | ✅ النواة |
 | 9 | `retail_fashion` | FAS | `FashionPosWorkspace.tsx` (273) | options | ✅ النواة |
-| 10 | `perfumery` | PRF | `PerfumeryPosWorkspace.tsx` (128) يلفّ `PerfumeryPanel` (1105) | سريع فقط | ⛔ التركيب بلا خصم/تكلفة |
-| 11 | `bookstore_stationary` | BKS | `BookstorePosWorkspace.tsx` (229) يلفّ `BookstorePanel` (143) | سريع + activate | 🟡 التصوير خدمة (مقبول)، الكتب عبر النواة |
-| 12 | `beauty_salon` | SLN | `SalonPosWorkspace.tsx` (270) يلفّ `SalonPanel` (449) | سريع + activate | 🟡 الخدمات بلا مخزون (مقبول)، المنتجات عبر النواة |
+| 10 | `perfumery` | PRF | `PerfumeryPosWorkspace.tsx` (128) يلفّ `PerfumeryPanel` (1105) | سريع (`source`) | ✅ التركيب وإعادة التعبئة يخصمان جرامات الزيت (`PRF-OIL-GRAM`) |
+| 11 | `bookstore_stationary` | BKS | `BookstorePosWorkspace.tsx` (229) يلفّ `BookstorePanel` (143) | سريع + activate | ✅ خدمة التصوير `trackStock: false`، الكتب والأدوات عبر النواة |
+| 12 | `beauty_salon` | SLN | `SalonPosWorkspace.tsx` (270) يلفّ `SalonPanel` (449) | سريع + activate | ✅ الخدمات `trackStock: false`، المنتجات عبر النواة |
 | 13 | `general_commercial` | GCM | `GeneralCommercialPosWorkspace.tsx` (183) | سريع + options | 🟡 شرائح السعر مع الصنف السريع |
 
 **ملاحظات على الجدول:**
 
 - **9 من 13** مساحة تستورد مكوّنًا مساعدًا من `src/components/` بدل أن تكون شاشة مستقلة بالكامل (مثل `GymPanel` 2,078 سطرًا، `PerfumeryPanel` 1,105، `SalonPanel` 449). أربع فقط مكتفية بذاتها: مطعم، كافيه، سوبرماركت، أزياء.
-- `bookstore/perfumery/general_commercial` تعرض **المساحة الجديدة + Hub القديم معًا** (`PosView.tsx:1930-1933`) — مسار مزدوج فعلي.
+- ✅ أُلغي تكرار `hasSpecialSectorHub` عن `bookstore_stationary` و`perfumery` و`general_commercial` (`PosView.tsx`)، وتم تخصيص `cartNoteQuickTags` لكل الـ13 قطاعًا، وأُضيف محدد السيريال والضمان التفاعلي للأصناف المسلسلة في `ElectricalPosWorkspace.tsx` بعقد `QuickItemInput` (`source`).
 - «✅ النواة» تعني المرور بـ`addItemToCart`→`executeAtomicSale`، لا يعني أن التدفق اختُبر في متصفح.
 
 ---
 
-## 4) المرحلة الرابعة — غير منفَّذة
+## 4) المرحلة الرابعة — ما أُنجز وما تبقى
 
-- [ ] **عزل بيانات البناء (`seedLoader`)** — الشرط الفعلي لأي ادعاء عزل: تحميل بذور القطاع المثبَّت فقط. حاليًا 13/13 تُصدَّر.
-- [ ] **إخفاء محوّل الأنشطة** في الدخول/الإعدادات/استيراد المنيو/النسخ السحابي عند `VITE_SECTOR`.
-- [ ] **عنوان/أيقونة/لون لكل قطاع** (حاليًا الاسم والوصف فقط).
-- [ ] **اختبار ميداني** على تابلت تاتش فعلي، شاشة `1024×768`، قارئ باركود، وطابعة فواتير.
+- [x] **عزل بيانات البناء ومساحات القطاعات (`hesbaSectorBuildIsolationPlugin`)** في `vite.config.ts` مع حماية `pickInitialSeedProduct()` في `src/data/initialData.ts`.
+- [x] **إخفاء وقفل محوّل الأنشطة** عند `VITE_SECTOR` في `DeviceSetupWizardModal.tsx` و`CloudAndBackupModal.tsx` و`MenuPhotoImportModal.tsx`.
+- [x] **عنوان الصفحة والوصف ولون السمة (`title`/`meta`/`theme-color`)** لكل قطاع وقت البناء (بقيت ملفات أيقونات PWA PNG مشتركة).
+- [x] **تنظيف تكرار Hub القديم وتخصيص `cartNoteQuickTags` لكل الـ13 قطاعًا** في `PosView.tsx` + **محدد السيريال والضمان التفاعلي** في `ElectricalPosWorkspace.tsx`.
+- [x] **ربط A2 وتقارير الهامش (`hasUnknownOrderCost`) والسيريالات وبذور الخدمات `trackStock: false`** — موثق في `docs/reports/branch-and-quick-item-fixes.md §9` (يبقى تفكيك BOM متعدد المكونات كتحسين لاحق).
+- [ ] **اختبار ميداني وتفاعلي عبر المتصفح** على تابلت تاتش فعلي، شاشة `1024×768`، قارئ باركود، وطابعة فواتير.
 
 ---
 
@@ -147,12 +149,12 @@ node scripts/build-sector.mjs all
 
 1. ✅ **أُصلح (2026-12-13):** البيع السريع صار عقدين صريحين (`source` ⇒ صنف حقيقي، وغائبه ⇒ خدمة معلَّمة). أُزيل `stock: 999`. المتبقي: 9 مواقع تحتاج كتالوج/BOM + تقارير الهامش. `docs/reports/branch-and-quick-item-fixes.md`.
 2. ✅ **أُصلح (2026-12-13):** تقفيل الطاولة وQR وB2B تمرّر `branchId` للفحص والفاتورة، و`deductProductStock` صارت تخصم من رصيد الفرع المستهدف لا من `product.stock`. تغطية: `tests/branch-scope.test.ts` 6/6.
-3. **عزل البيانات غير منفَّذ** — `initialData.ts:20-36` + `SectorPosWorkspaceRouter.tsx:17-93`.
-4. **إخفاء المحوّل غير موصول** — `getActiveSectorsCatalog` بلا مستهلك.
+3. ✅ **أُصلح (2026-12-13 — المرحلة الرابعة):** عزل بيانات البناء ومساحات القطاعات في `vite.config.ts` (`hesbaSectorBuildIsolationPlugin`) + حماية `pickInitialSeedProduct` في `initialData.ts`.
+4. ✅ **أُصلح (2026-12-13 — المرحلة الرابعة):** ربط `getActiveSectorsCatalog()` و`getPinnedBuildSectorId()` في `DeviceSetupWizardModal.tsx` و`CloudAndBackupModal.tsx` و`MenuPhotoImportModal.tsx`.
 5. **`sellingEngine` تجريد ميت** — `manifests.ts:62` بلا قارئ.
 6. **5 مساحات أغلفة + 3 مسارات مزدوجة** — الجدول أعلاه و`PosView.tsx:1930-1933`.
 7. **`product.stock` مزدوج الدلالة** — مع فرع = رصيد الفرع، بدونه = مجموع الفروع (`inventoryService.ts:260-295`). لم يُصلح جذريًا.
-8. **B2B غير ذرّي** — الخصم قبل بناء الفاتورة/حفظها بلا rollback (`App.tsx:5396-5467`).
+8. ✅ **أُصلح (2026-12-13 — A2):** مسار الجملة B2B في `App.tsx` أصبح يمر عبر `commitOrderStockDeduction` الذرّي مع `releaseReservedInvoiceNumber` عند الفشل.
 
 ---
 
@@ -173,3 +175,21 @@ node scripts/build-sector.mjs all
 - **A1:** عقد بيع سريع صريح (`src/types/QuickItem.ts` + `quickItemService.ts`)، إزالة `stock: 999`، ربط قص الكابل/السيريال/التجاري العام بأصناف حقيقية، وسطر خدمة معلَّم لما لا صنف له.
 - **اختبارات:** `tests/branch-scope.test.ts` 6/6، `tests/quick-item.test.ts` 7/7، وكامل `bun run test` أخضر.
 - **لم يُختبر:** أي تدفق React تفاعلي، ولا `bun run build`، ولا بيانات فروع متعددة حقيقية. التفاصيل والحدود: `docs/reports/branch-and-quick-item-fixes.md`.
+
+---
+
+## 10) ما تغيّر في جولة 2026-12-13 (المرحلة الرابعة — التحسينات)
+
+- **عزل البناء الفعلي (`vite.config.ts` + `initialData.ts`):** إضافة `hesbaSectorBuildIsolationPlugin` لتفريغ بذور ومساحات القطاعات غير المثبَّتة على مستوى Rollup عند بناء `VITE_SECTOR=<id>` وتحديث عنوان الصفحة والوصف ولون السمة تلقائيًا، وحماية `INITIAL_ORDERS`/`INITIAL_TABLES` عبر `pickInitialSeedProduct()`.
+- **قفل اختيار النشاط (`CloudAndBackupModal.tsx` + `MenuPhotoImportModal.tsx` + `DeviceSetupWizardModal.tsx`):** استخدام `getActiveSectorsCatalog()` وتعطيل التبديل عند `VITE_SECTOR`.
+- **تحسينات الكاشير (`PosView.tsx` + `ElectricalPosWorkspace.tsx`):** إيقاف `hasSpecialSectorHub` المكرر، تخصيص `cartNoteQuickTags` لكل الـ13 قطاعًا، وإضافة محدد السيريال والضمان التفاعلي للأصناف المسلسلة في الكهرباء باستخدام عقد `QuickItemInput` (`source`).
+- **إصلاح `package.json` (`lint`):** تعديل `eslint src` إلى `eslint .` ليعمل مع ESLint 10 وإعدادات `eslint.config.mjs`.
+
+---
+
+## 11) ما تغيّر في جولة 2026-12-13 (A2)
+
+- **السيريالات وذرّية B2B:** استهلاك واسترداد `product.serialNumbers` عبر `inventoryService.ts` وفصل سطور السيريالات في السلة (`Invoice.ts`/`posService.ts`)، وتحويل `handleRecordWholesaleInvoice` (`App.tsx`) للالتزام الذرّي عبر `commitOrderStockDeduction`.
+- **ربط لوحات القطاعات بالكتالوج:** ربط `PatisseriePosWorkspace`, `PatisserieStudioHub`, `HardwareElectricalPanel`, `ProducePanel`, `PerfumeryPanel` بعقد `QuickItemInput.source` مع إبقاء التحصيل المالي والبنود اليدوية غير المسجلة كأسطر خدمة صريحة.
+- **تنبيه هامش التكلفة وبذور الخدمات:** تفعيل `hasUnknownOrderCost` في `ReportsView.tsx` و`ReportsPanel.tsx`، واستبدال `stock: 999` في بذور خدمات الجيم والصالون والمكتبة بـ `trackStock: false, stock: 0` مع حماية كل بوابات الواجهة والمخزون.
+- **التحقق:** `bun x tsc --noEmit` (`EXIT=0`) و`bun run test` (أخضر بالكامل: `inventory core: 15/15`, `quick item: 9/9`, `sector isolation: 11/11`). **لم يُختبر** تفاعليًا في المتصفح أو على أجهزة الكاشير الفعلية.

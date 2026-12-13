@@ -1258,7 +1258,7 @@ export const PosView: React.FC<PosViewProps> = ({
       appliedUnitPrice?: number;
     }
   ) => {
-    if (product.stock <= 0) return;
+    if (product.trackStock !== false && product.stock <= 0) return;
     try {
       navigator.vibrate?.(12);
     } catch {}
@@ -1277,7 +1277,7 @@ export const PosView: React.FC<PosViewProps> = ({
   };
 
   const handleProductTileActivate = (product: Product, customQty: number = 1) => {
-    if (product.stock <= 0) return;
+    if (product.trackStock !== false && product.stock <= 0) return;
     if ((product.variants && product.variants.length > 0) || (product.modifiers && product.modifiers.length > 0)) {
       openVariantPickerForProduct(product);
       return;
@@ -1295,7 +1295,7 @@ export const PosView: React.FC<PosViewProps> = ({
       appliedUnitPrice?: number;
     }
   ) => {
-    if (product.stock <= 0) return;
+    if (product.trackStock !== false && product.stock <= 0) return;
     addToCart(product, customQty, options);
   };
 
@@ -1908,10 +1908,8 @@ export const PosView: React.FC<PosViewProps> = ({
     ? sectorManifest.labels.searchPlaceholderEn
     : sectorManifest.labels.searchPlaceholderAr;
 
-  const hasSpecialSectorHub =
-    businessType === 'bookstore_stationary' ||
-    businessType === 'perfumery' ||
-    businessType === 'general_commercial';
+  // Dedicated primary sector workspaces embed these specialized panels directly.
+  const hasSpecialSectorHub = false;
 
   const handleOpenRefundModal = () => {
     const visibleOrders = getVisibleInvoicesForRole(orders, userRole, cashierName);
@@ -1941,7 +1939,34 @@ export const PosView: React.FC<PosViewProps> = ({
     if (businessType === 'gym_fitness') {
       return ['اشتراك جديد', 'تجديد', 'تدريب خاص'];
     }
-    return ['بدون سكر', 'سكر زيادة', 'ثلج', 'حار'];
+    if (businessType === 'supermarket') {
+      return ['شنطة إضافية', 'سريع الكسر', 'صلاحية قريبة'];
+    }
+    if (businessType === 'produce_market') {
+      return ['منقى درجة أولى', 'مغسول ومقطع', 'كيس منفصل'];
+    }
+    if (businessType === 'coffee_mill_only') {
+      return ['ساخن من الفرن', 'مغلف هدية', 'بدون سمسم'];
+    }
+    if (businessType === 'retail_fashion') {
+      return ['استبدال مقاس', 'تعديل / تقصير', 'تغليف هدية'];
+    }
+    if (businessType === 'perfumery') {
+      return ['تركيز عالي', 'علبة هدية', 'كارت إهداء'];
+    }
+    if (businessType === 'bookstore_stationary') {
+      return ['تكعيب سلك', 'تغليف حراري', 'ورق ألوان'];
+    }
+    if (businessType === 'beauty_salon') {
+      return ['حجز مسبق', 'منتج عناية', 'خدمة VIP'];
+    }
+    if (businessType === 'general_commercial') {
+      return ['ضمان الوكيل', 'سعر جملة', 'توصيل / شحن'];
+    }
+    if (businessType === 'restaurant_cafe') {
+      return ['سبايسي حار', 'بدون بصل', 'صوص جانبي', 'تيك أواي'];
+    }
+    return ['بدون سكر', 'سكر مظبوط', 'حليب شوفان', 'ثلج زيادة'];
   }, [businessType]);
 
   // SECURITY (audit POS-favorites): منتجات مفضلة الكاشير من القايمة الحالية (ids فقط — بلا بيانات مخترعة).
@@ -2491,7 +2516,8 @@ export const PosView: React.FC<PosViewProps> = ({
           onActivateProduct={handleProductTileActivate}
           onAddProductWithOptions={handleAddProductWithOptions}
           isOutOfStock={(prod) =>
-            prod.stock <= 0 || Boolean(outOfStock86Map[prod.id] || prod.isOutOfStock86)
+            (prod.trackStock !== false && prod.stock <= 0) ||
+            Boolean(outOfStock86Map[prod.id] || prod.isOutOfStock86)
           }
           salonGenderMode={salonGenderMode}
           userRole={userRole}

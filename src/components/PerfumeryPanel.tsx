@@ -20,7 +20,10 @@ import {
 import type {
   BusinessActivityMode,
   CustomPerfumeFormula,
+  Product,
+  QuickItemInput,
 } from '../types';
+import { roundMoney, roundQuantity } from '../utils/money';
 import {
   getSectorScopedHubStorageKey,
   readEncryptedOrPlainHubState,
@@ -36,24 +39,19 @@ const PERFUME_OIL_DRUMS_STORAGE_KEY = 'hisba_perfume_oil_drums_v1';
 
 interface PerfumeryPanelProps {
   storeName: string;
+  products?: Product[];
   businessType: BusinessActivityMode;
   salonGenderMode?: string;
   canViewCustomerDatabase: boolean;
   isCashier: boolean;
   deductionToast: string | null;
   setDeductionToast: React.Dispatch<React.SetStateAction<string | null>>;
-  onAddQuickItemToCart: (item: {
-    nameAr: string;
-    price: number;
-    unit: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (item: QuickItemInput) => void;
 }
 
 export const PerfumeryPanel: React.FC<PerfumeryPanelProps> = ({
   storeName,
+  products = [],
   businessType,
   salonGenderMode,
   canViewCustomerDatabase,
@@ -62,6 +60,23 @@ export const PerfumeryPanel: React.FC<PerfumeryPanelProps> = ({
   setDeductionToast,
   onAddQuickItemToCart,
 }) => {
+  const resolveCatalogOilSource = (oilGrams: number, totalPrice: number) => {
+    const oilProduct =
+      products.find((p) => p.sku === 'PRF-OIL-GRAM') ||
+      products.find(
+        (p) =>
+          p.trackStock !== false &&
+          (p.unit.includes('جرام زيت') || p.unit.includes('10 جرام') || p.nameAr.includes('زيت عطري'))
+      );
+    if (!oilProduct || oilGrams <= 0) return undefined;
+    const divisor = oilProduct.unit.includes('10') ? 10 : 1;
+    const stockQty = roundQuantity(Math.max(0.1, oilGrams / divisor));
+    return {
+      productId: oilProduct.id,
+      quantity: stockQty,
+      unitPrice: roundMoney(totalPrice / stockQty),
+    };
+  };
 
   const loadScopedOilDrums = (
     targetBusinessType: BusinessActivityMode,
@@ -853,6 +868,7 @@ export const PerfumeryPanel: React.FC<PerfumeryPanelProps> = ({
                 ? `${primaryOilName} (${primaryGrams}g×${primaryRate}ج) + ${secondaryOilName} (${secondaryGrams}g×${secondaryRate}ج) + زجاجة ${effectiveBottleCost}ج`
                 : `${primaryGrams}g زيت (${primaryRate}ج/g) + زجاجة ${effectiveBottleCost}ج`;
 
+              const oilSource = resolveCatalogOilSource(computedOilGrams, totalBottlePrice);
               onAddQuickItemToCart({
                 nameAr: `${
                   bottlePackagingTier === 'refill_customer'
@@ -864,6 +880,7 @@ export const PerfumeryPanel: React.FC<PerfumeryPanelProps> = ({
                 notes: `كود: ${code} | ${breakdownNote}`,
                 customerName: perfumeCustName.trim() || undefined,
                 customerPhone: perfumeCustPhone.trim() || undefined,
+                ...(oilSource ? { source: oilSource } : {}),
               });
             }}
             className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-all"
@@ -980,6 +997,7 @@ export const PerfumeryPanel: React.FC<PerfumeryPanelProps> = ({
                     <button
                       type="button"
                       onClick={() => {
+                        const oilSource = resolveCatalogOilSource(f.oilGrams, f.pricePaid);
                         onAddQuickItemToCart({
                           nameAr: `إعادة تركيب (${f.formulaCode}) — ${f.primaryOilName} (${f.bottleSizeMl} مل)`,
                           price: f.pricePaid,
@@ -987,6 +1005,7 @@ export const PerfumeryPanel: React.FC<PerfumeryPanelProps> = ({
                           notes: `تركيبة العميل المحفوظة ${f.formulaCode} (${f.oilGrams}g زيت خام)`,
                           customerName: f.customerName,
                           customerPhone: f.customerPhone,
+                          ...(oilSource ? { source: oilSource } : {}),
                         });
                         setIsCustomerArchiveModalOpen(false);
                       }}

@@ -263,4 +263,111 @@ test('BOM inventory deductions convert gram<->kg and ml<->liter bidirectionally'
   assertMoney(aggregated.get('raw-sauce') ?? 0, 500, '0.5L -> 500 ml');
 });
 
+test('commitOrderStockDeduction consumes sold serialNumbers and restoreStockFromRefund restores them', () => {
+  resetCommittedTransactionLog();
+  const device: Product = {
+    ...product('sn-dev', 3, 500, 'جهاز كهربائي'),
+    serialNumbers: ['SN-A', 'SN-B', 'SN-C'],
+  };
+  const soldLine = { ...item(device, 1), serialNumber: 'SN-B' } as CartItem;
+
+  const commit = commitOrderStockDeduction({
+    products: [device],
+    order: { orderNumber: 'INV-SN-1', items: [soldLine] },
+    transactionKey: 'sn-sale-1',
+  });
+  assertEqual(commit.ok, true, 'commit serial ok');
+  const afterSale = commit.nextProducts[0];
+  assertMoney(afterSale.stock, 2, 'stock reduced 3 -> 2');
+  assertEqual(
+    JSON.stringify(afterSale.serialNumbers),
+    JSON.stringify(['SN-A', 'SN-C']),
+    'SN-B removed from serialNumbers'
+  );
+
+  const refund = restoreStockFromRefund({
+    products: commit.nextProducts,
+    items: [soldLine],
+    restockToInventory: true,
+    refundTransactionKey: 'sn-refund-1',
+  });
+  assertEqual(refund.ok, true, 'refund serial ok');
+  const afterRefund = refund.nextProducts[0];
+  assertMoney(afterRefund.stock, 3, 'stock restored 2 -> 3');
+  assertEqual(
+    afterRefund.serialNumbers?.includes('SN-B'),
+    true,
+    'SN-B restored to serialNumbers'
+  );
+});
+
+test('trackStock === false service items bypass stock checks and stay at stock 0', () => {
+  resetCommittedTransactionLog();
+  const membership: Product = {
+    ...product('gym-mem', 0, 0, 'اشتراك شهري'),
+    trackStock: false,
+    lowStockThreshold: 0,
+  };
+  const check = validateOrderStockAvailability({
+    products: [membership],
+    items: [item(membership, 5)],
+  });
+  assertEqual(check.ok, true, 'service availability always ok');
+
+  const commit = commitOrderStockDeduction({
+    products: [membership],
+    order: { orderNumber: 'INV-SVC-1', items: [item(membership, 5)] },
+    transactionKey: 'svc-sale-1',
+  });
+  assertEqual(commit.ok, true, 'service commit ok');
+  assertMoney(commit.nextProducts[0].stock, 0, 'service stock stays 0');
+});
+
+test('bomComponents deducts and restores multiplied component stock without altering virtual parent product stock', () => {
+  resetCommittedTransactionLog();
+  const pistachio = product('bom-pist', 5, 400, 'بقلاوة فستق');
+  const basbousa = product('bom-basb', 4, 150, 'بسبوسة');
+  const virtualBundle: Product = {
+    ...product('cmp-bundle-1', 0, 275, 'علبة مشكل 1 كجم'),
+    trackStock: false,
+    lowStockThreshold: 0,
+  };
+  const bundleLine: CartItem = {
+    ...item(virtualBundle, 3),
+    bomComponents: [
+      { productId: 'bom-pist', quantity: 0.5, unitCost: 400 },
+      { productId: 'bom-basb', quantity: 0.5, unitCost: 150 },
+    ],
+  };
+
+  const agg = aggregateOrderQuantities([bundleLine], [pistachio, basbousa]);
+  assertMoney(agg.get('bom-pist') ?? 0, 1.5, '3 × 0.5kg pistachio');
+  assertMoney(agg.get('bom-basb') ?? 0, 1.5, '3 × 0.5kg basbousa');
+
+  const checkOk = validateOrderStockAvailability({
+    products: [pistachio, basbousa],
+    items: [bundleLine],
+  });
+  assertEqual(checkOk.ok, true, 'enough stock for 3 boxes');
+
+  const commit = commitOrderStockDeduction({
+    products: [pistachio, basbousa],
+    order: { orderNumber: 'INV-BOM-1', items: [bundleLine] },
+    transactionKey: 'bom-sale-1',
+  });
+  assertEqual(commit.ok, true, 'commit bom ok');
+  assertMoney(stockOf(commit.nextProducts, 'bom-pist') ?? -1, 3.5, '5 - 1.5');
+  assertMoney(stockOf(commit.nextProducts, 'bom-basb') ?? -1, 2.5, '4 - 1.5');
+
+  const refund = restoreStockFromRefund({
+    products: commit.nextProducts,
+    items: [bundleLine],
+    restockToInventory: true,
+    refundTransactionKey: 'bom-refund-1',
+  });
+  assertEqual(refund.ok, true, 'refund bom ok');
+  assertMoney(stockOf(refund.nextProducts, 'bom-pist') ?? -1, 5, 'restored to 5');
+  assertMoney(stockOf(refund.nextProducts, 'bom-basb') ?? -1, 4, 'restored to 4');
+});
+
 suite.run();

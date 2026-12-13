@@ -423,8 +423,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
             const isMarked86 = Boolean(outOfStock86Map[product.id] || product.isOutOfStock86);
-            const isOutOfStock = product.stock <= 0 || isMarked86;
-            const isLowStock = !isOutOfStock && product.stock <= product.lowStockThreshold;
+            const tracksStock = product.trackStock !== false;
+            const isOutOfStock = (tracksStock && product.stock <= 0) || isMarked86;
+            const isLowStock =
+              !isOutOfStock && tracksStock && product.stock <= product.lowStockThreshold;
             const priceSummary = getProductPriceSummary(product);
             const tileTheme = getCategoryTileTheme(String(product.category || 'default'));
 
@@ -543,8 +545,10 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
             const isMarked86 = Boolean(outOfStock86Map[product.id] || product.isOutOfStock86);
-            const isOutOfStock = product.stock <= 0 || isMarked86;
-            const isLowStock = !isOutOfStock && product.stock <= product.lowStockThreshold;
+            const tracksStock = product.trackStock !== false;
+            const isOutOfStock = (tracksStock && product.stock <= 0) || isMarked86;
+            const isLowStock =
+              !isOutOfStock && tracksStock && product.stock <= product.lowStockThreshold;
             const priceSummary = getProductPriceSummary(product);
 
             return (
@@ -624,7 +628,7 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
                           ? `${product.variants?.length} خيارات`
                           : product.unit || 'وحدة'}
                       </span>
-                      {canSeeStockAndProfits && !isOutOfStock && (
+                      {canSeeStockAndProfits && !isOutOfStock && product.trackStock !== false && (
                         <span className="font-mono tabular-nums shrink-0">
                           رصيد: {product.stock}
                         </span>
@@ -736,7 +740,8 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
             const isMarked86 = Boolean(outOfStock86Map[product.id] || product.isOutOfStock86);
-            const isOutOfStock = product.stock <= 0 || isMarked86;
+            const isOutOfStock =
+              (product.trackStock !== false && product.stock <= 0) || isMarked86;
             const priceSummary = getProductPriceSummary(product);
 
             return (
@@ -812,7 +817,9 @@ export const ProductGrid: React.FC<ProductGridProps> = ({
         <div className="space-y-1.5 flex-1 min-h-0 overflow-y-auto content-start pb-20 lg:pb-4 pr-0.5">
           {products.map((product) => {
             const inCartQty = quantityInCartByProductId.get(product.id) ?? 0;
-            const isOutOfStock = product.stock <= 0;
+            const isOutOfStock =
+              (product.trackStock !== false && product.stock <= 0) ||
+              Boolean(outOfStock86Map[product.id] || product.isOutOfStock86);
             const priceSummary = getProductPriceSummary(product);
             return (
               <div

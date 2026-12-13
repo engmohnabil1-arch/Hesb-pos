@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { FlaskConical, Package } from 'lucide-react';
-import type { Currency, Dialect, Product, UserRole } from '../../types';
+import type { Currency, Dialect, Product, QuickItemInput, UserRole } from '../../types';
 import {
   ProductTileGrid,
   type ProductTileGridCategory,
@@ -23,14 +23,7 @@ export interface PerfumeryPosWorkspaceProps {
   salonGenderMode: 'men_barber' | 'women_salon';
   userRole: UserRole;
   canViewCustomerDatabase: boolean;
-  onAddQuickItemToCart: (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (params: QuickItemInput) => void;
 }
 
 type PerfumeryTab = 'perfume_lab' | 'bottles_bakhoor';
@@ -96,6 +89,7 @@ export const PerfumeryPosWorkspace: React.FC<PerfumeryPosWorkspaceProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto pe-1">
           <PerfumeryPanel
             storeName={storeName}
+            products={products}
             businessType="perfumery"
             salonGenderMode={salonGenderMode}
             canViewCustomerDatabase={canViewCustomerDatabase}

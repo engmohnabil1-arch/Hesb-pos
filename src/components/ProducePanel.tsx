@@ -2,8 +2,10 @@
 // JSX moved byte-identical. The five quick-scale states moved with it (used nowhere
 // else). Spoilage list state stays in the parent hub (sync effects live there) and
 // is passed in as props together with its setter and the three entry-field states.
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Scale, Plus } from 'lucide-react';
+import type { Product, QuickItemInput } from '../types';
+import { roundMoney, roundQuantity } from '../utils/money';
 
 export interface ProduceSpoilageRow {
   id: string;
@@ -15,14 +17,8 @@ export interface ProduceSpoilageRow {
 
 export interface ProducePanelProps {
   isAdmin: boolean;
-  onAddQuickItemToCart: (item: {
-    nameAr: string;
-    price: number;
-    unit: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  products?: Product[];
+  onAddQuickItemToCart: (item: QuickItemInput) => void;
   produceSpoilageList: ProduceSpoilageRow[];
   setProduceSpoilageList: React.Dispatch<React.SetStateAction<ProduceSpoilageRow[]>>;
   newSpoilageItem: string;
@@ -33,8 +29,22 @@ export interface ProducePanelProps {
   setNewSpoilageReason: React.Dispatch<React.SetStateAction<string>>;
 }
 
+const FALLBACK_PRODUCE_PRESETS = [
+  { name: 'طماطم بلدي صعيدي درجة أولى', price: 20, keywords: ['طماطم'] },
+  { name: 'بطاطس تحمير رملية فاخرة', price: 25, keywords: ['بطاطس'] },
+  { name: 'خيار صوب بلدي طازج', price: 22, keywords: ['خيار'] },
+  { name: 'بصل أحمر وأبيض ناشف', price: 30, keywords: ['بصل'] },
+  { name: 'فلفل ألوان أحمر وأصفر طازج', price: 50, keywords: ['فلفل'] },
+  { name: 'كوسة وباذنجان عروس للمحشي', price: 45, keywords: ['محشي', 'كوسة'] },
+  { name: 'مانجو عويس إسماعيلاوي فاخر', price: 85, keywords: ['مانجو'] },
+  { name: 'موز بلدي طازج درجة أولى', price: 30, keywords: ['موز'] },
+  { name: 'فراولة بلدي طازجة للمائدة', price: 40, keywords: ['فراولة'] },
+  { name: 'تفاح سكري مستورد فاخر', price: 75, keywords: ['تفاح'] },
+];
+
 export const ProducePanel: React.FC<ProducePanelProps> = ({
   isAdmin,
+  products = [],
   onAddQuickItemToCart,
   produceSpoilageList,
   setProduceSpoilageList,
@@ -45,11 +55,51 @@ export const ProducePanel: React.FC<ProducePanelProps> = ({
   newSpoilageReason,
   setNewSpoilageReason,
 }) => {
-  const [produceSelectedItem, setProduceSelectedItem] = useState('طماطم بلدي صلصة وسلطة درجة أولى');
-  const [produceKiloPrice, setProduceKiloPrice] = useState<string>('20');
+  const weightedCatalog = useMemo(
+    () => products.filter((p) => p.trackStock !== false),
+    [products]
+  );
+
+  const presetChoices = useMemo(() => {
+    if (weightedCatalog.length > 0) {
+      return weightedCatalog.map((prod) => ({
+        productId: prod.id as string | undefined,
+        name: prod.nameAr,
+        price: prod.price,
+      }));
+    }
+    return FALLBACK_PRODUCE_PRESETS.map((preset) => ({
+      productId: undefined as string | undefined,
+      name: preset.name,
+      price: preset.price,
+    }));
+  }, [weightedCatalog]);
+
+  const [selectedProductId, setSelectedProductId] = useState<string | undefined>(
+    () => weightedCatalog[0]?.id
+  );
+  const [produceSelectedItem, setProduceSelectedItem] = useState(
+    () => weightedCatalog[0]?.nameAr || 'طماطم بلدي صعيدي درجة أولى'
+  );
+  const [produceKiloPrice, setProduceKiloPrice] = useState<string>(() =>
+    String(weightedCatalog[0]?.price ?? 20)
+  );
   const [produceWeightGrams, setProduceWeightGrams] = useState<number>(1000);
   const [produceTargetAmount, setProduceTargetAmount] = useState<string>('');
   const [produceCuttingOption, setProduceCuttingOption] = useState<string>('بدون تجهيز (وزن صافي)');
+
+  const matchedCatalogProduct = useMemo(() => {
+    if (selectedProductId) {
+      const exact = weightedCatalog.find((p) => p.id === selectedProductId);
+      if (exact && exact.nameAr === produceSelectedItem) return exact;
+    }
+    const clean = produceSelectedItem.trim().toLowerCase();
+    if (!clean) return undefined;
+    return weightedCatalog.find((p) => {
+      const target = `${p.nameAr} ${p.nameEg}`.toLowerCase();
+      return target === clean || target.includes(clean);
+    });
+  }, [selectedProductId, produceSelectedItem, weightedCatalog]);
 
   return (
         <div className="md3-card p-4 sm:p-5 space-y-4">
@@ -74,24 +124,16 @@ export const ProducePanel: React.FC<ProducePanelProps> = ({
 
           {/* Quick Produce Items Preset Buttons */}
           <div className="flex flex-wrap gap-1.5">
-            {[
-              { name: 'طماطم بلدي صلصة وسلطة درجة أولى', price: 20 },
-              { name: 'بطاطس تحمير شيبسي كاره (1 كجم)', price: 25 },
-              { name: 'خيار بلدي صوب طازج', price: 22 },
-              { name: 'بصل أحمر وأبيض ناشف', price: 30 },
-              { name: 'فلفل ألوان أحمر وأصفر طازج', price: 50 },
-              { name: 'كوسة وباذنجان عروس للمحشي', price: 25 },
-              { name: 'مانجو عويس إسماعيلاوي فاخر', price: 75 },
-              { name: 'موز بلدي طازج درجة أولى', price: 30 },
-              { name: 'فراولة بلدي طازجة للمائدة', price: 40 },
-              { name: 'تفاح سكري مستورد فاخر', price: 95 },
-            ].map((item) => {
-              const active = produceSelectedItem === item.name;
+            {presetChoices.map((item) => {
+              const active =
+                (item.productId && selectedProductId === item.productId) ||
+                produceSelectedItem === item.name;
               return (
                 <button
-                  key={item.name}
+                  key={item.productId || item.name}
                   type="button"
                   onClick={() => {
+                    setSelectedProductId(item.productId);
                     setProduceSelectedItem(item.name);
                     setProduceKiloPrice(String(item.price));
                     setProduceTargetAmount('');
@@ -116,7 +158,10 @@ export const ProducePanel: React.FC<ProducePanelProps> = ({
               <input
                 type="text"
                 value={produceSelectedItem}
-                onChange={(e) => setProduceSelectedItem(e.target.value)}
+                onChange={(e) => {
+                  setSelectedProductId(undefined);
+                  setProduceSelectedItem(e.target.value);
+                }}
                 className="w-full h-10 px-3 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
               />
             </div>
@@ -268,6 +313,7 @@ export const ProducePanel: React.FC<ProducePanelProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    const weightKg = roundQuantity(Math.max(0.05, produceWeightGrams / 1000));
                     onAddQuickItemToCart({
                       nameAr: `${produceSelectedItem} — ${weightLabel}${
                         extraPrep > 0 ? ` (${produceCuttingOption})` : ''
@@ -275,6 +321,15 @@ export const ProducePanel: React.FC<ProducePanelProps> = ({
                       price: finalPrice,
                       unit: 'وزن',
                       notes: `وزن الميزان: ${weightLabel} × ${kPrice} ج/كجم | ${produceCuttingOption}`,
+                      ...(matchedCatalogProduct
+                        ? {
+                            source: {
+                              productId: matchedCatalogProduct.id,
+                              quantity: weightKg,
+                              unitPrice: roundMoney(finalPrice / weightKg),
+                            },
+                          }
+                        : {}),
                     });
                   }}
                   className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 font-mono tabular-nums"

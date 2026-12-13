@@ -228,6 +228,7 @@ import {
   canUserEditInvoice,
   deleteInvoiceIfAuthorized,
   getVisibleInvoicesForRole,
+  releaseReservedInvoiceNumber,
 } from './services/invoiceService';
 import {
   calculateShiftExpectedSummary,
@@ -5399,7 +5400,7 @@ export default function App() {
 
     const qtyToBill = Math.max(0.01, Number(productQty ?? weightKg) || 1);
     const matchedProd = productId ? products.find((p) => p.id === productId) : undefined;
-    if (productId && productQty && productQty > 0 && matchedProd) {
+    if (productId && productQty && productQty > 0 && matchedProd && matchedProd.trackStock !== false) {
       const availableInBranch = getAvailableStockForBranch(matchedProd, activeBranch.id);
       if (availableInBranch + 0.0001 < productQty) {
         return {
@@ -5407,25 +5408,7 @@ export default function App() {
           errorMessage: `الرصيد المتاح بالمخزن للصنف "${matchedProd.nameEg}" هو ${availableInBranch} فقط ولا يكفي لخصم ${productQty}.`,
         };
       }
-      setProducts((prev) => {
-        const next = deductProductStock(prev, productId, productQty, activeBranch.id);
-        persistProductsSafely(next);
-        return next;
-      });
     }
-
-    setWholesaleCustomers((prev) =>
-      prev.map((c) =>
-        c.id === customerId
-          ? {
-              ...c,
-              balanceDue: addMoney(c.balanceDue, amount),
-              totalPurchased: addMoney(c.totalPurchased || 0, amount),
-              lastOrderDate: new Date().toISOString().split('T')[0],
-            }
-          : c
-      )
-    );
 
     const lineUnitPrice = qtyToBill > 0 ? amount / qtyToBill : amount;
     const b2bCartItem: CartItem = {
@@ -5441,12 +5424,16 @@ export default function App() {
             category: 'specialty_beans',
             price: lineUnitPrice,
             cost: 0,
+            costEstimated: true,
+            costSource: 'service_line',
             stock: 0,
+            trackStock: false,
             unit: 'وحدة',
             imageUrl: '',
             lowStockThreshold: 0,
           },
       quantity: qtyToBill,
+      ...(!matchedProd ? { isService: true } : {}),
     };
 
     const storeDefaultVat = systemSetup.taxRatePercent ?? 14;
@@ -5481,6 +5468,37 @@ export default function App() {
       paidAmount: 0,
       creditDueAmount: amount,
     });
+
+    if (matchedProd && productQty && productQty > 0 && matchedProd.trackStock !== false) {
+      const stockCommit = commitOrderStockDeduction({
+        products,
+        order: { orderNumber: b2bOrder.orderNumber, items: [b2bCartItem] },
+        transactionKey: `b2b:${b2bOrder.id}`,
+        branchId: activeBranch.id,
+      });
+      if (!stockCommit.ok) {
+        releaseReservedInvoiceNumber(b2bOrder.orderNumber);
+        return {
+          ok: false,
+          errorMessage: stockCommit.errorMessage || 'تعذر خصم رصيد المخزن لفاتورة الجملة.',
+        };
+      }
+      setProducts(stockCommit.nextProducts);
+      persistProductsSafely(stockCommit.nextProducts);
+    }
+
+    setWholesaleCustomers((prev) =>
+      prev.map((c) =>
+        c.id === customerId
+          ? {
+              ...c,
+              balanceDue: addMoney(c.balanceDue, amount),
+              totalPurchased: addMoney(c.totalPurchased || 0, amount),
+              lastOrderDate: new Date().toISOString().split('T')[0],
+            }
+          : c
+      )
+    );
     setOrders((prev) => [b2bOrder, ...prev]);
 
     handleAddAuditLog({
@@ -6540,7 +6558,7 @@ export default function App() {
   };
 
   const lowStockCount = products.filter(
-    (p) => p.stock <= p.lowStockThreshold
+    (p) => p.trackStock !== false && p.stock <= p.lowStockThreshold
   ).length;
   const activeKdsCount = kdsTickets.filter(
     (t) => t.status !== 'delivered'

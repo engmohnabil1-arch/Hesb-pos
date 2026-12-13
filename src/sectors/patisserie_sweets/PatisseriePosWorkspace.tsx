@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Cake, Package, Plus, Scale } from 'lucide-react';
-import type { Currency, Dialect, Product, UserRole } from '../../types';
+import type { Currency, Dialect, Product, QuickItemInput, UserRole } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
+import { roundMoney, roundQuantity } from '../../utils/money';
 import {
   ProductTileGrid,
   type ProductTileGridCategory,
@@ -25,14 +26,7 @@ export interface PatisseriePosWorkspaceProps {
   salonGenderMode: 'men_barber' | 'women_salon';
   userRole: UserRole;
   canViewProfits: boolean;
-  onAddQuickItemToCart: (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (params: QuickItemInput) => void;
   onApplyBakeryHappyHourDiscount: (discPct: number) => void;
 }
 
@@ -119,6 +113,15 @@ export const PatisseriePosWorkspace: React.FC<PatisseriePosWorkspaceProps> = ({
       Math.round(
         ((activeWeightedProduct.price * (gNet / 1000)) + selectedTare.extraPrice) * 100
       ) / 100;
+    const unitLower = activeWeightedProduct.unit.toLowerCase();
+    const isGramUnit =
+      !unitLower.includes('كيلو') &&
+      !unitLower.includes('كجم') &&
+      !unitLower.includes('kg') &&
+      (unitLower.includes('جرام') || unitLower.includes('جم'));
+    const qtyInStockUnit = roundQuantity(isGramUnit ? gNet : gNet / 1000);
+    const effectiveUnitPrice =
+      qtyInStockUnit > 0 ? roundMoney(price / qtyInStockUnit) : activeWeightedProduct.price;
     onAddQuickItemToCart({
       nameAr: `${activeWeightedProduct.nameAr} (${gNet} جم صافي)`,
       price,
@@ -127,6 +130,11 @@ export const PatisseriePosWorkspace: React.FC<PatisseriePosWorkspaceProps> = ({
         selectedTare.tareGrams > 0
           ? `وزن قائم ${gGross} جم − فارغ ${selectedTare.label}`
           : `وزن مباشر ${gNet} جم`,
+      source: {
+        productId: activeWeightedProduct.id,
+        quantity: qtyInStockUnit,
+        unitPrice: effectiveUnitPrice,
+      },
     });
   };
 

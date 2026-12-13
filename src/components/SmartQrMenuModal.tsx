@@ -380,7 +380,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
   // CUSTOMER DIGITAL MENU HELPERS
   // =========================================================================
   const filteredMenuProducts = products.filter((p) => {
-    if (p.isOutOfStock86 || p.stock <= 0) return false;
+    if (p.isOutOfStock86 || (p.trackStock !== false && p.stock <= 0)) return false;
     if (menuCategory !== 'all' && p.category !== menuCategory) return false;
     if (!menuSearch.trim()) return true;
     const q = menuSearch.trim().toLowerCase();

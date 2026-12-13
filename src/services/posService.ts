@@ -1,5 +1,6 @@
 import {
   CartItem,
+  CartItemBomComponent,
   DeliveryAggregatorPlatform,
   DeliveryDetails,
   Invoice,
@@ -226,6 +227,8 @@ export function addItemToCart(
     selectedColor?: string;
     notes?: string;
     appliedUnitPrice?: number;
+    serialNumber?: string;
+    bomComponents?: CartItemBomComponent[];
     /**
      * Caller already validated availability against the SELLING BRANCH (quick-item sales do this in
      * quickItemService). Skip the company-level `product.stock` cap, which can reflect another
@@ -258,6 +261,7 @@ export function addItemToCart(
     Boolean(chosenModifiers) ||
     (typeof options?.appliedUnitPrice === 'number' && Number.isFinite(options.appliedUnitPrice));
 
+  const trimmedSerial = options?.serialNumber?.trim();
   const candidateItem: CartItem = {
     product,
     quantity: safeQty,
@@ -284,6 +288,10 @@ export function addItemToCart(
         : options?.businessType === 'beauty_salon' && options.activeSalonStylist
         ? options.activeSalonStylist
         : undefined,
+    ...(trimmedSerial ? { serialNumber: trimmedSerial } : {}),
+    ...(options?.bomComponents && options.bomComponents.length > 0
+      ? { bomComponents: options.bomComponents }
+      : {}),
   };
 
   const lineKey = getCartItemLineKey(candidateItem);
@@ -335,7 +343,11 @@ export function updateCartLineQuantity(
         )
         .reduce((sum, other) => sum + other.quantity, 0)
     );
-    if (delta > 0 && roundQuantity(otherLinesQty + nextQty) > cartItem.product.stock + 0.0001) {
+    if (
+      cartItem.product.trackStock !== false &&
+      delta > 0 &&
+      roundQuantity(otherLinesQty + nextQty) > cartItem.product.stock + 0.0001
+    ) {
       updated.push(cartItem);
       continue;
     }
@@ -356,6 +368,9 @@ export function setCartLineExactQuantity(
   }
   return currentCart.map((cartItem) => {
     if (getCartItemLineKey(cartItem) !== lineKey) return cartItem;
+    if (cartItem.product.trackStock === false) {
+      return { ...cartItem, quantity: roundQuantity(exactQuantity) };
+    }
     const otherLinesQty = roundQuantity(
       currentCart
         .filter(

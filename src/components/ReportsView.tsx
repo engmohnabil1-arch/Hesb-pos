@@ -78,6 +78,7 @@ import {
   getOrderLineNetRevenueMap,
   getOrderNetRevenueExTaxAndDelivery,
   getOrderWalletCollection,
+  hasUnknownOrderCost,
   isOperatingExpense,
   parseZReportTimestampMs,
   resolveCanonicalExpenseDate,
@@ -685,6 +686,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
 
   // 10. COGS & P&L
   const estimatedCogs = sumMoney(completedOrders.map((o) => getOrderCOGS(o)));
+  const unknownCostOrdersCount = completedOrders.filter((o) => hasUnknownOrderCost(o)).length;
   const periodExpenses = scopedExpenses.filter((e) =>
     isDateInPeriod(
       e.createdAtIso
@@ -843,6 +845,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
     return (
       <div className="space-y-4">
         <ReportsPanel
+          unknownCostOrdersCount={unknownCostOrdersCount}
           kpis={{
             totalSales: totalGrossWithTaxAndDelivery,
             ordersCount: scaledOrdersCount,
@@ -1010,6 +1013,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             paymentMethod: invoice.paymentMethod,
             total: invoice.total,
             status: invoice.status,
+            hasUnknownCost: hasUnknownOrderCost(invoice),
           }))}
           invoiceTotalCount={filteredOrders.length}
           canInspectInvoice={true}
@@ -1497,6 +1501,21 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
           />
         </div>
       </Md3KpiGrid>
+
+      {unknownCostOrdersCount > 0 && (
+        <div
+          role="status"
+          className="p-3.5 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-amber-950 dark:text-amber-200 text-xs flex items-start gap-2.5"
+        >
+          <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            <span className="font-extrabold">تنبيه دقة هامش الربح: </span>
+            يوجد{' '}
+            <span className="font-mono font-extrabold tabular-nums">{unknownCostOrdersCount}</span>{' '}
+            فواتير مكتملة تحتوي على بنود خدمة أو أصناف بدون تكلفة مسجلة (تكلفة تقديرية/صفر)، لذا قد يظهر هامش التشغيل أعلى من الفعلي.
+          </p>
+        </div>
+      )}
 
       {/* Email Dispatched Toast */}
       {emailSentToast && (

@@ -19,7 +19,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { ALL_12_SECTORS_CATALOG } from '../data/sectorsCatalog';
+import { getActiveSectorsCatalog } from '../data/sectorsCatalog';
+import { getPinnedBuildSectorId } from '../sectors/manifests';
 import {
   BusinessActivityMode,
   Currency,
@@ -782,11 +783,15 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                     القطاع النشاطي
                   </label>
                   <select
-                    value={targetBusinessType}
-                    onChange={(e) => setTargetBusinessType(e.target.value)}
-                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)]"
+                    value={getPinnedBuildSectorId() || targetBusinessType}
+                    disabled={Boolean(getPinnedBuildSectorId())}
+                    onChange={(e) => {
+                      if (getPinnedBuildSectorId()) return;
+                      setTargetBusinessType(e.target.value);
+                    }}
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:border-[var(--md-sys-color-primary)] disabled:opacity-80"
                   >
-                    {ALL_12_SECTORS_CATALOG.map((sec) => (
+                    {getActiveSectorsCatalog().map((sec) => (
                       <option key={sec.id} value={sec.id}>
                         {sec.labelAr}
                       </option>

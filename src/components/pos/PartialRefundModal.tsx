@@ -573,10 +573,11 @@ export function PartialRefundModal(props: PartialRefundModalProps) {
                     >
                       <option value="">— اختر الصنف البديل الجديد من القائمة —</option>
                       {products
-                        .filter((p) => p.stock > 0 && !outOfStock86Map[p.id])
+                        .filter((p) => (p.trackStock === false || p.stock > 0) && !outOfStock86Map[p.id])
                         .map((prod) => (
                           <option key={prod.id} value={prod.id}>
-                            {prod.nameEg} — ({prod.price.toFixed(2)} ج.م) [المتاح: {prod.stock}]
+                            {prod.nameEg} — ({prod.price.toFixed(2)} ج.م){' '}
+                            {prod.trackStock === false ? '[خدمة]' : `[المتاح: ${prod.stock}]`}
                           </option>
                         ))}
                     </select>

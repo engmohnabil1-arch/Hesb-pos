@@ -1016,7 +1016,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 </thead>
                 <tbody>
                   {filteredProducts.slice(0, visibleProductCount).map((p) => {
-                    const isLow = p.stock <= p.lowStockThreshold;
+                    const isLow = p.trackStock !== false && p.stock <= p.lowStockThreshold;
                     const showImgFallback = !p.imageUrl || imgErrorIds[p.id];
                     const categoryBadge =
                       legacyCategoryLabelsMap[p.category] || p.category;
@@ -1108,7 +1108,11 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                         </td>
                         <td>
                           <StatusIndicator
-                            label={`${isLow ? 'منخفض' : 'متوفر'} (${p.stock})`}
+                            label={
+                              p.trackStock === false
+                                ? 'خدمة'
+                                : `${isLow ? 'منخفض' : 'متوفر'} (${p.stock})`
+                            }
                             tone={isLow ? 'danger' : 'success'}
                           />
                         </td>

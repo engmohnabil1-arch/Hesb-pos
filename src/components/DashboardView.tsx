@@ -203,8 +203,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       }
     } catch { oos86Set = null; }
     const is86 = (id: string) => Boolean(oos86Set?.has(id));
-    const outOfStock = products.filter((p) => p.stock <= 0 || p.isOutOfStock86 || is86(p.id));
-    const lowStock = products.filter((p) => p.stock > 0 && p.stock <= p.lowStockThreshold);
+    const outOfStock = products.filter(
+      (p) => (p.trackStock !== false && p.stock <= 0) || p.isOutOfStock86 || is86(p.id)
+    );
+    const lowStock = products.filter(
+      (p) => p.trackStock !== false && p.stock > 0 && p.stock <= p.lowStockThreshold
+    );
     const pendingInvoices = scopedOrders.filter((o) => o.status === 'pending');
     const refundsToday = scopedOrders.filter((o) => o.status === 'refunded' && isToday(o.refundedAtIso || o.timestamp));
     const tasks: Array<{ id: string; icon: 'package' | 'warn' | 'invoice' | 'undo'; title: string; detail: string; count: number; tab: 'inventory' | 'reports' }> = [];
@@ -282,7 +286,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     netRevenueExTaxAndDelivery > 0
       ? (grossProfit / netRevenueExTaxAndDelivery) * 100
       : 0;
-  const lowStockItems = products.filter((p) => p.stock <= p.lowStockThreshold);
+  const lowStockItems = products.filter(
+    (p) => p.trackStock !== false && p.stock <= p.lowStockThreshold
+  );
 
   // ===== DAILY BRIEFING (ملخص يوم المالك في نظرة واحدة) =====
   const nowDate = new Date();
@@ -311,7 +317,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   });
   const expectedDrawerCash = openShiftSummary.expectedCashInDrawer;
   const creditOutstanding = scopedOrders.reduce((s, o) => s + getOrderCreditReceivable(o), 0);
-  const outOfStockCount = products.filter((p) => p.stock <= 0).length;
+  const outOfStockCount = products.filter(
+    (p) => p.trackStock !== false && p.stock <= 0
+  ).length;
   const nowHour = nowDate.getHours();
 
   // ===== مقارنة بمبيعات امبارح (لنفس الساعة) + توقع إجمالي اليوم =====
@@ -1528,12 +1536,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <td className="font-mono tabular-nums">
                             <span
                               className={`font-bold ${
+                                entry.product.trackStock !== false &&
                                 entry.product.stock <= entry.product.lowStockThreshold
                                   ? 'text-[var(--hesba-warn)] dark:text-[var(--hesba-warn)]'
                                   : 'text-[var(--md-sys-color-on-surface-variant)]'
                               }`}
                             >
-                              {entry.product.stock} {entry.product.unit}
+                              {entry.product.trackStock === false
+                                ? 'خدمة'
+                                : `${entry.product.stock} ${entry.product.unit}`}
                             </span>
                           </td>
                           <td className="font-mono font-bold text-[var(--md-sys-color-on-surface)] tabular-nums">

@@ -6,6 +6,7 @@ import type { Express, Request, Response, NextFunction } from 'express';
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import { isPrivateOrLoopbackAddress } from './hardwareRoutes.ts';
 // PACKAGING (desktop build): vite is a development-only dependency. A static import here made the
 // packaged server require it at boot; the type-only reference below is erased at build time and
 // the real module is loaded lazily inside the `!IS_PROD` branch.
@@ -13,12 +14,22 @@ export type ViteServerHandle = import('vite').ViteDevServer;
 
 const loadVite = () => import('vite');
 
+function shouldExposeHardwareToken(req: Request): boolean {
+  return (
+    process.env.HESBA_ALLOW_REMOTE_HARDWARE === '1' ||
+    isPrivateOrLoopbackAddress(req.socket?.remoteAddress)
+  );
+}
+
 export function registerFrontendServing(
   app: Express,
   deps: {
     rootDir: string;
     isProd: boolean;
-    injectPublicKeyIntoHtml: (html: string) => string;
+    injectPublicKeyIntoHtml: (
+      html: string,
+      options?: { includeHardwareToken?: boolean },
+    ) => string;
   },
 ): ViteServerHandle | null {
   const __dirname = deps.rootDir;
@@ -80,7 +91,7 @@ if (!IS_PROD) {
     }
   });
 
-  app.get(['/', '/index.html'], async (_req: Request, res: Response, next: NextFunction) => {
+  app.get(['/', '/index.html'], async (req: Request, res: Response, next: NextFunction) => {
     try {
       const vite = await vitePromise;
       const htmlPath = path.resolve(__dirname, 'index.html');
@@ -90,13 +101,17 @@ if (!IS_PROD) {
         .status(200)
         .setHeader('Content-Type', 'text/html; charset=utf-8')
         .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-        .end(injectPublicKeyIntoHtml(transformed));
+        .end(
+          injectPublicKeyIntoHtml(transformed, {
+            includeHardwareToken: shouldExposeHardwareToken(req),
+          }),
+        );
     } catch (e) {
       next(e);
     }
   });
 
-  app.get('/owner-drive-sync', async (_req: Request, res: Response, next: NextFunction) => {
+  app.get('/owner-drive-sync', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const vite = await vitePromise;
       const htmlPath = path.resolve(__dirname, 'owner-drive-sync.html');
@@ -106,13 +121,17 @@ if (!IS_PROD) {
         .status(200)
         .setHeader('Content-Type', 'text/html; charset=utf-8')
         .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-        .end(injectPublicKeyIntoHtml(transformed));
+        .end(
+          injectPublicKeyIntoHtml(transformed, {
+            includeHardwareToken: shouldExposeHardwareToken(req),
+          }),
+        );
     } catch (e) {
       next(e);
     }
   });
 
-  app.get('/preview-erp', async (_req: Request, res: Response, next: NextFunction) => {
+  app.get('/preview-erp', async (req: Request, res: Response, next: NextFunction) => {
     try {
       const vite = await vitePromise;
       const htmlPath = path.resolve(__dirname, 'erp-core.html');
@@ -122,20 +141,25 @@ if (!IS_PROD) {
         .status(200)
         .setHeader('Content-Type', 'text/html; charset=utf-8')
         .setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-        .end(injectPublicKeyIntoHtml(transformed));
+        .end(
+          injectPublicKeyIntoHtml(transformed, {
+            includeHardwareToken: shouldExposeHardwareToken(req),
+          }),
+        );
     } catch (e) {
       next(e);
     }
   });
 
-  app.get(['/app', '/app/'], async (_req: Request, res: Response, next: NextFunction) => {
+  app.get(['/app', '/app/'], async (req: Request, res: Response, next: NextFunction) => {
     try {
       const vite = await vitePromise;
       const htmlPath = path.resolve(__dirname, 'app.html');
       const raw = fs.readFileSync(htmlPath, 'utf8');
       const transformed = await vite.transformIndexHtml('/app.html', raw);
       const cleanHtml = injectPublicKeyIntoHtml(
-        transformed.replace('<link rel="manifest" href="/manifest.webmanifest">', '')
+        transformed.replace('<link rel="manifest" href="/manifest.webmanifest">', ''),
+        { includeHardwareToken: shouldExposeHardwareToken(req) },
       );
       res
         .status(200)
@@ -161,10 +185,12 @@ if (!IS_PROD) {
   });
 } else {
   const distDir = path.resolve(__dirname, 'dist');
-  app.get(['/', '/index.html'], (_req: Request, res: Response) => {
+  app.get(['/', '/index.html'], (req: Request, res: Response) => {
     const indexFile = path.join(distDir, 'index.html');
     if (fs.existsSync(indexFile)) {
-      const html = injectPublicKeyIntoHtml(fs.readFileSync(indexFile, 'utf8'));
+      const html = injectPublicKeyIntoHtml(fs.readFileSync(indexFile, 'utf8'), {
+        includeHardwareToken: shouldExposeHardwareToken(req),
+      });
       res
         .status(200)
         .setHeader('Content-Type', 'text/html; charset=utf-8')
@@ -175,10 +201,12 @@ if (!IS_PROD) {
     res.status(404).type('text/plain').send('Not Found');
   });
 
-  app.get(['/app', '/app/'], (_req: Request, res: Response) => {
+  app.get(['/app', '/app/'], (req: Request, res: Response) => {
     const appFile = path.join(distDir, 'app.html');
     if (fs.existsSync(appFile)) {
-      const html = injectPublicKeyIntoHtml(fs.readFileSync(appFile, 'utf8'));
+      const html = injectPublicKeyIntoHtml(fs.readFileSync(appFile, 'utf8'), {
+        includeHardwareToken: shouldExposeHardwareToken(req),
+      });
       res
         .status(200)
         .setHeader('Content-Type', 'text/html; charset=utf-8')
@@ -203,7 +231,9 @@ if (!IS_PROD) {
     }
     const indexFile = path.join(distDir, 'index.html');
     if (fs.existsSync(indexFile)) {
-      const html = injectPublicKeyIntoHtml(fs.readFileSync(indexFile, 'utf8'));
+      const html = injectPublicKeyIntoHtml(fs.readFileSync(indexFile, 'utf8'), {
+        includeHardwareToken: shouldExposeHardwareToken(req),
+      });
       res
         .status(200)
         .setHeader('Content-Type', 'text/html; charset=utf-8')

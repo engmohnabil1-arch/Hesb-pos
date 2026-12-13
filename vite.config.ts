@@ -53,82 +53,276 @@ function hesbaAppManifestCleanupPlugin(): Plugin {
   };
 }
 
-const SECTOR_PWA_META: Record<string, { shortName: string; name: string; description: string }> = {
+const SECTOR_PWA_META: Record<
+  string,
+  { shortName: string; name: string; description: string; themeColor: string; code: string }
+> = {
   electrical_hardware: {
+    code: 'ELC',
+    themeColor: '#B45309',
     shortName: 'حِسبة للكهرباء',
     name: 'حِسبة للكهرباء — نظام كاشير وإدارة محلات الأدوات الكهربائية والضمان',
     description: 'نظام نقاط البيع والمخزون والبيع بالمتر والسيريال وشهادات الضمان لمحلات الكهرباء والعدد',
   },
   patisserie_sweets: {
+    code: 'SWT',
+    themeColor: '#9333EA',
     shortName: 'حِسبة للحلواني',
     name: 'حِسبة للحلواني — نظام كاشير الحلواني والباتيسري والميزان وحجز التورت',
     description: 'نظام نقاط البيع بالميزان التلقائي وعلب المشكل وحجز التورت وشاشة المعمل',
   },
   gym_fitness: {
+    code: 'GYM',
+    themeColor: '#0284C7',
     shortName: 'حِسبة للجيم',
     name: 'حِسبة للجيم — نظام إدارة الاشتراكات وبوابة الدخول والمكملات',
     description: 'نظام إدارة الأندية الصحية والاشتراكات والتجديد والتجميد وبوابة الدخول ومبيعات المكملات',
   },
   supermarket: {
+    code: 'MKT',
+    themeColor: '#006C4C',
     shortName: 'حِسبة للسوبر ماركت',
     name: 'حِسبة للسوبر ماركت — كاشير الباركود السريع وتواريخ الصلاحية',
     description: 'نظام نقاط البيع السريع بالباركود والباكت والقطعة وتتبع الصلاحية لمحلات البقالة والسوبر ماركت',
   },
   produce_market: {
+    code: 'VEG',
+    themeColor: '#15803D',
     shortName: 'حِسبة للخضار',
     name: 'حِسبة للخضار والفاكهة — كاشير الميزان السريع وبورصة الأقفاص',
     description: 'نظام نقاط البيع بالوزن السريع وبورصة الأسعار اليومية وتالف الأقفاص لمحلات الخضار والفاكهة',
   },
   coffee_mill_only: {
+    code: 'MIL',
+    themeColor: '#92400E',
     shortName: 'حِسبة للمخابز',
     name: 'حِسبة للمخابز — كاشير البيكري والفرن والبيع بالقطعة والوزن',
     description: 'نظام المخابز والبيكري لإدارة شاشة الفرن والبيع بالقطعة والوزن وخصم آخر اليوم',
   },
   restaurant_cafe: {
+    code: 'RST',
+    themeColor: '#9A5500',
     shortName: 'حِسبة للمطاعم',
     name: 'حِسبة للمطاعم — كاشير الصالة والطاولات وشاشة المطبخ والدليفري',
     description: 'نظام المطاعم والمشويات لإدارة الصالة والطاولات وشاشة المطبخ KDS والتوصيل',
   },
   cafe_only: {
+    code: 'CAF',
+    themeColor: '#6D4C41',
     shortName: 'حِسبة للكافيهات',
     name: 'حِسبة للكافيهات — كاشير الباريستا ومحمصة البن بالوزن',
     description: 'نظام الكافيهات ومحامص البن لكبسات الباريستا السريعة وبيع البن بالوزن ودرجة الطحن',
   },
   retail_fashion: {
+    code: 'FAS',
+    themeColor: '#4F46E5',
     shortName: 'حِسبة للملابس',
     name: 'حِسبة للملابس — كاشير المقاسات والألوان والاستبدال السريع',
     description: 'نظام محلات الملابس والأحذية بمصفوفة المقاس واللون والباركود والاستبدال الفوري',
   },
   perfumery: {
+    code: 'PRF',
+    themeColor: '#7E22CE',
     shortName: 'حِسبة للعطور',
     name: 'حِسبة للعطور — كاشير ومعمل تركيب البرفانات والبخور',
     description: 'نظام محلات العطور لمعمل تركيب الزيوت بالجرام والمللي وبيع البخور والعود',
   },
   bookstore_stationary: {
+    code: 'BKS',
+    themeColor: '#0369A1',
     shortName: 'حِسبة للمكتبات',
     name: 'حِسبة للمكتبات — كاشير المكتبات وحاسبة التصوير والطباعة',
     description: 'نظام المكتبات ومراكز التصوير لحساب الورق والتصوير والتغليف وبيع الكتب والأدوات',
   },
   beauty_salon: {
+    code: 'SLN',
+    themeColor: '#AD1857',
     shortName: 'حِسبة للصالونات',
     name: 'حِسبة للصالونات — إدارة الكراسي والمواعيد والعمولات',
     description: 'نظام صالونات الحلاقة والبيوتي سنتر لإدارة الكراسي والمختصات والحجوزات والعمولات',
   },
   general_commercial: {
+    code: 'GCM',
+    themeColor: '#0F766E',
     shortName: 'حِسبة للتجارة',
     name: 'حِسبة للتجارة العامة — كاشير القطاعي ونصف الجملة والجملة',
     description: 'نظام التجارة العامة والتجزئة بالأسعار المتدرجة وشهادات الضمان والباركود',
   },
 };
 
+const SECTOR_ISOLATION_EXPORTS: Record<
+  string,
+  { seedExports: string[]; workspaceExport: string }
+> = {
+  restaurant_cafe: {
+    seedExports: ['INITIAL_RESTAURANT_PRODUCTS'],
+    workspaceExport: 'RestaurantPosWorkspace',
+  },
+  cafe_only: {
+    seedExports: ['INITIAL_CAFE_PRODUCTS'],
+    workspaceExport: 'CafePosWorkspace',
+  },
+  patisserie_sweets: {
+    seedExports: ['INITIAL_PATISSERIE_PRODUCTS'],
+    workspaceExport: 'PatisseriePosWorkspace',
+  },
+  coffee_mill_only: {
+    seedExports: ['INITIAL_COFFEE_MILL_PRODUCTS'],
+    workspaceExport: 'BakeryPosWorkspace',
+  },
+  supermarket: {
+    seedExports: ['INITIAL_SUPERMARKET_PRODUCTS'],
+    workspaceExport: 'SupermarketPosWorkspace',
+  },
+  retail_fashion: {
+    seedExports: ['INITIAL_FASHION_PRODUCTS'],
+    workspaceExport: 'FashionPosWorkspace',
+  },
+  gym_fitness: {
+    seedExports: ['INITIAL_GYM_PRODUCTS'],
+    workspaceExport: 'GymPosWorkspace',
+  },
+  electrical_hardware: {
+    seedExports: ['INITIAL_ELECTRICAL_PRODUCTS'],
+    workspaceExport: 'ElectricalPosWorkspace',
+  },
+  bookstore_stationary: {
+    seedExports: ['INITIAL_BOOKSTORE_PRODUCTS'],
+    workspaceExport: 'BookstorePosWorkspace',
+  },
+  perfumery: {
+    seedExports: ['INITIAL_PERFUMERY_PRODUCTS'],
+    workspaceExport: 'PerfumeryPosWorkspace',
+  },
+  produce_market: {
+    seedExports: ['INITIAL_PRODUCE_MARKET_PRODUCTS'],
+    workspaceExport: 'ProducePosWorkspace',
+  },
+  beauty_salon: {
+    seedExports: [
+      'INITIAL_BEAUTY_SALON_MEN_PRODUCTS',
+      'INITIAL_BEAUTY_SALON_WOMEN_PRODUCTS',
+      'INITIAL_BEAUTY_SALON_PRODUCTS',
+    ],
+    workspaceExport: 'SalonPosWorkspace',
+  },
+  general_commercial: {
+    seedExports: ['INITIAL_GENERAL_COMMERCIAL_PRODUCTS'],
+    workspaceExport: 'GeneralCommercialPosWorkspace',
+  },
+};
+
+function resolvePinnedSectorId(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed === 'all' || trimmed === 'both') return null;
+  if (trimmed in SECTOR_PWA_META) return trimmed;
+  const byCode = Object.entries(SECTOR_PWA_META).find(
+    ([, meta]) => meta.code.toLowerCase() === trimmed.toLowerCase()
+  );
+  return byCode ? byCode[0] : null;
+}
+
+function escapeHtmlAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function hesbaSectorBuildIsolationPlugin(
+  pinnedSector: string | null,
+  pwaMeta: { shortName: string; name: string; description: string; themeColor: string }
+): Plugin {
+  const sectorsRoot = path.resolve(ROOT_DIR, 'src', 'sectors').replace(/\\/g, '/');
+
+  return {
+    name: 'hesba-sector-build-isolation',
+    enforce: 'pre',
+    resolveId(source, importer) {
+      if (!pinnedSector || !importer) return null;
+      const normalizedSource = source.replace(/\\/g, '/');
+      let resolved: string | null = null;
+      if (normalizedSource.startsWith('.')) {
+        const cleanImporter = importer.split('?')[0];
+        resolved = path.resolve(path.dirname(cleanImporter), normalizedSource).replace(/\\/g, '/');
+      } else if (normalizedSource.startsWith('@/')) {
+        resolved = path.resolve(ROOT_DIR, normalizedSource.slice(2)).replace(/\\/g, '/');
+      }
+      if (!resolved || !resolved.startsWith(`${sectorsRoot}/`)) return null;
+
+      const rel = resolved.slice(sectorsRoot.length + 1);
+      const match = rel.match(/^([a-z_]+)\/(seedData|[A-Za-z]+PosWorkspace)(?:\.(?:ts|tsx))?$/);
+      if (!match) return null;
+
+      const targetSector = match[1];
+      const targetKind = match[2];
+      if (targetSector === pinnedSector || !(targetSector in SECTOR_ISOLATION_EXPORTS)) {
+        return null;
+      }
+      if (targetKind === 'seedData') {
+        return `\0hesba-isolated-seed:${targetSector}`;
+      }
+      return `\0hesba-isolated-workspace:${targetSector}`;
+    },
+    load(id) {
+      if (id.startsWith('\0hesba-isolated-seed:')) {
+        const sectorId = id.slice('\0hesba-isolated-seed:'.length);
+        const info = SECTOR_ISOLATION_EXPORTS[sectorId];
+        if (!info) return null;
+        return info.seedExports.map((name) => `export const ${name} = [];`).join('\n');
+      }
+      if (id.startsWith('\0hesba-isolated-workspace:')) {
+        const sectorId = id.slice('\0hesba-isolated-workspace:'.length);
+        const info = SECTOR_ISOLATION_EXPORTS[sectorId];
+        if (!info) return null;
+        return `export const ${info.workspaceExport} = () => null;`;
+      }
+      return null;
+    },
+    transformIndexHtml(html, ctx) {
+      if (!pinnedSector || (ctx.filename && ctx.filename.endsWith('app.html'))) {
+        return html;
+      }
+      const safeTitle = escapeHtmlAttr(pwaMeta.name);
+      const safeShort = escapeHtmlAttr(pwaMeta.shortName);
+      const safeDesc = escapeHtmlAttr(pwaMeta.description);
+      const safeColor = escapeHtmlAttr(pwaMeta.themeColor);
+      return html
+        .replace(/<title>[\s\S]*?<\/title>/, `<title>${safeTitle}</title>`)
+        .replace(
+          /<meta name="theme-color" content="[^"]*"\s*\/>/,
+          `<meta name="theme-color" content="${safeColor}" />`
+        )
+        .replace(
+          /<meta name="apple-mobile-web-app-title" content="[^"]*"\s*\/>/,
+          `<meta name="apple-mobile-web-app-title" content="${safeShort}" />`
+        )
+        .replace(
+          /<meta\s+name="description"\s+content="[^"]*"\s*\/>/,
+          `<meta name="description" content="${safeDesc}" />`
+        )
+        .replace(
+          /<meta property="og:title" content="[^"]*"\s*\/>/,
+          `<meta property="og:title" content="${safeTitle}" />`
+        )
+        .replace(
+          /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/,
+          `<meta property="og:description" content="${safeDesc}" />`
+        );
+    },
+  };
+}
+
 export default defineConfig(() => {
-  const rawSector = String(process.env.VITE_SECTOR || '').trim();
-  const pinnedSector = rawSector && rawSector !== 'all' && rawSector !== 'both' ? rawSector : null;
+  const rawSector = String(process.env.VITE_SECTOR || '');
+  const pinnedSector = resolvePinnedSectorId(rawSector);
   const pwaMeta = (pinnedSector && SECTOR_PWA_META[pinnedSector]) || {
     shortName: 'حِسبة POS',
     name: 'حِسبة — كل شغلك محسوب | نظام الكاشير وإدارة الأعمال المتكامل',
     description:
       'النظام الذكي المتكامل لإدارة وتشغيل المطاعم، الكافيهات، السوبر ماركت، ومحلات الملابس والأزياء (أوفلاين وأونلاين) - تنفيذ م. محمد نبيل',
+    themeColor: '#0082DF',
   };
 
   return {
@@ -136,6 +330,7 @@ export default defineConfig(() => {
       __HESBA_BUILD_SECTOR__: JSON.stringify(pinnedSector),
     },
     plugins: [
+      hesbaSectorBuildIsolationPlugin(pinnedSector, pwaMeta),
       react(),
       tailwindcss(),
       hesbaStandaloneBundleUpdaterPlugin(),
@@ -155,7 +350,7 @@ export default defineConfig(() => {
           name: pwaMeta.name,
           short_name: pwaMeta.shortName,
           description: pwaMeta.description,
-          theme_color: '#0082DF',
+          theme_color: pwaMeta.themeColor,
           background_color: '#0B1118',
           display: 'standalone',
           orientation: 'any',

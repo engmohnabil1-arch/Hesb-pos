@@ -98,13 +98,24 @@ export class SigningKeyResolver {
     };
   }
 
-  injectPublicKeyIntoHtml(html: string): string {
+  injectPublicKeyIntoHtml(
+    html: string,
+    options?: { includeHardwareToken?: boolean },
+  ): string {
+    const includeHardwareToken = options?.includeHardwareToken !== false;
     const { publicKeyHex } = this.getSigningKeyStatus();
-    const tag = `<script>(function(){try{Object.defineProperty(window,'__HESBA_LICENSE_PUBLIC_KEY__',{value:${JSON.stringify(
-      publicKeyHex
-    )},writable:false,configurable:false});Object.defineProperty(window,'__HESBA_HW_TOKEN__',{value:${JSON.stringify(
-      this.hardwareToken
-    )},writable:false,configurable:false});}catch(e){window.__HESBA_LICENSE_PUBLIC_KEY__=${JSON.stringify(publicKeyHex)};window.__HESBA_HW_TOKEN__=${JSON.stringify(this.hardwareToken)};}})();</script>`;
+    // SECURITY (audit E-01): public internet HTML visitors only receive the Ed25519
+    // verification public key; __HESBA_HW_TOKEN__ is only injected for LAN/loopback or
+    // explicit HESBA_ALLOW_REMOTE_HARDWARE=1 deployments.
+    const tag = includeHardwareToken
+      ? `<script>(function(){try{Object.defineProperty(window,'__HESBA_LICENSE_PUBLIC_KEY__',{value:${JSON.stringify(
+          publicKeyHex
+        )},writable:false,configurable:false});Object.defineProperty(window,'__HESBA_HW_TOKEN__',{value:${JSON.stringify(
+          this.hardwareToken
+        )},writable:false,configurable:false});}catch(e){window.__HESBA_LICENSE_PUBLIC_KEY__=${JSON.stringify(publicKeyHex)};window.__HESBA_HW_TOKEN__=${JSON.stringify(this.hardwareToken)};}})();</script>`
+      : `<script>(function(){try{Object.defineProperty(window,'__HESBA_LICENSE_PUBLIC_KEY__',{value:${JSON.stringify(
+          publicKeyHex
+        )},writable:false,configurable:false});}catch(e){window.__HESBA_LICENSE_PUBLIC_KEY__=${JSON.stringify(publicKeyHex)};}})();</script>`;
     if (html.includes('__HESBA_LICENSE_PUBLIC_KEY__')) {
       return html.replace(
         /<script>window\.__HESBA_LICENSE_PUBLIC_KEY__=[^<]*<\/script>/i,

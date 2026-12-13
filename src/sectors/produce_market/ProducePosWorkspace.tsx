@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Package, Scale, Trash2 } from 'lucide-react';
-import type { Currency, Dialect, Product, UserRole } from '../../types';
+import type { Currency, Dialect, Product, QuickItemInput, UserRole } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 import {
   ProductTileGrid,
@@ -31,12 +31,7 @@ export interface ProducePosWorkspaceProps {
     customQty?: number,
     options?: { notes?: string; appliedUnitPrice?: number }
   ) => void;
-  onAddQuickItemToCart: (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-  }) => void;
+  onAddQuickItemToCart: (params: QuickItemInput) => void;
   isOutOfStock: (product: Product) => boolean;
   userRole: UserRole;
   salonGenderMode: 'men_barber' | 'women_salon';
@@ -317,6 +312,7 @@ export const ProducePosWorkspace: React.FC<ProducePosWorkspaceProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto pe-1">
           <ProducePanel
             isAdmin={isAdmin}
+            products={products}
             onAddQuickItemToCart={onAddQuickItemToCart}
             produceSpoilageList={produceSpoilageList}
             setProduceSpoilageList={setProduceSpoilageList}

@@ -15,7 +15,8 @@ import {
   X,
 } from 'lucide-react';
 import { StatusIndicator, EmptyStateView } from './ui/SaasPrimitives';
-import { BusinessActivityMode, Product } from '../types';
+import { BusinessActivityMode, Product, QuickItemInput } from '../types';
+import { roundMoney, roundQuantity } from '../utils/money';
 import { isDemoTransactionsClearedFor, isResetInProgress } from '../services/resetService';
 import {
   getSavedPrinterConfig,
@@ -29,14 +30,7 @@ import {
   writeSectorScopedHubState,
 } from '../utils/sectorHubSync';
 
-export interface PatisserieCustomOrderItem {
-  nameAr: string;
-  price: number;
-  unit: string;
-  notes?: string;
-  customerName?: string;
-  customerPhone?: string;
-}
+export type PatisserieCustomOrderItem = QuickItemInput;
 
 interface PatisserieStudioHubProps {
   storeName: string;
@@ -71,6 +65,7 @@ interface CakeReservationRecord {
 
 interface MixedBoxLineItem {
   id: string;
+  tierId?: string;
   tierName: string;
   pricePerKg: number;
   grams: number;
@@ -114,6 +109,53 @@ const ORIENTAL_PRICE_TIERS = [
   { id: 'tier-chocolate', name: 'شوكولاتة بلجيكي وسويسري بالبندق والبرالين', pricePerKg: 880 },
   { id: 'tier-kahk', name: 'مشكل كحك وبيتي فور وغريبة بالسمن البلدي', pricePerKg: 320 },
 ];
+
+const ORIENTAL_TIER_CATALOG_MAPPING: Record<
+  string,
+  { skus: string[]; keywords: string[]; label: string }
+> = {
+  'tier-plain': {
+    skus: ['SWT-BASBOUSA-NUTS'],
+    keywords: ['بسبوسة', 'كنافة'],
+    label: 'شرقي سمن بلدي',
+  },
+  'tier-nuts': {
+    skus: ['SWT-KUNAFA-PISTACHIO', 'SWT-BASBOUSA-NUTS'],
+    keywords: ['كنافة', 'بسبوسة', 'مكسرات'],
+    label: 'شرقي مكسرات',
+  },
+  'tier-pistachio': {
+    skus: ['SWT-BAKLAWA-TURK', 'SWT-KUNAFA-PISTACHIO'],
+    keywords: ['بقلاوة', 'فستق'],
+    label: 'شرقي فستق حلبي',
+  },
+  'tier-chocolate': {
+    skus: ['SWT-CHOC-BELGIAN-KG'],
+    keywords: ['شوكولاتة بلجيكي'],
+    label: 'شوكولاتة بلجيكي',
+  },
+  'tier-kahk': {
+    skus: ['SWT-KAHK-EID-2KG', 'MILL-BISCUITS-KAHK-KG'],
+    keywords: ['كحك', 'بيتي فور'],
+    label: 'كحك وبيتي فور',
+  },
+};
+
+const gramsToProductStockQty = (grams: number, product: Product): number => {
+  const unitLower = (product.unit || '').toLowerCase();
+  if (unitLower.includes('2 كجم') || unitLower.includes('2 كيلو')) {
+    return roundQuantity(Math.max(0.01, grams / 2000));
+  }
+  if (unitLower.includes('1.5 كجم') || unitLower.includes('1.5 كيلو')) {
+    return roundQuantity(Math.max(0.01, grams / 1500));
+  }
+  const isGramOnly =
+    !unitLower.includes('كيلو') &&
+    !unitLower.includes('كجم') &&
+    !unitLower.includes('kg') &&
+    (unitLower.includes('جرام') || unitLower.includes('جم'));
+  return roundQuantity(isGramOnly ? grams : Math.max(0.01, grams / 1000));
+};
 
 const COUNTER_STAFF_LIST = [
   'أحمد حسن (ثلاجة الشرقي)',
@@ -183,12 +225,30 @@ const UPCYCLING_RECIPES = [
 
 export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
   storeName,
+  products = [],
   businessType = 'patisserie_sweets',
   salonGenderMode,
   canViewProfits = false,
   onAddQuickItemToCart,
   onApplyBakeryHappyHourDiscount,
 }) => {
+  const findCatalogProduct = (
+    skus: string[],
+    keywords: string[],
+    excludeSkus: string[] = []
+  ): Product | undefined => {
+    const excluded = new Set(excludeSkus);
+    for (const sku of skus) {
+      if (excluded.has(sku)) continue;
+      const bySku = products.find((p) => p.sku === sku);
+      if (bySku) return bySku;
+    }
+    return products.find((p) => {
+      if (excluded.has(p.sku)) return false;
+      const hay = `${p.nameAr} ${p.nameEg}`.toLowerCase();
+      return keywords.some((kw) => hay.includes(kw.toLowerCase()));
+    });
+  };
   const [activeTab, setActiveTab] = useState<
     'scale_mixed' | 'custom_cakes' | 'tray_upcycle' | 'sebou_seasons' | 'gelato_bakery'
   >('scale_mixed');
@@ -212,6 +272,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
   const [mixedBoxLines, setMixedBoxLines] = useState<MixedBoxLineItem[]>([
     {
       id: 'mbl-1',
+      tierId: 'tier-pistachio',
       tierName: 'شرقي فستق حلبي ملكي (بقلاوة تركي / أساور وبورمة فستق)',
       pricePerKg: 660,
       grams: 500,
@@ -219,6 +280,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
     },
     {
       id: 'mbl-2',
+      tierId: 'tier-plain',
       tierName: 'شرقي سمن بلدي سادة وكريمة (بسبوسة / كنافة قشطة / جلاش)',
       pricePerKg: 260,
       grams: 500,
@@ -246,6 +308,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
     if (netWeightGramsAfterTare <= 0) return;
     const newLine: MixedBoxLineItem = {
       id: `mbl-${Date.now()}`,
+      tierId: currentTierObj.id,
       tierName: currentTierObj.name,
       pricePerKg: currentTierObj.pricePerKg,
       grams: netWeightGramsAfterTare,
@@ -264,26 +327,88 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
     const breakdownText = mixedBoxLines
       .map((l) => `${l.grams}جم ${l.tierName.split('(')[0].trim()} (${l.linePrice}ج)`)
       .join(' + ');
+
+    const bomComponents = mixedBoxLines.flatMap((line) => {
+      if (line.grams <= 0) return [];
+      const tierObj = ORIENTAL_PRICE_TIERS.find(
+        (t) => t.id === line.tierId || t.name === line.tierName
+      );
+      const mapping = (tierObj && ORIENTAL_TIER_CATALOG_MAPPING[tierObj.id]) ?? {
+        skus: [],
+        keywords: [line.tierName.split('(')[0].trim()],
+        label: line.tierName.split('(')[0].trim(),
+      };
+      const matchedTierProd = findCatalogProduct(mapping.skus, mapping.keywords);
+      if (!matchedTierProd) return [];
+      return [
+        {
+          productId: matchedTierProd.id,
+          quantity: gramsToProductStockQty(line.grams, matchedTierProd),
+          label: `${line.grams}جم ${mapping.label}`,
+        },
+      ];
+    });
+
+    const fallbackBox =
+      bomComponents.length === 0
+        ? findCatalogProduct(
+            ['SWT-BOX-ROYAL-15KG', 'MILL-SALIZON-KG'],
+            ['علبة حلويات شرقية مشكل', 'مشكل لوكس', 'حلويات شرقية']
+          )
+        : undefined;
+    const fallbackQty = fallbackBox ? gramsToProductStockQty(totalMixedGrams, fallbackBox) : 0;
+
     onAddQuickItemToCart({
       nameAr: `علبة شرقي مشكل مخصصة بالميزان (${(totalMixedGrams / 1000).toFixed(3)} كجم صافي)`,
       price: totalMixedPrice,
       unit: `${currentTareObj.label} (خصم فارغ ${currentTareObj.tareGrams}جم)`,
       notes: `مكونات العلبة: ${breakdownText} • خصم وزن العلبة الفارغة (${currentTareObj.tareGrams} جم) تلقائياً • تجهيز: ${selectedSalesperson}`,
+      ...(bomComponents.length > 0
+        ? {
+            components: bomComponents,
+            partialCostEstimated: bomComponents.length < mixedBoxLines.length,
+          }
+        : fallbackBox && fallbackQty > 0
+        ? {
+            source: {
+              productId: fallbackBox.id,
+              quantity: fallbackQty,
+              unitPrice: roundMoney(totalMixedPrice / fallbackQty),
+            },
+          }
+        : {}),
     });
     showToast('تم إرسال العلبة المشكلة الصافية إلى الفاتورة بنجاح');
   };
 
   const handlePushSingleWeighedItemToCart = () => {
     if (netWeightGramsAfterTare <= 0) return;
+    const mapping = ORIENTAL_TIER_CATALOG_MAPPING[currentTierObj.id] ?? {
+      skus: [],
+      keywords: [currentTierObj.name],
+      label: currentTierObj.name,
+    };
+    const matchedProd = findCatalogProduct(mapping.skus, mapping.keywords);
+    const totalPrice = singleLineCalculatedPrice + currentTareObj.boxExtraPrice;
+    const stockQty = matchedProd ? gramsToProductStockQty(netWeightGramsAfterTare, matchedProd) : 0;
     onAddQuickItemToCart({
       nameAr: `${currentTierObj.name} (${netWeightGramsAfterTare} جرام صافي)`,
-      price: singleLineCalculatedPrice + currentTareObj.boxExtraPrice,
+      price: totalPrice,
       unit: `وزن صافي بعد خصم ${currentTareObj.tareGrams}جم فارغ`,
       notes: `الوزن القائم على الميزان: ${
         netWeightGramsAfterTare + currentTareObj.tareGrams
       } جم - خصم فارغ (${currentTareObj.label}: ${
         currentTareObj.tareGrams
       } جم) = صافي ${netWeightGramsAfterTare} جم • تجهيز: ${selectedSalesperson}`,
+      ...(matchedProd && stockQty > 0
+        ? {
+            source: {
+              productId: matchedProd.id,
+              quantity: stockQty,
+              unitPrice: roundMoney(totalPrice / stockQty),
+            },
+          }
+        : {}),
     });
     showToast('تم إضافة الوزن الصافي للفاتورة بعد خصم وزن العلبة الفارغة');
   };
@@ -707,11 +832,24 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
     };
     setUpcycleLogs((prev) => [newLog, ...prev]);
     if (addToCartNow) {
+      const matchedOutput = findCatalogProduct(
+        ['SWT-TRIFLE-OMALI', 'MILL-CINNABON-BEEHIVE'],
+        ['ترايفل', 'أم علي']
+      );
       onAddQuickItemToCart({
         nameAr: currentUpcycleRecipe.outputName,
         price: currentUpcycleRecipe.sellPricePerUnit,
         unit: 'كاس / طاجن طازج (إنتاج المعمل)',
         notes: `إنتاج تدوير طازج بالمعمل — صافي ربح مسترد: ${netRecoveredProfit} ج.م`,
+        ...(matchedOutput
+          ? {
+              source: {
+                productId: matchedOutput.id,
+                quantity: 1,
+                unitPrice: currentUpcycleRecipe.sellPricePerUnit,
+              },
+            }
+          : {}),
       });
     }
     showToast(
@@ -1394,6 +1532,13 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                             <button
                               type="button"
                               onClick={() => {
+                                const matchedPartyCandles =
+                                  rec.partyAddons.length > 0
+                                    ? findCatalogProduct(
+                                        ['SWT-PARTY-CANDLES'],
+                                        ['باكدج احتفال', 'شمعة', 'شموع']
+                                      )
+                                    : undefined;
                                 onAddQuickItemToCart({
                                   nameAr: `تحصيل متبقي تسليم تورتة (${rec.orderCode} - ${rec.customerName})`,
                                   price: rec.remainingBalance,
@@ -1401,6 +1546,18 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                                   notes: `تسليم حجز ${rec.orderCode} — كان مدفوع عربون ${rec.depositPaid}ج من إجمالي ${rec.totalCakePrice}ج`,
                                   customerName: rec.customerName,
                                   customerPhone: rec.customerPhone,
+                                  ...(matchedPartyCandles
+                                    ? {
+                                        components: [
+                                          {
+                                            productId: matchedPartyCandles.id,
+                                            quantity: 1,
+                                            label: rec.partyAddons.join(' + '),
+                                          },
+                                        ],
+                                        partialCostEstimated: true,
+                                      }
+                                    : {}),
                                 });
                                 saveCakeReservations(
                                   cakeReservations.map((x) =>
@@ -1783,11 +1940,67 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                     type="button"
                     onClick={() => {
                       if (totalSeasonPacks <= 0) return;
+                      const fallbackSeasonalBox = findCatalogProduct(
+                        ['SWT-KAHK-EID-2KG', 'MILL-BISCUITS-KAHK-KG'],
+                        ['كحك', 'بيتي فور', 'بسكويت']
+                      );
+                      const packSpecs = [
+                        {
+                          packs: kahkPlainPacks,
+                          label: 'كحك سادة',
+                          skus: ['SWT-KAHK-PLAIN-KG'],
+                          keywords: ['كحك سادة'],
+                        },
+                        {
+                          packs: kahkMalbanPacks,
+                          label: 'كحك ملبن/عجمية',
+                          skus: ['SWT-KAHK-MALBAN-KG'],
+                          keywords: ['كحك ملبن', 'عجمية'],
+                        },
+                        {
+                          packs: petitFourPacks,
+                          label: 'بيتي فور لوكس',
+                          skus: ['SWT-PETIT-FOUR-KG', 'MILL-PETIT-FOUR-KG'],
+                          keywords: ['بيتي فور'],
+                        },
+                        {
+                          packs: ghorayebaPacks,
+                          label: 'غريبة فستق',
+                          skus: ['SWT-GHORAYEBA-KG', 'MILL-GHORAYEBA-KG'],
+                          keywords: ['غريبة'],
+                        },
+                        {
+                          packs: biscuitPacks,
+                          label: 'بسكويت نشادر',
+                          skus: ['SWT-BISCUIT-KG', 'MILL-BISCUITS-KAHK-KG'],
+                          keywords: ['بسكويت'],
+                        },
+                      ];
+                      const seasonalComponents = packSpecs.flatMap((spec) => {
+                        if (spec.packs <= 0) return [];
+                        const dedicated = findCatalogProduct(
+                          spec.skus,
+                          spec.keywords,
+                          ['SWT-KAHK-EID-2KG']
+                        );
+                        const resolved = dedicated || fallbackSeasonalBox;
+                        if (!resolved) return [];
+                        return [
+                          {
+                            productId: resolved.id,
+                            quantity: gramsToProductStockQty(spec.packs * 250, resolved),
+                            label: `${spec.packs}× ${spec.label}`,
+                          },
+                        ];
+                      });
                       onAddQuickItemToCart({
                         nameAr: `${seasonBoxTitle} (${totalSeasonWeightKg} كجم - ${totalSeasonPacks} باكت)`,
                         price: calculatedSeasonBoxPrice,
                         unit: `علبة موسمية مجمعة (${totalSeasonPacks} باكت)`,
                         notes: `المكونات: ${kahkPlainPacks} كحك سادة + ${kahkMalbanPacks} كحك ملبن + ${petitFourPacks} بيتي فور + ${ghorayebaPacks} غريبة + ${biscuitPacks} بسكويت`,
+                        ...(seasonalComponents.length > 0
+                          ? { components: seasonalComponents }
+                          : {}),
                       });
                       showToast('تم إضافة العلبة الموسمية المجمعة للفاتورة وخصم الباكتات');
                     }}
@@ -1904,11 +2117,25 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   <button
                     type="button"
                     onClick={() => {
+                      const matchedGelato = findCatalogProduct(
+                        ['SWT-GELATO-SCOOP'],
+                        ['جلاتو', 'آيس كريم']
+                      );
+                      const scoopsCount = Math.max(1, gelatoServing.scoops);
                       onAddQuickItemToCart({
                         nameAr: `${gelatoServing.label} — ${gelatoConeType.label}`,
                         price: finalGelatoPrice,
                         unit: `خصم ${gelatoServing.scoops * 85} جم من حوض الجلاتو`,
                         notes: `النكهات: ${selectedGelatoFlavors.join(' + ')}`,
+                        ...(matchedGelato
+                          ? {
+                              source: {
+                                productId: matchedGelato.id,
+                                quantity: scoopsCount,
+                                unitPrice: roundMoney(finalGelatoPrice / scoopsCount),
+                              },
+                            }
+                          : {}),
                       });
                       showToast('تم إضافة طلب الجلاتو للفاتورة وخصم الجرامات من الحوض');
                     }}

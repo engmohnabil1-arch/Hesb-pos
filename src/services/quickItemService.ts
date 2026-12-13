@@ -14,8 +14,15 @@
  */
 import { addItemToCart } from './posService';
 import { getAvailableStockForBranch } from './inventoryService';
-import { roundQuantity } from '../utils/money';
-import type { CartItem, Product, QuickItemErrorReason, QuickItemInput } from '../types';
+import { addMoney, multiplyMoney, roundMoney, roundQuantity } from '../utils/money';
+import type {
+  CartItem,
+  CartItemBomComponent,
+  Product,
+  QuickItemComponentSource,
+  QuickItemErrorReason,
+  QuickItemInput,
+} from '../types';
 
 export type QuickCartResult =
   | { ok: true; cart: CartItem[]; line: CartItem; service: boolean }
@@ -27,12 +34,23 @@ const fail = (reason: QuickItemErrorReason, errorMessage: string): QuickCartResu
   errorMessage,
 });
 
-const qtyInCart = (cart: readonly CartItem[], productId: string): number =>
-  roundQuantity(
-    cart
-      .filter((item) => !item.isService && item.product.id === productId)
-      .reduce((sum, item) => sum + item.quantity, 0)
-  );
+const qtyInCart = (cart: readonly CartItem[], productId: string): number => {
+  let total = 0;
+  for (const item of cart) {
+    const qty = Math.max(0, item.quantity || 0);
+    if (!item.isService && item.product.id === productId) {
+      total += qty;
+    }
+    if (item.bomComponents && item.bomComponents.length > 0 && qty > 0) {
+      for (const comp of item.bomComponents) {
+        if (comp.productId === productId) {
+          total += Math.max(0, comp.quantity || 0) * qty;
+        }
+      }
+    }
+  }
+  return roundQuantity(total);
+};
 
 function composeNotes(input: QuickItemInput): string | undefined {
   const parts: string[] = [];
@@ -77,6 +95,116 @@ function buildServiceLine(input: QuickItemInput): CartItem {
   };
 }
 
+function buildCompositeBomCartResult(params: {
+  cart: readonly CartItem[];
+  products: readonly Product[];
+  input: QuickItemInput;
+  components: readonly QuickItemComponentSource[];
+  branchId?: string;
+}): QuickCartResult {
+  const { cart, products, input, components, branchId } = params;
+
+  const aggregated = new Map<
+    string,
+    { product: Product; quantity: number; label?: string }
+  >();
+
+  for (const rawComp of components) {
+    const prod = products.find((candidate) => candidate.id === rawComp.productId);
+    if (!prod) {
+      return fail(
+        'unknown_product',
+        `أحد مكونات العرض غير موجود في الكتالوج (${rawComp.productId}). لم يُضف السطر.`
+      );
+    }
+    const compQty = roundQuantity(rawComp.quantity);
+    if (!(compQty > 0)) {
+      return fail(
+        'invalid_quantity',
+        `كمية المكوّن "${prod.nameEg || prod.nameAr}" يجب أن تكون أكبر من صفر.`
+      );
+    }
+    const prev = aggregated.get(prod.id);
+    aggregated.set(prod.id, {
+      product: prod,
+      quantity: roundQuantity((prev?.quantity ?? 0) + compQty),
+      label: prev?.label || rawComp.label,
+    });
+  }
+
+  let compositeCost = 0;
+  let anyEstimatedCost = Boolean(input.partialCostEstimated);
+  const bomComponents: CartItemBomComponent[] = [];
+
+  for (const { product: prod, quantity: neededQty, label } of aggregated.values()) {
+    if (prod.trackStock !== false) {
+      const available = getAvailableStockForBranch(prod, branchId);
+      const already = qtyInCart(cart, prod.id);
+      if (roundQuantity(already + neededQty) > available + 0.0001) {
+        const where = branchId ? 'في هذا الفرع' : 'في المخزن';
+        return fail(
+          'insufficient_stock',
+          `الرصيد المتاح ${where} للمكوّن "${prod.nameEg || prod.nameAr}" هو ${available} فقط ولا يكفي لطلب ${roundQuantity(already + neededQty)}.`
+        );
+      }
+    }
+    const compUnitCost = Math.max(0, Number(prod.cost) || 0);
+    if (prod.costEstimated || compUnitCost <= 0) {
+      anyEstimatedCost = true;
+    }
+    compositeCost = addMoney(compositeCost, multiplyMoney(compUnitCost, neededQty));
+    bomComponents.push({
+      productId: prod.id,
+      quantity: neededQty,
+      unitCost: roundMoney(compUnitCost),
+      ...(label ? { label } : {}),
+    });
+  }
+
+  const stableSig = bomComponents
+    .map((c) => `${c.productId.replace(/[^a-zA-Z0-9_-]/g, '')}:${c.quantity}`)
+    .sort()
+    .join('_')
+    .slice(0, 48);
+  const compositeProduct: Product = {
+    id: `cmp-${stableSig}`,
+    sku: `CMP-${stableSig.toUpperCase()}`,
+    barcode: '',
+    nameAr: input.nameAr.trim(),
+    nameEg: input.nameAr.trim(),
+    nameEn: input.nameAr.trim(),
+    category: 'cold_signature',
+    price: input.price,
+    cost: roundMoney(compositeCost),
+    ...(anyEstimatedCost ? { costEstimated: true, costSource: 'service_line' as const } : {}),
+    stock: 0,
+    trackStock: false,
+    unit: input.unit?.trim() || 'مكوّن مجمّع',
+    imageUrl: '',
+    lowStockThreshold: 0,
+  };
+
+  const notes = composeNotes(input);
+  const nextCart = addItemToCart(cart, compositeProduct, 1, {
+    appliedUnitPrice: input.price,
+    notes,
+    bomComponents,
+    skipStockCap: true,
+  });
+
+  const line =
+    [...nextCart]
+      .reverse()
+      .find(
+        (item) =>
+          item.product.id === compositeProduct.id &&
+          item.notes === notes &&
+          item.appliedUnitPrice === input.price
+      ) ?? nextCart[nextCart.length - 1];
+
+  return { ok: true, cart: nextCart, line, service: false };
+}
+
 export function addQuickItemToCart(params: {
   cart: readonly CartItem[];
   products: readonly Product[];
@@ -90,6 +218,16 @@ export function addQuickItemToCart(params: {
   }
   if (!Number.isFinite(input.price) || input.price < 0) {
     return fail('invalid_price', 'سعر السطر غير صالح.');
+  }
+
+  if (Array.isArray(input.components) && input.components.length > 0) {
+    return buildCompositeBomCartResult({
+      cart,
+      products,
+      input,
+      components: input.components,
+      branchId,
+    });
   }
 
   const source = input.source;
@@ -126,9 +264,11 @@ export function addQuickItemToCart(params: {
 
   const lineProduct: Product = { ...product, nameAr: input.nameAr.trim() };
   const notes = composeNotes(input);
+  const serialNumber = source.serialNumber?.trim() || undefined;
   const nextCart = addItemToCart(cart, lineProduct, quantity, {
     appliedUnitPrice: source.unitPrice,
     notes,
+    serialNumber,
     // Availability was checked above against the selling branch, not against `product.stock`.
     skipStockCap: true,
   });
@@ -151,6 +291,7 @@ export function addQuickItemToCart(params: {
           !item.isService &&
           item.product.id === product.id &&
           item.notes === notes &&
+          item.serialNumber === serialNumber &&
           item.appliedUnitPrice === source.unitPrice
       ) ?? nextCart[nextCart.length - 1];
 

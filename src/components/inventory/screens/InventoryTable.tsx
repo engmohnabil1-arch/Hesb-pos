@@ -69,6 +69,9 @@ export function getInventoryStatus(
       rowClassName: 'bg-destructive/5',
     };
   }
+  if (product.trackStock === false) {
+    return { status: 'normal', label: 'خدمة', variant: 'outline' };
+  }
   if (product.stock <= 0) {
     return {
       status: 'out',
@@ -195,7 +198,7 @@ export const InventoryTable: React.FC<InventoryTableProps> = ({
           header: 'الكمية',
           cell: (info) => (
             <span className="text-base tabular-nums font-extrabold">
-              {Number(info.getValue() ?? 0)}
+              {info.row.original.trackStock === false ? '—' : Number(info.getValue() ?? 0)}
             </span>
           ),
         }),

@@ -223,7 +223,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Content-Type, Authorization, x-hesba-sync-token, x-hesba-hw-token, x-hesba-bridge-token, x-hesba-claim-token'
+        'Content-Type, Authorization, x-hesba-sync-token, x-hesba-store-code, x-hesba-sector-key, x-hesba-hw-token, x-hesba-bridge-token, x-hesba-claim-token'
       );
       res.setHeader('Access-Control-Max-Age', '86400');
     }
@@ -252,7 +252,10 @@ async function startServer() {
   const signingKeyResolver = new SigningKeyResolver(__dirname, LOCAL_HARDWARE_TOKEN);
   const resolveOwnerPrivateKeyPayload = () => signingKeyResolver.resolveOwnerPrivateKeyPayload();
   const getSigningKeyStatus = () => signingKeyResolver.getSigningKeyStatus();
-  const injectPublicKeyIntoHtml = (html: string) => signingKeyResolver.injectPublicKeyIntoHtml(html);
+  const injectPublicKeyIntoHtml = (
+    html: string,
+    options?: { includeHardwareToken?: boolean },
+  ) => signingKeyResolver.injectPublicKeyIntoHtml(html, options);
   const persistLocalSigningKeyFile = (privateKeyHex: string) =>
     signingKeyResolver.persistLocalSigningKeyFile(privateKeyHex);
   const LOCAL_PRIVATE_KEY_PATH = signingKeyResolver.localPrivateKeyPath;
@@ -270,16 +273,35 @@ async function startServer() {
 
 
   // Menu vision parsing lives in server/menuImagesParse.ts (Phase 7 extraction).
+  // Store-sync persistence initialized here so cloud-API gate can also verify paired store sessions.
+  const roomStore = new StoreSyncRoomStore(HESBA_SYNC_DIR);
+  const readSyncRoom = (storeCode: string, sectorKey: string) =>
+    roomStore.readSyncRoom(storeCode, sectorKey);
+  const writeSyncRoomAtomic = (room: StoredSyncRoom) => roomStore.writeSyncRoomAtomic(room);
+  const mutateSyncRoom = <T,>(storeCode: string, sectorKey: string, mutator: (current: StoredSyncRoom | null) => SyncRoomMutation<T>) =>
+    roomStore.mutateSyncRoom(storeCode, sectorKey, mutator);
+  const formatConnectedDevicesList = (room: StoredSyncRoom) => roomStore.formatConnectedDevicesList(room);
+  const sseRoomSubscribers = new Map<string, Set<Response>>();
 
-
-
-  // SECURITY (audit C-01): the gate only trusts a secret this server actually issued.
-  // HESBA_BRIDGE_TOKEN is the explicit escape hatch for headless/standalone callers that
-  // cannot read the served HTML (e.g. an offline file:// keygen pointed at a remote host).
-  const requireDeviceOrOwner = createRequireDeviceOrOwner(hasVerifiedOwnerToken, [
-    LOCAL_HARDWARE_TOKEN,
-    String(process.env.HESBA_BRIDGE_TOKEN || '').trim(),
-  ]);
+  // SECURITY (audit C-01 + E-01): never trust the HTML-injected LOCAL_HARDWARE_TOKEN for cloud
+  // APIs (/api/einvoice/*, /api/menu/parse-images) because HTML is served to visitors. Require a
+  // verified owner session, an active non-KDS paired store session token, or private server env
+  // HESBA_BRIDGE_TOKEN.
+  const hasVerifiedStoreSessionForCloudApi = (req: Request): boolean => {
+    const syncToken = String(req.get('x-hesba-sync-token') || '').trim();
+    const storeCode = sanitizeRoomCode(req.get('x-hesba-store-code') || req.body?.storeCode || '');
+    const sectorKey = sanitizeSectorKey(req.get('x-hesba-sector-key') || req.body?.sectorKey || '');
+    if (!syncToken || !storeCode) return false;
+    const room = readSyncRoom(storeCode, sectorKey);
+    if (!room || !verifySessionToken(syncToken, room.sessionTokenHashes || [])) return false;
+    const role = room.sessionTokenRoles?.[sha256Hex(syncToken)] || 'pos';
+    return role !== 'kds';
+  };
+  const requireDeviceOrOwner = createRequireDeviceOrOwner(
+    hasVerifiedOwnerToken,
+    [String(process.env.HESBA_BRIDGE_TOKEN || '').trim()],
+    hasVerifiedStoreSessionForCloudApi,
+  );
 
   const rateLimitMenuParse = rateLimitMenuParseMw;
   const rateLimitAgentMailSend = rateLimitAgentMailSendMw;
@@ -290,7 +312,10 @@ async function startServer() {
     if (origin && isAllowedAppCorsOrigin(origin, req)) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+      res.setHeader(
+        'Access-Control-Allow-Headers',
+        'Content-Type, Authorization, x-hesba-sync-token, x-hesba-store-code, x-hesba-sector-key, x-hesba-bridge-token'
+      );
       res.setHeader('Access-Control-Max-Age', '86400');
     } else if (origin || secFetchSite === 'cross-site') {
       res.status(403).json({ ok: false, error: 'Cross-origin access denied' });
@@ -322,14 +347,6 @@ async function startServer() {
   // 3.5 ONLINE WEB APP STORE SYNC (Cashier <-> Admin <-> KDS without Google Email)
   // =========================================================================
   // Room persistence + merge lives in server/storeSyncRoomStore.ts (Phase 7 extraction).
-  const roomStore = new StoreSyncRoomStore(HESBA_SYNC_DIR);
-  const readSyncRoom = (storeCode: string, sectorKey: string) =>
-    roomStore.readSyncRoom(storeCode, sectorKey);
-  const writeSyncRoomAtomic = (room: StoredSyncRoom) => roomStore.writeSyncRoomAtomic(room);
-  const mutateSyncRoom = <T,>(storeCode: string, sectorKey: string, mutator: (current: StoredSyncRoom | null) => SyncRoomMutation<T>) =>
-    roomStore.mutateSyncRoom(storeCode, sectorKey, mutator);
-  const formatConnectedDevicesList = (room: StoredSyncRoom) => roomStore.formatConnectedDevicesList(room);
-  const sseRoomSubscribers = new Map<string, Set<Response>>();
 
 
   // Store-sync routes (pair/state/push/SSE/public-menu/QR) live in server/storeSyncRoutes.ts (Phase 7 extraction).

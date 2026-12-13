@@ -154,6 +154,14 @@ export interface ReceiptSettings {
   ownerWhatsappPhone?: string;
 }
 
+export interface CartItemBomComponent {
+  productId: string;
+  /** Quantity consumed per 1 unit of this cart line in the component's stock unit. */
+  quantity: number;
+  unitCost?: number;
+  label?: string;
+}
+
 export interface CartItem {
   cartLineId?: string;
   product: Product;
@@ -170,6 +178,10 @@ export interface CartItem {
   appliedUnitPrice?: number;
   /** Explicit service/manufactured line: no inventory movement, no product COGS. */
   isService?: boolean;
+  /** Optional sold unit serial number consumed from product.serialNumbers upon commit. */
+  serialNumber?: string;
+  /** Per-line composite BOM breakdown (e.g., custom assorted sweets boxes). */
+  bomComponents?: CartItemBomComponent[];
 }
 
 export function getCartItemUnitPrice(cartItem: CartItem): number {
@@ -186,9 +198,15 @@ export function getCartItemLineKey(cartItem: CartItem): string {
     .map((modifier) => `${modifier.groupName}:${modifier.optionName}`)
     .sort()
     .join('|');
+  const bomPart = (cartItem.bomComponents || [])
+    .map((comp) => `${comp.productId}:${comp.quantity}`)
+    .sort()
+    .join('+');
   const attrPart = [
     cartItem.selectedSize || '',
     cartItem.selectedColor || '',
+    cartItem.serialNumber || '',
+    bomPart,
     cartItem.notes || '',
     typeof cartItem.appliedUnitPrice === 'number' ? String(cartItem.appliedUnitPrice) : '',
   ]

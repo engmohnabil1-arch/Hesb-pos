@@ -28,6 +28,15 @@ export interface QuickItemSource {
   warrantyMonths?: number;
 }
 
+export interface QuickItemComponentSource {
+  /** Existing catalog product id consumed as one component of this composite line. */
+  productId: string;
+  /** Quantity consumed per 1 unit of this line, in the component's own stock unit. */
+  quantity: number;
+  /** Optional display label for notes or error reporting. */
+  label?: string;
+}
+
 export interface QuickItemInput {
   nameAr: string;
   price: number;
@@ -35,8 +44,12 @@ export interface QuickItemInput {
   notes?: string;
   customerName?: string;
   customerPhone?: string;
-  /** Present ⇒ real catalog product. Absent ⇒ explicit service line. */
+  /** Present ⇒ real single catalog product. Absent (without components) ⇒ explicit service line. */
   source?: QuickItemSource;
+  /** Present ⇒ composite multi-component item (mixed/seasonal boxes). Deducts each component from branch stock and sums COGS. */
+  components?: QuickItemComponentSource[];
+  /** Marks composite cost as partial/estimated when custom artisan work accompanies catalog component deductions. */
+  partialCostEstimated?: boolean;
 }
 
 export type QuickItemErrorReason =

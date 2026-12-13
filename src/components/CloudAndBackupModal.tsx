@@ -66,7 +66,8 @@ import {
   resolveSignedInStoreMembership,
 } from '../utils/firebaseSync';
 import { getPublicShareableOrigin } from '../utils/licenseManager';
-import { ALL_12_SECTORS_CATALOG } from '../data/sectorsCatalog';
+import { getActiveSectorsCatalog } from '../data/sectorsCatalog';
+import { getPinnedBuildSectorId } from '../sectors/manifests';
 import {
   WebStoreSyncSession,
   WebSyncDevicePresence,
@@ -2511,13 +2512,15 @@ export const CloudAndBackupModal: React.FC<CloudAndBackupModalProps> = ({
                     </label>
                     <select
                       id="onboarding-business-type"
-                      value={newBusinessType}
-                      onChange={(e) =>
-                        setNewBusinessType(e.target.value as BusinessActivityMode)
-                      }
-                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                      value={getPinnedBuildSectorId() || newBusinessType}
+                      disabled={Boolean(getPinnedBuildSectorId())}
+                      onChange={(e) => {
+                        if (getPinnedBuildSectorId()) return;
+                        setNewBusinessType(e.target.value as BusinessActivityMode);
+                      }}
+                      className="w-full rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 py-2 text-xs font-semibold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)] disabled:opacity-80"
                     >
-                      {ALL_12_SECTORS_CATALOG.map((sector) => (
+                      {getActiveSectorsCatalog().map((sector) => (
                         <option key={sector.id} value={sector.id}>
                           {sector.emoji} {sector.labelAr} ({sector.code})
                         </option>

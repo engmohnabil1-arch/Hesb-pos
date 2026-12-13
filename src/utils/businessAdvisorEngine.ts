@@ -47,7 +47,9 @@ export function analyzeBusinessAdvisor(
     }
   });
 
-  const insights: BurnRateProductInsight[] = products.map((p) => {
+  const insights: BurnRateProductInsight[] = products
+    .filter((p) => p.trackStock !== false)
+    .map((p) => {
     const soldTotal = productSalesMap.get(p.id) || 0;
     // Approximate daily burn rate based on recent days (minimum 7-day divisor or simulated realistic daily rate)
     const effectiveDays = Math.max(3, Math.min(14, orders.length > 0 ? 7 : 3));

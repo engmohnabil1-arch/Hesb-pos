@@ -85,9 +85,19 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
     const storeName = String(req.body?.storeName || 'حِسبة POS').trim().slice(0, 120);
     const deviceId = String(req.body?.deviceId || `DEV-${Date.now()}`).trim().slice(0, 64);
     const deviceName = String(req.body?.deviceName || 'جهاز متصفح').trim().slice(0, 80);
-    const rawRole = String(req.body?.deviceRole || 'full');
-    const deviceRole: 'pos' | 'admin' | 'kds' | 'full' =
-      rawRole === 'pos' || rawRole === 'admin' || rawRole === 'kds' ? rawRole : 'full';
+    const rawRole = req.body?.deviceRole;
+    const explicitRequestedRole: 'pos' | 'admin' | 'kds' | 'full' | undefined =
+      rawRole === 'pos' || rawRole === 'admin' || rawRole === 'kds' || rawRole === 'full'
+        ? rawRole
+        : undefined;
+    const requestedRole: 'pos' | 'admin' | 'kds' | 'full' = explicitRequestedRole || 'full';
+    const roleRank: Record<'kds' | 'pos' | 'admin' | 'full', number> = {
+      kds: 1,
+      pos: 2,
+      admin: 3,
+      full: 4,
+    };
+    let deviceRole: 'pos' | 'admin' | 'kds' | 'full' = requestedRole;
     const branchName = String(req.body?.branchName || 'الفرع الرئيسي').trim().slice(0, 80);
 
     if (storeCode.length < 3) {
@@ -153,31 +163,54 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
       // check was decorative: the PIN alone was enough again. The proof is now unconditional
       // for an existing room. HESBA_ALLOW_PIN_ONLY_PAIRING=1 restores PIN-only pairing for
       // fully offline LAN deployments that have no Firebase project at all.
-      if (process.env.HESBA_ALLOW_PIN_ONLY_PAIRING !== '1') {
-        const presentedToken = String(req.body?.sessionToken || '').trim();
-        const knownTokens = Array.isArray(room.sessionTokenHashes)
-          ? room.sessionTokenHashes
-          : [];
-        const tokenAccepted =
-          Boolean(presentedToken) && knownTokens.includes(sha256Hex(presentedToken));
-        // A brand-new device pairs only under the owner's Firebase session, with the store's
-        // full PIN — i.e. the owner really opened this door.
-        const ownerAccept = await hasVerifiedOwnerToken(req.get('authorization') || '');
-        if (!tokenAccepted && !ownerAccept) {
+      const presentedToken = String(req.body?.sessionToken || '').trim();
+      const presentedTokenHash = presentedToken ? sha256Hex(presentedToken) : '';
+      const knownTokens = Array.isArray(room.sessionTokenHashes) ? room.sessionTokenHashes : [];
+      const tokenAccepted =
+        Boolean(presentedToken) && verifySessionToken(presentedToken, knownTokens);
+      // A brand-new device pairs only under the owner's Firebase session, with the store's
+      // full PIN — i.e. the owner really opened this door.
+      const ownerAccept = await hasVerifiedOwnerToken(req.get('authorization') || '');
+      if (process.env.HESBA_ALLOW_PIN_ONLY_PAIRING !== '1' && !tokenAccepted && !ownerAccept) {
+        console.warn(
+          '[Hesba Sync] Rejected pairing for',
+          storeCode,
+          'from',
+          clientIp,
+          '— device not previously paired and no owner session.'
+        );
+        res.status(403).json({
+          ok: false,
+          error:
+            'هذا الجهاز غير مرتبط بهذا المتجر من قبل — الربط الأول يتطلب تسجيل دخول المالك على الجهاز.',
+        });
+        return;
+      }
+      // SECURITY (audit C-05): re-pairing via an existing device token without a verified owner
+      // session must never escalate above that token's bound role in sessionTokenRoles.
+      if (!ownerAccept && tokenAccepted) {
+        const priorBoundRole = room.sessionTokenRoles?.[presentedTokenHash];
+        const ceilingRole: 'pos' | 'admin' | 'kds' | 'full' = priorBoundRole || 'pos';
+        const effectiveRequestedRole = explicitRequestedRole || ceilingRole;
+        if (roleRank[effectiveRequestedRole] > roleRank[ceilingRole]) {
           console.warn(
-            '[Hesba Sync] Rejected pairing for',
+            '[Hesba Sync] Blocked /pair role escalation from',
+            ceilingRole,
+            'to',
+            effectiveRequestedRole,
+            'for',
             storeCode,
             'from',
-            clientIp,
-            '— device not previously paired and no owner session.'
+            clientIp
           );
           res.status(403).json({
             ok: false,
-            error:
-              'هذا الجهاز غير مرتبط بهذا المتجر من قبل — الربط الأول يتطلب تسجيل دخول المالك على الجهاز.',
+            code: 'DEVICE_ROLE_ESCALATION_FORBIDDEN',
+            error: 'لا يمكن ترقية صلاحية هذا الجهاز إلا بعد تسجيل دخول المالك على الجهاز.',
           });
           return;
         }
+        deviceRole = effectiveRequestedRole;
       }
       room.sessionTokenHashes = [tokenHash, ...(room.sessionTokenHashes || [])].slice(0, 40);
       // Bind this token to the role it was paired with, and drop bindings for tokens that have
@@ -378,30 +411,46 @@ app.post('/api/store-sync/push', rateLimitStoreSyncPush, async (req: Request, re
         room.storeCode
       );
     }
-    const deviceRole: 'pos' | 'admin' | 'kds' | 'full' = boundRole || requestedRole;
+    // SECURITY (audit C-05): tokens without a boundRole in legacy rooms default to 'pos', never 'full'.
+    const deviceRole: 'pos' | 'admin' | 'kds' | 'full' =
+      boundRole || (requestedRole === 'kds' ? 'kds' : 'pos');
     const branchName = String(req.body?.branchName || 'الفرع الرئيسي').trim().slice(0, 80);
     const cashierName = String(req.body?.cashierName || '').trim().slice(0, 80);
     const storeName = String(req.body?.storeName || '').trim().slice(0, 120);
     const replaceKeys = new Set<string>(
       Array.isArray(req.body?.replaceKeys) ? req.body.replaceKeys.map(String) : []
     );
-    // SECURITY (audit H-05): a KDS screen never owns staff, pricing policy, expenses or
-    // payment reports. Routine KDS sync only merges deltas, so blocking the destructive
-    // whole-collection `replaceKeys` path costs nothing in normal operation while denying a
-    // kitchen token the ability to wipe staff or financial records.
-    if (deviceRole === 'kds') {
-      const privilegedReplace = [
-        'employees',
-        'receiptSettings',
-        'suppliers',
-        'wholesaleCustomers',
-        'drivers',
-        'expenses',
-        'zReports',
-      ].filter((key) => replaceKeys.has(key));
+    // SECURITY (audit H-05 + C-05): KDS never owns staff, pricing, expenses, devices, or financial
+    // settings; POS never owns staff/device/receipt configuration. Routine sync skips disallowed
+    // fields in body merges so client snapshots still succeed, while destructive `replaceKeys`
+    // is rejected with 403.
+    const KDS_PROTECTED_KEYS = new Set([
+      'employees',
+      'receiptSettings',
+      'suppliers',
+      'wholesaleCustomers',
+      'drivers',
+      'expenses',
+      'zReports',
+      'pairedDevices',
+    ]);
+    const POS_PROTECTED_KEYS = new Set(['employees', 'receiptSettings', 'pairedDevices']);
+    const protectedKeysForRole =
+      deviceRole === 'kds'
+        ? KDS_PROTECTED_KEYS
+        : deviceRole === 'pos'
+        ? POS_PROTECTED_KEYS
+        : new Set<string>();
+
+    if (protectedKeysForRole.size > 0) {
+      const privilegedReplace = Array.from(protectedKeysForRole).filter((key) =>
+        replaceKeys.has(key)
+      );
       if (privilegedReplace.length > 0) {
         console.warn(
-          '[Hesba Sync] Blocked privileged replace from a kds token in',
+          '[Hesba Sync] Blocked privileged replace from a',
+          deviceRole,
+          'token in',
           room.storeCode,
           privilegedReplace.join(',')
         );
@@ -478,6 +527,7 @@ app.post('/api/store-sync/push', rateLimitStoreSyncPush, async (req: Request, re
 
       hasDataMutation = false;
       for (const [key, limit] of Object.entries(arrayCollectionLimits)) {
+        if (protectedKeysForRole.has(key)) continue;
         if (!(key in incomingData)) continue;
         const val = incomingData[key];
         if (!Array.isArray(val)) continue;
@@ -494,7 +544,11 @@ app.post('/api/store-sync/push', rateLimitStoreSyncPush, async (req: Request, re
         }
       }
 
-      if (incomingData.receiptSettings && typeof incomingData.receiptSettings === 'object') {
+      if (
+        !protectedKeysForRole.has('receiptSettings') &&
+        incomingData.receiptSettings &&
+        typeof incomingData.receiptSettings === 'object'
+      ) {
         hasDataMutation = true;
         nextData.receiptSettings = incomingData.receiptSettings;
       }

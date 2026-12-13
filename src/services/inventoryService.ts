@@ -424,6 +424,16 @@ export function aggregateOrderQuantities(
     const current = quantitiesByProductId.get(productId) ?? 0;
     quantitiesByProductId.set(productId, roundQuantity(current + itemQty));
 
+    if (cartItem.bomComponents && cartItem.bomComponents.length > 0 && itemQty > 0) {
+      for (const comp of cartItem.bomComponents) {
+        const compQty = roundQuantity(Math.max(0, comp.quantity) * itemQty);
+        if (compQty > 0 && comp.productId) {
+          const prevComp = quantitiesByProductId.get(comp.productId) ?? 0;
+          quantitiesByProductId.set(comp.productId, roundQuantity(prevComp + compQty));
+        }
+      }
+    }
+
     if (recipes && recipes.length > 0 && products && products.length > 0 && itemQty > 0) {
       const itemNameLower = (cartItem.product.nameEg || cartItem.product.nameAr || '')
         .trim()
@@ -485,6 +495,7 @@ export function validateOrderStockAvailability(params: {
     : new Map<string, number>();
 
   for (const product of params.products) {
+    if (product.trackStock === false) continue;
     const requestedQty = nextQtyMap.get(product.id) ?? 0;
     const previouslyDeductedQty = oldQtyMap.get(product.id) ?? 0;
     const netDeduction = roundQuantity(requestedQty - previouslyDeductedQty);
@@ -549,16 +560,61 @@ export function commitOrderStockDeduction(params: {
       ? aggregateOrderQuantities(params.existingOrder.items, params.products, params.recipes)
       : new Map<string, number>();
 
+    const collectSerialsByProduct = (items: readonly CartItem[]) => {
+      const map = new Map<string, Set<string>>();
+      for (const item of items) {
+        if (item.isService || !item.serialNumber?.trim()) continue;
+        const sn = item.serialNumber.trim();
+        const set = map.get(item.product.id) ?? new Set<string>();
+        set.add(sn);
+        map.set(item.product.id, set);
+      }
+      return map;
+    };
+    const nextSerialsByProduct = collectSerialsByProduct(params.order.items);
+    const oldSerialsByProduct = params.existingOrder
+      ? collectSerialsByProduct(params.existingOrder.items)
+      : new Map<string, Set<string>>();
+
     const nowMs = Date.now();
     const slot = stockSlotOf(params.branchId);
     const movements: CommittedStockMovement[] = [];
     const nextProducts = params.products.map((product) => {
+      const consumedSerials = nextSerialsByProduct.get(product.id);
+      const releasedSerials = oldSerialsByProduct.get(product.id);
+      let nextSerialNumbers = product.serialNumbers;
+      let serialsChanged = false;
+      if (Array.isArray(product.serialNumbers) && (consumedSerials || releasedSerials)) {
+        const list = [...product.serialNumbers];
+        if (releasedSerials) {
+          for (const sn of releasedSerials) {
+            if (!consumedSerials?.has(sn) && !list.includes(sn)) {
+              list.push(sn);
+              serialsChanged = true;
+            }
+          }
+        }
+        if (consumedSerials) {
+          const filtered = list.filter((sn) => !consumedSerials.has(sn));
+          if (filtered.length !== list.length) {
+            serialsChanged = true;
+          }
+          nextSerialNumbers = filtered;
+        } else {
+          nextSerialNumbers = list;
+        }
+      }
+
+      if (product.trackStock === false) {
+        return serialsChanged ? { ...product, serialNumbers: nextSerialNumbers } : product;
+      }
+
       const requestedQty = nextQtyMap.get(product.id) ?? 0;
       const previouslyDeductedQty = oldQtyMap.get(product.id) ?? 0;
       const netDeduction = roundQuantity(requestedQty - previouslyDeductedQty);
 
       if (netDeduction === 0) {
-        return product;
+        return serialsChanged ? { ...product, serialNumbers: nextSerialNumbers } : product;
       }
 
       const branchEntry = params.branchId ? product.branchStocks?.[params.branchId] : undefined;
@@ -575,6 +631,7 @@ export function commitOrderStockDeduction(params: {
       const updated: Product = {
         ...updateProductBranchEntry(product, params.branchId, nextStock, currentBranchCost),
         ...(nextBatches ? { batches: nextBatches } : {}),
+        ...(serialsChanged ? { serialNumbers: nextSerialNumbers } : {}),
       };
       const applied = roundQuantity(readSlotStock(updated, slot) - readSlotStock(product, slot));
       if (applied !== 0) {
@@ -652,10 +709,38 @@ export function restoreStockFromRefund(params: {
   }
 
   try {
+    const restoredSerialsByProduct = new Map<string, string[]>();
+    for (const item of params.items) {
+      if (item.isService || !item.serialNumber?.trim()) continue;
+      const sn = item.serialNumber.trim();
+      const list = restoredSerialsByProduct.get(item.product.id) ?? [];
+      if (!list.includes(sn)) list.push(sn);
+      restoredSerialsByProduct.set(item.product.id, list);
+    }
     const qtyToRestore = aggregateOrderQuantities(params.items, params.products, params.recipes);
     const nextProducts = params.products.map((product) => {
+      const returnedSerials = restoredSerialsByProduct.get(product.id);
+      let nextSerialNumbers = product.serialNumbers;
+      let serialsRestored = false;
+      if (returnedSerials && returnedSerials.length > 0 && Array.isArray(product.serialNumbers)) {
+        const merged = [...product.serialNumbers];
+        for (const sn of returnedSerials) {
+          if (!merged.includes(sn)) {
+            merged.push(sn);
+            serialsRestored = true;
+          }
+        }
+        nextSerialNumbers = merged;
+      }
+
+      if (product.trackStock === false) {
+        return serialsRestored ? { ...product, serialNumbers: nextSerialNumbers } : product;
+      }
+
       const restoreQty = qtyToRestore.get(product.id) ?? 0;
-      if (restoreQty <= 0) return product;
+      if (restoreQty <= 0) {
+        return serialsRestored ? { ...product, serialNumbers: nextSerialNumbers } : product;
+      }
       // ACCOUNTING (audit H-05): the refund used to be added to the PRODUCT total, so returning a
       // Cairo invoice grew Alexandria's availability. It now goes back to the branch that sold it.
       const branchEntry = params.branchId ? product.branchStocks?.[params.branchId] : undefined;
@@ -671,6 +756,7 @@ export function restoreStockFromRefund(params: {
       return {
         ...updated,
         ...(nextBatches ? { batches: nextBatches } : {}),
+        ...(serialsRestored ? { serialNumbers: nextSerialNumbers } : {}),
       };
     });
 
@@ -727,6 +813,7 @@ export function applyExchangeInventoryDelta(params: {
     }
 
     for (const product of params.products) {
+      if (product.trackStock === false) continue;
       const delta = deltaByProductId.get(product.id) ?? 0;
       if (delta >= 0) continue;
       const branchEntry = params.branchId ? product.branchStocks?.[params.branchId] : undefined;
@@ -744,7 +831,7 @@ export function applyExchangeInventoryDelta(params: {
 
     const nextProducts = params.products.map((product) => {
       const delta = deltaByProductId.get(product.id) ?? 0;
-      if (delta === 0) return product;
+      if (delta === 0 || product.trackStock === false) return product;
       // ACCOUNTING (audit H-06): the exchange delta moved the product total while the availability
       // check read that same total — both sides are now measured on the branch that is trading.
       const branchEntry = params.branchId ? product.branchStocks?.[params.branchId] : undefined;
@@ -786,7 +873,7 @@ export function deductProductStock(
 ): Product[] {
   if (quantityToDeduct <= 0) return [...products];
   return products.map((product) => {
-    if (product.id !== productId) return product;
+    if (product.id !== productId || product.trackStock === false) return product;
     // ACCOUNTING (audit H-08): this used to subtract from `product.stock` (which can be the last
     // traded branch's figure) and then write the result into the *requested* branch — a sale/waste
     // in branch B was able to overwrite branch A's balance with B's number. Measure the same slot

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { BookOpen, Copy, Printer } from 'lucide-react';
-import type { Currency, Dialect, Product, UserRole } from '../../types';
+import type { Currency, Dialect, Product, QuickItemInput, UserRole } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 import {
   ProductTileGrid,
@@ -22,14 +22,7 @@ export interface BookstorePosWorkspaceProps {
   onActivateProduct: (product: Product) => void;
   isOutOfStock: (product: Product) => boolean;
   userRole: UserRole;
-  onAddQuickItemToCart: (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (params: QuickItemInput) => void;
 }
 
 type BookstoreTab = 'print_center' | 'books_stationery';

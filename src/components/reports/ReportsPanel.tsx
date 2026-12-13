@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download, Printer, ReceiptText, ShoppingBag, TrendingUp } from 'lucide-react';
+import { AlertTriangle, Download, Printer, ReceiptText, ShoppingBag, TrendingUp } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Input } from '../ui/input';
@@ -89,9 +89,11 @@ export interface ReportInvoiceRow {
   paymentMethod: string;
   total: number;
   status: 'completed' | 'refunded' | 'pending';
+  hasUnknownCost?: boolean;
 }
 export interface ReportsPanelProps {
   kpis: ReportKpis;
+  unknownCostOrdersCount?: number;
   chartData?: ReportChartPoint[];
   chartKind?: 'bar' | 'line';
   chartDataKey?: string;
@@ -211,6 +213,7 @@ function SectionTable({
 }
 export const ReportsPanel: React.FC<ReportsPanelProps> = ({
   kpis,
+  unknownCostOrdersCount = 0,
   chartData = [],
   chartKind = 'bar',
   chartDataKey = 'value',
@@ -454,6 +457,22 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
           </Card>
         ) : null}
       </div>
+      {unknownCostOrdersCount > 0 ? (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-950 dark:text-amber-200"
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+          <p className="leading-relaxed">
+            <span className="font-bold">تنبيه دقة هامش الربح: </span>
+            يوجد{' '}
+            <span className="font-mono font-bold tabular-nums">
+              {fmtNumber(unknownCostOrdersCount)}
+            </span>{' '}
+            فواتير مكتملة تحتوي على بنود خدمة أو أصناف بدون تكلفة مسجلة (تكلفة تقديرية/صفر)، لذا قد يظهر هامش التشغيل أعلى من الفعلي.
+          </p>
+        </div>
+      ) : null}
       {tabs.length > 0 && onTabChange ? (
         <Tabs value={currentTab} onValueChange={onTabChange}>
           <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1">
@@ -633,7 +652,18 @@ export const ReportsPanel: React.FC<ReportsPanelProps> = ({
                       {recentInvoices.map((inv) => (
                         <TableRow key={inv.id}>
                           <TableCell className="font-mono font-bold tabular-nums">
-                            {inv.orderNumber}
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span>{inv.orderNumber}</span>
+                              {inv.hasUnknownCost ? (
+                                <span
+                                  title="تحتوي على سطر خدمة أو صنف بتكلفة غير مسجلة"
+                                  className="inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-sans font-semibold text-amber-800 dark:text-amber-300"
+                                >
+                                  <AlertTriangle className="h-3 w-3 shrink-0" />
+                                  تكلفة تقديرية
+                                </span>
+                              ) : null}
+                            </div>
                           </TableCell>
                           <TableCell className="text-muted-foreground tabular-nums">
                             {inv.timestamp}

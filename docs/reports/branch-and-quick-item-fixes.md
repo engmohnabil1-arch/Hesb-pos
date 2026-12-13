@@ -151,3 +151,37 @@ bun run test
 - `tests/quick-item.test.ts` (جديد)
 - `tests/phase7-split-guard.test.ts`
 - `package.json`
+
+---
+
+## 9) استكمال A2 (2026-12-13)
+
+### ما تم تنفيذه في A2
+
+1. **تتبع السيريال (`serialNumber`) في السلة والمخزون:**
+   - إضافة `serialNumber?: string` إلى `CartItem` وتضمينه في `getCartItemLineKey` (`src/types/Invoice.ts`) حتى لا تندمج سطور السيريالات المختلفة.
+   - تمرير `source.serialNumber` عبر `posService.ts` و`quickItemService.ts`.
+   - في `src/services/inventoryService.ts`: `commitOrderStockDeduction` يزيل السيريالات المباعة من `product.serialNumbers` ويعيد المحرّرة عند تعديل الفاتورة، و`restoreStockFromRefund` يعيدها عند الاسترجاع للمخزن.
+2. **جعل مسار الجملة B2B ذرّيًا مع خصم المخزون:**
+   - في `src/App.tsx` (`handleRecordWholesaleInvoice`): التحقق من الرصيد بـ`getAvailableStockForBranch`، وبناء `b2bOrder` مع تمييز البند اليدوي غير المسجل بـ`trackStock: false, costEstimated: true, costSource: 'service_line', isService: true`، وتنفيذ `commitOrderStockDeduction` قبل تحديث الحالة أو حفظ الفاتورة (مع استدعاء `releaseReservedInvoiceNumber` عند الفشل).
+3. **ربط لوحات القطاعات السريعة بالكتالوج عبر `QuickItemInput.source`:**
+   - `PatisseriePosWorkspace.tsx` و`PatisserieStudioHub.tsx`: ربط الأصناف الموزونة، العلب المشكّلة، التدوير، الكحك الموسمي، والجيلاتو بأصناف الكتالوج مع إبقاء تحصيل العربون والمتبقي والسبوع اليدوي كأسطر خدمة صريحة.
+   - `HardwareElectricalPanel.tsx`: تحويل اختيار السلك لقائمة أصناف الكتالوج مع تحويل اللفة `100` متر وخيار «غير مسجل (خدمة)».
+   - `ProducePanel.tsx`: مطابقة الأصناف مع الكتالوج عبر `matchedCatalogProduct` مع خيار السطر اليدوي.
+   - `PerfumeryPanel.tsx`: ربط الخلطات وإعادة التعبئة بصنف الزيت الخام (`PRF-OIL-GRAM`) بخصم الجرامات الفعلية.
+4. **تنبيه دقة هامش الربح (`hasUnknownOrderCost`):**
+   - في `ReportsView.tsx` و`ReportsPanel.tsx`: حساب `unknownCostOrdersCount` عبر `hasUnknownOrderCost` وإظهار شريط تنبيه أصفر عند وجود فواتير فيها خدمات أو تكلفة غير مسجلة، مع وسم الفاتورة بشارة «تكلفة تقديرية» في جدول الفواتير.
+5. **استبدال `stock: 999` في بذور الخدمات بـ `trackStock: false, stock: 0`:**
+   - تحديث `src/sectors/gym_fitness/seedData.ts` (`gym-1`..`gym-6`) و`src/sectors/beauty_salon/seedData.ts` (`sln-m1`..`sln-m7`, `sln-w1`..`sln-w8`) و`src/sectors/bookstore_stationary/seedData.ts` (`book-2`).
+   - حماية جميع بوابات الواجهة والمحركات (`PosView`, `ProductGrid`, `InventoryTable`, `InventoryView`, `DashboardView`, `SmartQrMenuModal`, `PartialRefundModal`, `App.tsx`, `businessAdvisorEngine`, `advancedAnalyticsEngine`, `inventoryService`) كي لا تعامل الخدمات (`trackStock === false`) كأصناف نافدة.
+
+### ما تم التحقق منه آليًا في A2
+
+- `bun x tsc --noEmit` → `EXIT=0`
+- `bun run test` → كل المجموعات خضراء (`inventory core: 15/15`, `quick item: 9/9`, `branch scope: 6/6`, `sector isolation: 11/11`)
+
+### ما لم يُختبر أو ما زال مؤجلًا
+
+- **لم يُختبر في المتصفح/الميدان:** التجربة التفاعلية في واجهات الباتيسري والكهرباء والخضار والعطور والجملة B2B والتقارير، ولا شاشات التاتش والطابعة الحرارية وقارئ الباركود.
+- **مؤجل لمرحلة لاحقة:** تفكيك BOM متعدد المكونات لعلب الباتيسري المركّبة، وقرار استيراد المنيو (`AggregatorImportModal`/`dataImportExport`)، والإصلاحات الأمنية للسيرفر (`C + E` في `docs/deep-analysis-2026-12-12.md`) التي لم يُعرض لها تنفيذ بعد.
+

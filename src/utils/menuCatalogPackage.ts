@@ -1,5 +1,5 @@
-// SECURITY (audit 2.5): the vision endpoint is authenticated with the device's local bridge token.
-import { getLocalBridgeAuthHeaders } from './directPrinter';
+// SECURITY (audit 2.5 + E-01): the vision endpoint requires owner, active store-sync, or bridge auth.
+import { getCloudApiAuthHeaders } from './directPrinter';
 import { getSavedLanServerOrigin } from './lanClient';
 import {
   BusinessActivityMode,
@@ -593,9 +593,10 @@ export async function parseMenuImagesDirect(payload: {
       controller.abort();
     }, 60_000);
     try {
+      const visionHeaders = await getCloudApiAuthHeaders();
       const resp = await fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
+        headers: { 'Content-Type': 'application/json', ...visionHeaders },
         signal: controller.signal,
         body: bodyStr,
       });

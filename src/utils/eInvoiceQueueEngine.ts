@@ -7,7 +7,7 @@
  */
 
 import { BusinessActivityMode, Order, ReceiptSettings } from '../types';
-import { getLocalBridgeAuthHeaders } from './directPrinter';
+import { getCloudApiAuthHeaders } from './directPrinter';
 import { resolveApiUrl } from './lanClient';
 import {
   readSectorScopedHubState,
@@ -428,10 +428,11 @@ export async function dispatchEInvoiceItemToServer(params: {
 
   try {
     if (item.authority === 'zatca_sa') {
-      // SECURITY (audit 2.5): the e-invoice endpoints require the device's local bridge token.
+      // SECURITY (audit E-01): e-invoice cloud endpoints require owner/store-sync auth (or bridge secret).
+      const cloudHeaders = await getCloudApiAuthHeaders();
       const resp = await fetch(resolveApiUrl('/api/einvoice/zatca/submit'), {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
+        headers: { 'Content-Type': 'application/json', ...cloudHeaders },
         body: JSON.stringify({
           environment: config.zatcaEnvironment,
           uuid: item.uuid,
@@ -491,9 +492,10 @@ export async function dispatchEInvoiceItemToServer(params: {
       finalSig = usbRes.signatureBase64;
     }
 
+    const etaHeaders = await getCloudApiAuthHeaders();
     const resp = await fetch(resolveApiUrl('/api/einvoice/eta/submit'), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...getLocalBridgeAuthHeaders() },
+      headers: { 'Content-Type': 'application/json', ...etaHeaders },
       body: JSON.stringify({
         environment: config.etaEnvironment,
         uuid: item.uuid,

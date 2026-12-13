@@ -372,7 +372,11 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       />
 
       {subMode === 'hardware_electrical' && (
-        <HardwareElectricalPanel isAdmin={isAdmin} onAddQuickItemToCart={onAddQuickItemToCart} />
+        <HardwareElectricalPanel
+          isAdmin={isAdmin}
+          products={products}
+          onAddQuickItemToCart={onAddQuickItemToCart}
+        />
       )}
 
       {subMode === 'bookstore_stationary' && (
@@ -382,6 +386,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
       {subMode === 'produce_market' && (
         <ProducePanel
           isAdmin={isAdmin}
+          products={products}
           onAddQuickItemToCart={onAddQuickItemToCart}
           produceSpoilageList={produceSpoilageList}
           setProduceSpoilageList={setProduceSpoilageList}
@@ -422,6 +427,7 @@ export const GeneralCommercialHub: React.FC<GeneralCommercialHubProps> = ({
          ===================================================================== */}
       <PerfumeryPanel
         storeName={storeName}
+        products={products}
         businessType={businessType}
         salonGenderMode={salonGenderMode}
         canViewCustomerDatabase={canViewCustomerDatabase}

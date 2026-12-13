@@ -54,6 +54,7 @@ export const isAllowedAppCorsOrigin = (origin: string | undefined, req: Request)
 export function createRequireDeviceOrOwner(
   hasVerifiedOwnerToken: (authorizationHeader: string) => Promise<boolean>,
   acceptedSecrets: readonly string[] = [],
+  hasVerifiedStoreSession?: (req: Request) => boolean | Promise<boolean>,
 ) {
   const secrets: Buffer[] = acceptedSecrets
     .map((value) => String(value || '').trim())
@@ -87,10 +88,17 @@ export function createRequireDeviceOrOwner(
       next();
       return;
     }
+    // SECURITY (audit E-01): allow authenticated non-KDS store sessions (paired device token)
+    // to access cloud APIs (/api/einvoice/*, /api/menu/parse-images) without exposing a public
+    // HTML token.
+    if (hasVerifiedStoreSession && (await hasVerifiedStoreSession(req))) {
+      next();
+      return;
+    }
     res.status(401).json({
       ok: false,
       code: 'DEVICE_TOKEN_REQUIRED',
-      error: 'هذا المسار مخصص للجهاز المصرح به فقط — أعد تحميل المنظومة ثم أعد المحاولة.',
+      error: 'هذا المسار مخصص للجهاز المصرح به فقط — يلزم تسجيل دخول المالك أو ربط الجهاز بالمتجر.',
     });
   };
 }

@@ -526,3 +526,25 @@ export function subscribeWebStoreSyncStream(params: {
     } catch {}
   };
 }
+
+// SECURITY (audit E-01): privileged cloud endpoints (/api/einvoice/*, /api/menu/parse-images)
+// require an authenticated owner Firebase session or an active non-KDS paired store session,
+// rather than the public HTML hardware token.
+export async function getPrivilegedApiAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  if (typeof window === 'undefined') return headers;
+  const ownerToken = (await firebaseAuth.currentUser?.getIdToken().catch(() => '')) || '';
+  if (ownerToken) {
+    headers.Authorization = `Bearer ${ownerToken}`;
+  }
+  const session = getSavedWebStoreSyncSession();
+  if (session?.sessionToken && session?.storeCode) {
+    headers['x-hesba-sync-token'] = session.sessionToken;
+    headers['x-hesba-store-code'] = session.storeCode;
+    if (session.sectorKey) {
+      headers['x-hesba-sector-key'] = session.sectorKey;
+    }
+  }
+  return headers;
+}
+

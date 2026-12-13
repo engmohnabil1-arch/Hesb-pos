@@ -66,7 +66,28 @@ export const INITIAL_BRANCHES: Branch[] = [
   },
 ];
 
-export const INITIAL_PRODUCTS: Product[] = INITIAL_RESTAURANT_PRODUCTS;
+export const INITIAL_PRODUCTS: Product[] = getInitialProductsForActivity();
+
+function pickInitialSeedProduct(index: number): Product {
+  return (
+    INITIAL_PRODUCTS[index] ||
+    INITIAL_PRODUCTS[0] || {
+      id: `fallback-${index}`,
+      sku: `FB-${index}`,
+      barcode: '',
+      nameAr: 'صنف افتراضي',
+      nameEg: 'صنف افتراضي',
+      nameEn: 'Default Item',
+      price: 0,
+      cost: 0,
+      stock: 0,
+      unit: 'قطعة',
+      category: 'hot_drinks',
+      imageUrl: '',
+      lowStockThreshold: 1,
+    }
+  );
+}
 // Sector product arrays extracted to src/sectors/<sector_id>/seedData.ts and re-exported above.
 
 export const INITIAL_BATCHES: RoastingBatch[] = [];
@@ -249,12 +270,12 @@ export const INITIAL_ORDERS: Order[] = [
     customerPhone: '01002233445',
     items: [
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[0],
+        product: pickInitialSeedProduct(0),
         quantity: 2,
         notes: 'مع أرز بسمتي وسلطات طازجة',
       },
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[5],
+        product: pickInitialSeedProduct(5),
         quantity: 2,
         notes: 'بارد فريش',
       },
@@ -278,12 +299,12 @@ export const INITIAL_ORDERS: Order[] = [
     customerPhone: '01115566778',
     items: [
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[2],
+        product: pickInitialSeedProduct(2),
         quantity: 2,
         notes: 'إكسترا جبنة شيدر',
       },
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[8],
+        product: pickInitialSeedProduct(8),
         quantity: 1,
       },
     ],
@@ -317,12 +338,12 @@ export const INITIAL_ORDERS: Order[] = [
     },
     items: [
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[3],
+        product: pickInitialSeedProduct(3),
         quantity: 2,
         notes: 'أطراف محشية جبنة',
       },
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[6],
+        product: pickInitialSeedProduct(6),
         quantity: 2,
       },
     ],
@@ -351,12 +372,12 @@ export const INITIAL_TABLES: CafeTable[] = [
       subtotal: 430,
       items: [
         {
-          product: INITIAL_RESTAURANT_PRODUCTS[0],
+          product: pickInitialSeedProduct(0),
           quantity: 1,
           notes: 'تسوية ويل دن',
         },
         {
-          product: INITIAL_RESTAURANT_PRODUCTS[6],
+          product: pickInitialSeedProduct(6),
           quantity: 1,
         },
       ],
@@ -396,8 +417,8 @@ export const INITIAL_TABLES: CafeTable[] = [
       openedAt: 'منذ 15 دقيقة',
       subtotal: 485,
       items: [
-        { product: INITIAL_RESTAURANT_PRODUCTS[2], quantity: 2 },
-        { product: INITIAL_RESTAURANT_PRODUCTS[7], quantity: 1 },
+        { product: pickInitialSeedProduct(2), quantity: 2 },
+        { product: pickInitialSeedProduct(7), quantity: 1 },
       ],
     },
   },
@@ -621,11 +642,11 @@ export const INITIAL_DELIVERY_CUSTOMERS: DeliveryCustomer[] = [
     lastOrderDate: '2026-09-25',
     lastOrderItems: [
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[3],
+        product: pickInitialSeedProduct(3),
         quantity: 2,
       },
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[6],
+        product: pickInitialSeedProduct(6),
         quantity: 2,
       },
     ],
@@ -645,12 +666,12 @@ export const INITIAL_DELIVERY_CUSTOMERS: DeliveryCustomer[] = [
     lastOrderDate: '2026-09-25',
     lastOrderItems: [
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[0],
+        product: pickInitialSeedProduct(0),
         quantity: 2,
         notes: 'بدون شطة',
       },
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[5],
+        product: pickInitialSeedProduct(5),
         quantity: 2,
       },
     ],
@@ -670,11 +691,11 @@ export const INITIAL_DELIVERY_CUSTOMERS: DeliveryCustomer[] = [
     lastOrderDate: '2026-09-24',
     lastOrderItems: [
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[2],
+        product: pickInitialSeedProduct(2),
         quantity: 2,
       },
       {
-        product: INITIAL_RESTAURANT_PRODUCTS[7],
+        product: pickInitialSeedProduct(7),
         quantity: 2,
       },
     ],
@@ -745,10 +766,10 @@ export function getInitialOrdersForActivity(
   salonGender?: 'men_barber' | 'women_salon' | 'both'
 ): Order[] {
   const prods = getInitialProductsForActivity(mode, salonGender);
-  const p0 = prods[0] || INITIAL_RESTAURANT_PRODUCTS[0];
-  const p1 = prods[1] || prods[0] || INITIAL_RESTAURANT_PRODUCTS[1];
-  const p2 = prods[2] || prods[0] || INITIAL_RESTAURANT_PRODUCTS[2];
-  const p3 = prods[3] || prods[1] || INITIAL_RESTAURANT_PRODUCTS[3];
+  const p0 = prods[0] || pickInitialSeedProduct(0);
+  const p1 = prods[1] || prods[0] || pickInitialSeedProduct(1);
+  const p2 = prods[2] || prods[0] || pickInitialSeedProduct(2);
+  const p3 = prods[3] || prods[1] || pickInitialSeedProduct(3);
 
   if (mode === 'general_commercial') {
     return [

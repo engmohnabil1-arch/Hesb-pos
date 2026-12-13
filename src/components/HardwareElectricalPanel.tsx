@@ -1,30 +1,65 @@
 // Hardware/electrical panel split out of GeneralCommercialHub (phase 4 batch 3, step 4).
 // JSX and the five quick-calc states moved together (byte-identical); the states
 // were used nowhere outside this section. Props: isAdmin + onAddQuickItemToCart.
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Ruler, Plus } from 'lucide-react';
+import type { Product, QuickItemInput } from '../types';
+import { roundMoney, roundQuantity } from '../utils/money';
 
 export interface HardwareElectricalPanelProps {
   isAdmin: boolean;
-  onAddQuickItemToCart: (item: {
-    nameAr: string;
-    price: number;
-    unit: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  products?: Product[];
+  onAddQuickItemToCart: (item: QuickItemInput) => void;
 }
 
 export const HardwareElectricalPanel: React.FC<HardwareElectricalPanelProps> = ({
   isAdmin,
+  products = [],
   onAddQuickItemToCart,
 }) => {
-  const [wireName, setWireName] = useState('سلك السويدي نحاس أصلي 2 ملم');
+  const catalogWires = useMemo(() => {
+    const filtered = products.filter(
+      (p) =>
+        p.trackStock !== false &&
+        (p.unit.includes('متر') ||
+          p.unit.includes('لفة') ||
+          p.nameAr.includes('سلك') ||
+          p.nameAr.includes('كابل'))
+    );
+    return filtered.length > 0 ? filtered : products.filter((p) => p.trackStock !== false);
+  }, [products]);
+
+  const [selectedProductId, setSelectedProductId] = useState<string>(
+    () => catalogWires[0]?.id || '__custom__'
+  );
+  const selectedCatalogProduct = useMemo(
+    () => catalogWires.find((p) => p.id === selectedProductId) || null,
+    [catalogWires, selectedProductId]
+  );
+
+  const [wireName, setWireName] = useState(
+    () => catalogWires[0]?.nameAr || 'سلك السويدي نحاس أصلي 2 ملم'
+  );
   const [metersCount, setMetersCount] = useState<string>('15');
-  const [meterPrice, setMeterPrice] = useState<string>('18');
+  const [meterPrice, setMeterPrice] = useState<string>(() => {
+    const first = catalogWires[0];
+    if (!first) return '18';
+    return first.unit.includes('100') ? String(roundMoney(first.price / 100)) : String(first.price);
+  });
   const [warrantyMonths, setWarrantyMonths] = useState<string>('12');
   const [tradeDiscountPct, setTradeDiscountPct] = useState<number>(0);
+
+  const handleSelectCatalogProduct = (nextId: string) => {
+    setSelectedProductId(nextId);
+    if (nextId === '__custom__') return;
+    const found = catalogWires.find((p) => p.id === nextId);
+    if (!found) return;
+    setWireName(found.nameAr);
+    const derivedMeterPrice = found.unit.includes('100')
+      ? roundMoney(found.price / 100)
+      : found.price;
+    setMeterPrice(String(derivedMeterPrice));
+  };
 
   return (
         <div className="md3-card p-4 sm:p-5 space-y-4">
@@ -41,16 +76,34 @@ export const HardwareElectricalPanel: React.FC<HardwareElectricalPanelProps> = (
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
-            <div className="sm:col-span-2">
-              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1.5">
-                اسم السلك / الخرطوم / قطعة الغيار:
+            <div className="sm:col-span-2 space-y-1.5">
+              <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                الصنف من المخزون / خدمة يدوية:
               </label>
-              <input
-                type="text"
-                value={wireName}
-                onChange={(e) => setWireName(e.target.value)}
-                className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
-              />
+              {catalogWires.length > 0 ? (
+                <select
+                  aria-label="اختيار صنف من الكتالوج"
+                  value={selectedCatalogProduct ? selectedCatalogProduct.id : '__custom__'}
+                  onChange={(e) => handleSelectCatalogProduct(e.target.value)}
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                >
+                  {catalogWires.map((prod) => (
+                    <option key={prod.id} value={prod.id}>
+                      {prod.nameAr} ({prod.unit})
+                    </option>
+                  ))}
+                  <option value="__custom__">صنف غير مسجل (خدمة يدوية بلا خصم مخزون)</option>
+                </select>
+              ) : null}
+              {(!selectedCatalogProduct || catalogWires.length === 0) && (
+                <input
+                  type="text"
+                  value={wireName}
+                  onChange={(e) => setWireName(e.target.value)}
+                  placeholder="اسم السلك / الخرطوم / قطعة الغيار..."
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] px-3 text-xs font-bold text-[var(--md-sys-color-on-surface)] focus:bg-[var(--md-sys-color-surface-container-lowest)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                />
+              )}
             </div>
 
             <div>
@@ -135,21 +188,36 @@ export const HardwareElectricalPanel: React.FC<HardwareElectricalPanelProps> = (
             <button
               type="button"
               onClick={() => {
-                const m = parseFloat(metersCount) || 1;
-                const p = parseFloat(meterPrice) || 10;
+                const m = Math.max(0.1, parseFloat(metersCount) || 1);
+                const p = Math.max(0, parseFloat(meterPrice) || 10);
                 const gross = m * p;
-                const net = Math.round(gross * (1 - tradeDiscountPct / 100));
+                const net = roundMoney(gross * (1 - tradeDiscountPct / 100));
+                const warrantyNum = Number(warrantyMonths) || 0;
                 const wLabel =
-                  warrantyMonths !== '0'
-                    ? `شامل ضمان ${warrantyMonths} شهر من تاريخ الفاتورة`
+                  warrantyNum > 0
+                    ? `شامل ضمان ${warrantyNum} شهر من تاريخ الفاتورة`
                     : 'مفحوص بحالة ممتازة';
+                const displayName = selectedCatalogProduct ? selectedCatalogProduct.nameAr : wireName;
+                const stockQty = selectedCatalogProduct
+                  ? roundQuantity(selectedCatalogProduct.unit.includes('100') ? m / 100 : m)
+                  : m;
                 onAddQuickItemToCart({
-                  nameAr: `${wireName} (${m} متر/وحدة)`,
+                  nameAr: `${displayName} (${m} متر/وحدة)`,
                   price: net,
                   unit: `${m} متر × ${p} ج`,
                   notes: `${wLabel}${
                     tradeDiscountPct > 0 ? ` | بعد خصم فني ${tradeDiscountPct}%` : ''
                   }`,
+                  ...(selectedCatalogProduct && stockQty > 0
+                    ? {
+                        source: {
+                          productId: selectedCatalogProduct.id,
+                          quantity: stockQty,
+                          unitPrice: roundMoney(net / stockQty),
+                          ...(warrantyNum > 0 ? { warrantyMonths: warrantyNum } : {}),
+                        },
+                      }
+                    : {}),
                 });
               }}
               className="h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"

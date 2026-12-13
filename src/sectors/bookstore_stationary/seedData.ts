@@ -27,10 +27,11 @@ export const INITIAL_BOOKSTORE_PRODUCTS: Product[] = [
     category: 'specialty_beans',
     price: 35,
     cost: 10,
-    stock: 999,
+    stock: 0,
+    trackStock: false,
     unit: 'خدمة فورية',
     imageUrl: hardwareSuiteImg,
-    lowStockThreshold: 5,
+    lowStockThreshold: 0,
   },
   {
     id: 'book-3',

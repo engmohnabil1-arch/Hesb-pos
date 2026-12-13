@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Dumbbell, Package, QrCode, ShoppingBag } from 'lucide-react';
-import type { Currency, Dialect, Product, UserRole } from '../../types';
+import type { Currency, Dialect, Product, QuickItemInput, UserRole } from '../../types';
 import {
   ProductTileGrid,
   type ProductTileGridCategory,
@@ -23,14 +23,7 @@ export interface GymPosWorkspaceProps {
   salonGenderMode: 'men_barber' | 'women_salon';
   userRole: UserRole;
   canViewCustomerDatabase: boolean;
-  onAddQuickItemToCart: (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (params: QuickItemInput) => void;
 }
 
 type GymTab = 'members_gate' | 'plans_supplements';

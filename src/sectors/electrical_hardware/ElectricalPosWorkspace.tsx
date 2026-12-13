@@ -102,6 +102,10 @@ export const ElectricalPosWorkspace: React.FC<ElectricalPosWorkspaceProps> = ({
   const [selectedSerialByProduct, setSelectedSerialByProduct] = useState<Record<string, string>>(
     {}
   );
+  const [serialPromptProduct, setSerialPromptProduct] = useState<Product | null>(null);
+  const [promptSerialChoice, setPromptSerialChoice] = useState<string>('');
+  const [promptCustomSerial, setPromptCustomSerial] = useState<string>('');
+  const [promptWarrantyMonths, setPromptWarrantyMonths] = useState<number>(12);
 
   const handleSelectWire = (prod: Product) => {
     setSelectedWireId(prod.id);
@@ -266,7 +270,17 @@ export const ElectricalPosWorkspace: React.FC<ElectricalPosWorkspaceProps> = ({
             dialect={dialect}
             selectedCategoryId={selectedCategoryId}
             onSelectCategory={onSelectCategory}
-            onActivateProduct={onActivateProduct}
+            onActivateProduct={(prod) => {
+              const serials = prod.serialNumbers || [];
+              if (serials.length > 0) {
+                setSerialPromptProduct(prod);
+                setPromptSerialChoice(serials[0] || '');
+                setPromptCustomSerial('');
+                setPromptWarrantyMonths(12);
+                return;
+              }
+              onActivateProduct(prod);
+            }}
             isOutOfStock={isOutOfStock}
           />
         </div>
@@ -375,6 +389,7 @@ export const ElectricalPosWorkspace: React.FC<ElectricalPosWorkspaceProps> = ({
 
               <HardwareElectricalPanel
                 isAdmin={isAdmin}
+                products={products}
                 onAddQuickItemToCart={onAddQuickItemToCart}
               />
             </div>
@@ -495,6 +510,144 @@ export const ElectricalPosWorkspace: React.FC<ElectricalPosWorkspaceProps> = ({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {serialPromptProduct && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="تحديد السيريال والضمان"
+        >
+          <div className="w-full max-w-md rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface)] p-4 shadow-2xl space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-xs font-extrabold text-[var(--md-sys-color-primary)] flex items-center gap-1.5">
+                  <ShieldCheck className="h-4 w-4" />
+                  <span>تحديد السيريال ومدة الضمان</span>
+                </div>
+                <h4 className="mt-1 text-sm font-black text-[var(--md-sys-color-on-surface)]">
+                  {serialPromptProduct.nameAr}
+                </h4>
+              </div>
+              <span className="font-mono tabular-nums text-sm font-black text-[var(--md-sys-color-primary)]">
+                {formatCurrency(serialPromptProduct.price, currency, dialect)}
+              </span>
+            </div>
+
+            {(serialPromptProduct.serialNumbers || []).length > 0 && (
+              <div className="space-y-1.5">
+                <div className="text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)]">
+                  اختر السيريال المتاح من المخزون:
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {(serialPromptProduct.serialNumbers || []).map((sn) => {
+                    const active = promptSerialChoice === sn && !promptCustomSerial.trim();
+                    return (
+                      <button
+                        key={sn}
+                        type="button"
+                        onClick={() => {
+                          setPromptSerialChoice(sn);
+                          setPromptCustomSerial('');
+                        }}
+                        className={`pos-touch-target-sm h-9 px-3 rounded-xl border font-mono text-xs font-bold cursor-pointer ${
+                          active
+                            ? 'bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] border-[var(--md-sys-color-primary)]'
+                            : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
+                        }`}
+                      >
+                        {sn}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
+                  أو سيريال مخصص:
+                </label>
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={promptCustomSerial}
+                  onChange={(e) => setPromptCustomSerial(e.target.value)}
+                  placeholder="S/N يدوي (اختياري)"
+                  className="pos-touch-target-sm h-10 w-full rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-3 font-mono text-xs text-[var(--md-sys-color-on-surface)]"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[var(--md-sys-color-on-surface-variant)] mb-1">
+                  مدة الضمان على الفاتورة:
+                </label>
+                <select
+                  value={promptWarrantyMonths}
+                  onChange={(e) => setPromptWarrantyMonths(Number(e.target.value) || 0)}
+                  className="pos-touch-target-sm h-10 w-full rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] px-2.5 text-xs font-bold text-[var(--md-sys-color-on-surface)]"
+                >
+                  <option value={0}>بدون ضمان</option>
+                  <option value={12}>ضمان سنة (12 شهر)</option>
+                  <option value={24}>ضمان سنتين (24 شهر)</option>
+                  <option value={60}>ضمان 5 سنوات (60 شهر)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[var(--md-sys-color-outline-variant)]">
+              <button
+                type="button"
+                onClick={() => setSerialPromptProduct(null)}
+                className="pos-touch-target-sm h-10 px-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] text-xs font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer"
+              >
+                إلغاء
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onActivateProduct(serialPromptProduct);
+                  setSerialPromptProduct(null);
+                }}
+                className="pos-touch-target-sm h-10 px-3 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-xs font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer"
+              >
+                إضافة بدون سيريال
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const chosenSn = (promptCustomSerial.trim() || promptSerialChoice.trim());
+                  if (!chosenSn) {
+                    onActivateProduct(serialPromptProduct);
+                  } else {
+                    onAddQuickItemToCart({
+                      nameAr: `${serialPromptProduct.nameAr} [S/N: ${chosenSn}]`,
+                      price: serialPromptProduct.price,
+                      unit: serialPromptProduct.unit,
+                      notes:
+                        promptWarrantyMonths > 0
+                          ? `سيريال: ${chosenSn} — ضمان ${promptWarrantyMonths} شهر`
+                          : `سيريال: ${chosenSn}`,
+                      source: {
+                        productId: serialPromptProduct.id,
+                        quantity: 1,
+                        unitPrice: serialPromptProduct.price,
+                        serialNumber: chosenSn,
+                        warrantyMonths: promptWarrantyMonths > 0 ? promptWarrantyMonths : undefined,
+                      },
+                    });
+                  }
+                  setSerialPromptProduct(null);
+                }}
+                className="pos-touch-target h-10 px-4 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-extrabold cursor-pointer flex items-center gap-1.5"
+              >
+                <Plus className="h-4 w-4" />
+                <span>إضافة بالسيريال</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

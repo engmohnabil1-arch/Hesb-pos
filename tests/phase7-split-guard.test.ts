@@ -261,6 +261,8 @@ const htmlIn = '<html><head><title>x</title></head><body>hi</body></html>';
 const htmlOut = resolver.injectPublicKeyIntoHtml(htmlIn);
 expect(htmlOut.includes('__HESBA_LICENSE_PUBLIC_KEY__') && htmlOut.includes('__HESBA_HW_TOKEN__'), 'injected tag defines both globals');
 expect(htmlOut.includes('hw-token-test'), 'injected tag carries hardware token');
+const htmlPublicOnly = resolver.injectPublicKeyIntoHtml(htmlIn, { includeHardwareToken: false });
+expect(htmlPublicOnly.includes('__HESBA_LICENSE_PUBLIC_KEY__') && !htmlPublicOnly.includes('__HESBA_HW_TOKEN__') && !htmlPublicOnly.includes('hw-token-test'), 'public-only HTML omits hardware token');
 expect(htmlOut.indexOf('__HESBA_LICENSE_PUBLIC_KEY__') < htmlOut.indexOf('</head>'), 'injected before </head>');
 const htmlOut2 = resolver.injectPublicKeyIntoHtml(htmlOut);
 expect((htmlOut2.match(/__HESBA_LICENSE_PUBLIC_KEY__/g) || []).length === (htmlOut.match(/__HESBA_LICENSE_PUBLIC_KEY__/g) || []).length, 're-injection replaces instead of duplicating');
@@ -754,7 +756,8 @@ const serverAfterVault = readFileSync(join(process.cwd(), 'server.ts'), 'utf8');
 expect(!serverAfterVault.includes("app.get('/api/license/public-key'"), 'vault routes removed from server.ts');
 expect(serverAfterVault.includes('registerVaultRoutes(app,'), 'server registers vault module');
 expect(serverAfterVault.includes('const signingKeyResolver = new SigningKeyResolver'), 'signing resolver wiring stays in server.ts');
-expect(readFileSync(join(process.cwd(), 'server/frontendServing.ts'), 'utf8').includes('injectPublicKeyIntoHtml(transformed)'), 'SPA public-key injection intact in frontend module');
+// SECURITY (audit E-01): frontendServing passes { includeHardwareToken } based on LAN/loopback check.
+expect(readFileSync(join(process.cwd(), 'server/frontendServing.ts'), 'utf8').includes('injectPublicKeyIntoHtml(transformed'), 'SPA public-key injection intact in frontend module');
 
 // --- step 28: frontend serving module (verbatim guard block + registration shape) ---
 const feSrc = readFileSync(join(process.cwd(), 'server/frontendServing.ts'), 'utf8');

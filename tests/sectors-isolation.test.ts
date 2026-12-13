@@ -170,8 +170,48 @@ test('unknown activity falls back to restaurant_cafe (never to a random sector)'
   assertEqual(getSectorManifest(undefined).id, 'restaurant_cafe', 'empty fallback');
 });
 
-// --- Known-debt pin: fails if the leak grows OR is fixed without a doc update ---
-test('KNOWN DEBT: all 13 seeds and 13 workspaces are still in the single build graph', () => {
+test('vite.config.ts enforces build-time Rollup isolation and HTML identity for all 13 sectors', () => {
+  const viteSrc = read('vite.config.ts');
+  assertEqual(
+    viteSrc.includes('function hesbaSectorBuildIsolationPlugin('),
+    true,
+    'vite.config.ts must define hesbaSectorBuildIsolationPlugin'
+  );
+  assertEqual(
+    viteSrc.includes('transformIndexHtml(html, ctx)'),
+    true,
+    'vite.config.ts must rewrite index.html title/meta per pinned sector'
+  );
+  const exportsBlock = viteSrc.slice(
+    viteSrc.indexOf('const SECTOR_ISOLATION_EXPORTS'),
+    viteSrc.indexOf('function resolvePinnedSectorId')
+  );
+  for (const id of EXPECTED_SECTORS) {
+    assertEqual(
+      new RegExp(`\\n\\s{2}${id}: \\{`).test(exportsBlock),
+      true,
+      `${id}: missing SECTOR_ISOLATION_EXPORTS entry`
+    );
+  }
+});
+
+test('setup and onboarding UI pickers restrict sectors via getActiveSectorsCatalog', () => {
+  for (const rel of [
+    'src/components/DeviceSetupWizardModal.tsx',
+    'src/components/CloudAndBackupModal.tsx',
+    'src/components/MenuPhotoImportModal.tsx',
+  ]) {
+    const src = read(rel);
+    assertEqual(
+      src.includes('getActiveSectorsCatalog'),
+      true,
+      `${rel}: must use getActiveSectorsCatalog()`
+    );
+  }
+});
+
+// --- Source-graph pin: tracks static imports in dev graph (stripped by Vite plugin on pinned builds) ---
+test('source graph tracks all 13 seeds and 13 workspaces (isolated at build time by vite.config.ts)', () => {
   const initialDataSrc = read(INITIAL_DATA);
   const seedImports = [
     ...initialDataSrc.matchAll(/from '\.\.\/sectors\/([a-z_]+)\/seedData'/g),
@@ -194,12 +234,8 @@ test('KNOWN DEBT: all 13 seeds and 13 workspaces are still in the single build g
   );
   assertEqual(new Set(workspaceImports).size, 13, 'workspace imports must cover the 13 sectors');
 
-  // initialData is imported by App, so every seed above ships in every build.
   const appSrc = read('src/App.tsx');
   assertEqual(/from '\.\/data\/initialData'/.test(appSrc), true, 'App must import initialData');
-  console.log(
-    '  note: build-time DATA isolation is NOT achieved yet — 13/13 seeds ship in every bundle.'
-  );
 });
 
 function readdirRecursive(dir: string): string[] {

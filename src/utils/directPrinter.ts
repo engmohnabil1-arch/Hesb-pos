@@ -76,16 +76,30 @@ export function getLocalBridgeAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   const token = getOrCreateLocalBridgeToken();
   if (token) headers[BRIDGE_AUTH_HEADER] = token;
-  // SECURITY (audit C-01): the server no longer accepts a bridge token by SHAPE alone — it must
-  // be a secret the server itself issued. Served pages carry the per-boot hardware token, which
-  // this header presents to /api/einvoice/* and /api/menu/parse-images. The locally minted
-  // bridge token above still authenticates the separate local print bridge on port 19100.
+  // SECURITY (audit E-01): __HESBA_HW_TOKEN__ is injected only for local/LAN HTML requests and
+  // authorizes /api/hardware/* LAN endpoints and the local print bridge on port 19100.
   const hwToken =
     typeof window === 'undefined'
       ? undefined
       : (window as unknown as { __HESBA_HW_TOKEN__?: string }).__HESBA_HW_TOKEN__;
   if (typeof hwToken === 'string' && hwToken.trim()) {
     headers['X-Hesba-HW-Token'] = hwToken.trim();
+  }
+  return headers;
+}
+
+// SECURITY (audit E-01): cloud-backed endpoints (/api/einvoice/*, /api/menu/parse-images) accept
+// owner Bearer tokens, active store-sync sessions, or server-configured HESBA_BRIDGE_TOKEN —
+// never relying on the HTML hardware token.
+export async function getCloudApiAuthHeaders(): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  const bridgeToken = getOrCreateLocalBridgeToken();
+  if (bridgeToken) headers[BRIDGE_AUTH_HEADER] = bridgeToken;
+  try {
+    const { getPrivilegedApiAuthHeaders } = await import('./webStoreSync');
+    Object.assign(headers, await getPrivilegedApiAuthHeaders());
+  } catch {
+    // Graceful no-op outside browser environments
   }
   return headers;
 }

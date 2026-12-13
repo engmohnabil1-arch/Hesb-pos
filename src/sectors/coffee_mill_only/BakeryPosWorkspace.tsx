@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Flame, Package, Percent, Scale } from 'lucide-react';
-import type { Currency, Dialect, Product, UserRole } from '../../types';
+import type { Currency, Dialect, Product, QuickItemInput, UserRole } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
 import {
   ProductTileGrid,
@@ -30,14 +30,7 @@ export interface BakeryPosWorkspaceProps {
   salonGenderMode: 'men_barber' | 'women_salon';
   userRole: UserRole;
   canViewProfits: boolean;
-  onAddQuickItemToCart: (params: {
-    nameAr: string;
-    price: number;
-    unit?: string;
-    notes?: string;
-    customerName?: string;
-    customerPhone?: string;
-  }) => void;
+  onAddQuickItemToCart: (params: QuickItemInput) => void;
   onApplyBakeryHappyHourDiscount: (discPct: number) => void;
 }
 
