@@ -4,6 +4,8 @@
  *
  * Run with: bun run test
  */
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { createSuite } from './support';
 import {
   aggregateOrderQuantities,
@@ -17,7 +19,11 @@ import {
   setAbsoluteProductStock,
   validateOrderStockAvailability,
 } from '../src/services/inventoryService';
-import type { BOMRecipe, CartItem, Product } from '../src/types';
+import {
+  getMenuCsvSamples,
+  parseProductsFromCsv,
+} from '../src/utils/dataImportExport';
+import type { BOMRecipe, BusinessActivityMode, CartItem, Product } from '../src/types';
 
 const suite = createSuite('inventory core');
 const { test, assertEqual, assertMoney } = suite;
@@ -368,6 +374,96 @@ test('bomComponents deducts and restores multiplied component stock without alte
   assertEqual(refund.ok, true, 'refund bom ok');
   assertMoney(stockOf(refund.nextProducts, 'bom-pist') ?? -1, 5, 'restored to 5');
   assertMoney(stockOf(refund.nextProducts, 'bom-basb') ?? -1, 4, 'restored to 4');
+});
+
+// ---------------------------------------------------------------------------
+// Regression guards: no fake 999 stock / guessed costs in imports & templates
+// ---------------------------------------------------------------------------
+
+test('getMenuCsvSamples has no fake 999 stock and marks service rows as trackStock=false', () => {
+  const modes: BusinessActivityMode[] = [
+    'restaurant_cafe',
+    'cafe_only',
+    'coffee_mill_only',
+    'supermarket',
+    'retail_fashion',
+    'electrical_hardware',
+    'bookstore_stationary',
+    'gym_fitness',
+    'produce_market',
+    'beauty_salon',
+    'perfumery',
+    'patisserie_sweets',
+    'general_commercial',
+  ];
+
+  for (const mode of modes) {
+    const samples = getMenuCsvSamples(mode);
+    assertEqual(samples.length > 0, true, `${mode} returns non-empty samples`);
+    for (const row of samples) {
+      assertEqual(row.stock === 999, false, `${mode}/${row.id} must never use fake stock 999`);
+      if (row.category === 'services') {
+        assertEqual(row.trackStock, false, `${mode}/${row.id} service uses trackStock=false`);
+        assertMoney(row.stock, 0, `${mode}/${row.id} service stock stays 0`);
+        assertMoney(row.lowStockThreshold ?? 0, 0, `${mode}/${row.id} service threshold stays 0`);
+      }
+    }
+  }
+
+  const salonSamples = getMenuCsvSamples('beauty_salon');
+  assertEqual(salonSamples.every((s) => s.trackStock === false && s.category === 'services'), true, 'salon samples are non-tracked services');
+
+  const gymSamples = getMenuCsvSamples('gym_fitness');
+  const membership = gymSamples.find((s) => s.id === 'gym_sample_1');
+  const protein = gymSamples.find((s) => s.id === 'gym_sample_2');
+  assertEqual(membership?.trackStock, false, 'gym membership is non-tracked');
+  assertEqual(protein?.trackStock !== false, true, 'gym retail scoop stays tracked');
+  assertEqual((protein?.stock ?? 0) > 0, true, 'gym retail scoop has positive stock');
+});
+
+test('parseProductsFromCsv respects services category, TrackStock column, and 10-col legacy CSV', () => {
+  const csv = [
+    'ID,الكود (SKU),الاسم (Name),القسم (Category),السعر (Price),التكلفة (Cost),الرصيد (Stock),الوحدة (Unit),الباركود (Barcode),حد النواقص (LowStock),تتبع المخزون (TrackStock)',
+    'svc-1,SVC-01,حلاقة وتدريج,services,150,0,999,خدمة,6220001,10,true',
+    'svc-2,SVC-02,اشتراك شهري,espresso_drinks,500,0,50,عضوية,6220002,5,لا',
+    'ret-1,RET-01,زجاجة مياه,cold_signature,15,8,40,زجاجة,6220003,6',
+  ].join('\n');
+
+  const parsed = parseProductsFromCsv(csv, []);
+  assertEqual(parsed.addedCount, 3, '3 rows imported');
+
+  const svc1 = parsed.importedProducts.find((p) => p.id === 'svc-1');
+  assertEqual(svc1?.category, 'services', 'svc-1 category');
+  // Explicit 11th col "true" overrides category default; svc-2 uses TrackStock="لا"
+  const svc2 = parsed.importedProducts.find((p) => p.id === 'svc-2');
+  assertEqual(svc2?.trackStock, false, 'svc-2 TrackStock=لا disables tracking');
+  assertMoney(svc2?.stock ?? -1, 0, 'svc-2 non-tracked stock clamped to 0');
+  assertMoney(svc2?.lowStockThreshold ?? -1, 0, 'svc-2 threshold clamped to 0');
+
+  // Legacy 10-col service category row without 11th column
+  const csvLegacyService = [
+    'ID,SKU,Name,Category,Price,Cost,Stock,Unit,Barcode,LowStock',
+    'svc-leg,SVC-03,استشارة صيانة,services,200,0,999,خدمة,6220004,10',
+  ].join('\n');
+  const parsedLegacy = parseProductsFromCsv(csvLegacyService, []);
+  const svcLegacy = parsedLegacy.importedProducts.find((p) => p.id === 'svc-leg');
+  assertEqual(svcLegacy?.trackStock, false, 'legacy 10-col services row disables trackStock');
+  assertMoney(svcLegacy?.stock ?? -1, 0, 'legacy 10-col services row clamps stock to 0');
+
+  const ret1 = parsed.importedProducts.find((p) => p.id === 'ret-1');
+  assertEqual(ret1?.trackStock !== false, true, '10-col stocked row remains tracked');
+  assertMoney(ret1?.stock ?? 0, 40, 'ret-1 stock preserved');
+});
+
+test('AggregatorImportModal source does not contain fake stock 999 or guessed cost fallbacks', () => {
+  const modalSource = readFileSync(
+    resolve(process.cwd(), 'src/components/AggregatorImportModal.tsx'),
+    'utf8'
+  );
+  assertEqual(/stock\s*:\s*999/.test(modalSource), false, 'no stock: 999 in AggregatorImportModal');
+  assertEqual(/cost\s*:\s*25\b/.test(modalSource), false, 'no hardcoded cost: 25 fallback');
+  assertEqual(/price\s*:\s*50\b/.test(modalSource), false, 'no hardcoded price: 50 fallback');
+  assertEqual(modalSource.includes('handleAddUnmatchedAsServiceLine'), true, 'explicit service-line path present');
 });
 
 suite.run();

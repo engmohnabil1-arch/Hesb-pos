@@ -7,10 +7,13 @@ export function registerAgentMailRoutes(
   app: Express,
   opts: {
     requireVerifiedOwner: (req: Request, res: Response, next: NextFunction) => unknown;
+    requireBootstrapOwner?: (req: Request, res: Response, next: NextFunction) => unknown;
     rateLimitAgentMailSend: (req: Request, res: Response, next: NextFunction) => void;
   }
 ) {
   const { requireVerifiedOwner, rateLimitAgentMailSend } = opts;
+  // SECURITY (audit F): Outbound email sending requires bootstrap owner; inbox GET is read-only.
+  const requireBootstrapOwner = opts.requireBootstrapOwner || requireVerifiedOwner;
 
   app.get('/api/agentmail/health', (_req: Request, res: Response) => {
     res.json({
@@ -43,7 +46,7 @@ export function registerAgentMailRoutes(
     }
   });
 
-  app.post('/api/agentmail/send', requireVerifiedOwner, rateLimitAgentMailSend, async (req: Request, res: Response) => {
+  app.post('/api/agentmail/send', requireBootstrapOwner, rateLimitAgentMailSend, async (req: Request, res: Response) => {
     if (!isAgentMailConfigured()) {
       res.status(503).json({
         ok: false,

@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
-import { Layers, ShieldCheck, Store } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Calculator, Layers, ShieldCheck, Store } from 'lucide-react';
 import type { Currency, Dialect, Product, QuickItemInput } from '../../types';
+import { formatCurrency } from '../../utils/formatters';
+import { multiplyMoney } from '../../utils/money';
 import {
   ProductTileGrid,
   type ProductTileGridCategory,
 } from '../../components/pos/screens/ProductTileGrid';
 import { GeneralCommercialPanel } from '../../components/GeneralCommercialPanel';
+import { TouchNumpad } from '../../components/pos/TouchNumpad';
 
 export interface GeneralCommercialPosWorkspaceProps {
   products: Product[];
@@ -28,7 +31,7 @@ export interface GeneralCommercialPosWorkspaceProps {
 }
 
 type PriceTier = 'retail' | 'semi_wholesale' | 'wholesale';
-type GeneralTab = 'tiered_catalog' | 'warranty_quick';
+type GeneralTab = 'tiered_catalog' | 'bulk_qty' | 'warranty_quick';
 
 export const GeneralCommercialPosWorkspace: React.FC<GeneralCommercialPosWorkspaceProps> = ({
   products,
@@ -47,6 +50,16 @@ export const GeneralCommercialPosWorkspace: React.FC<GeneralCommercialPosWorkspa
   const [activeTab, setActiveTab] = useState<GeneralTab>('tiered_catalog');
   const [priceTier, setPriceTier] = useState<PriceTier>('retail');
   const [warrantyMonths, setWarrantyMonths] = useState<number>(12);
+  const [selectedBulkId, setSelectedBulkId] = useState<string>(
+    () => products[0]?.id || ''
+  );
+  const [bulkQtyInput, setBulkQtyInput] = useState<string>('12');
+
+  const bulkProduct = useMemo(
+    () => products.find((p) => p.id === selectedBulkId) || products[0] || null,
+    [products, selectedBulkId]
+  );
+  const bulkQtyNum = Math.max(0.01, Number.parseFloat(bulkQtyInput) || 0);
 
   const resolveTierPrice = (prod: Product, tier: PriceTier): number => {
     if (tier === 'wholesale') {
@@ -96,6 +109,14 @@ export const GeneralCommercialPosWorkspace: React.FC<GeneralCommercialPosWorkspa
           >
             <Store className="h-4 w-4 shrink-0" />
             <span>البيع القطاعي / نص الجملة / الجملة</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('bulk_qty')}
+            className={tabBtnClass('bulk_qty')}
+          >
+            <Calculator className="h-4 w-4 shrink-0" />
+            <span>كمية جملة سريعة باللمس</span>
           </button>
           <button
             type="button"
@@ -162,6 +183,93 @@ export const GeneralCommercialPosWorkspace: React.FC<GeneralCommercialPosWorkspa
             onActivateProduct={handleProductTap}
             isOutOfStock={isOutOfStock}
           />
+        </div>
+      )}
+
+      {activeTab === 'bulk_qty' && (
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pe-1">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div className="lg:col-span-7 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
+                  1. اختر الصنف لإدخال كمية التوريد / الجملة:
+                </h3>
+                <span className="text-[11px] font-bold text-[var(--md-sys-color-primary)]">
+                  {priceTier === 'wholesale'
+                    ? 'فئة: جملة'
+                    : priceTier === 'semi_wholesale'
+                    ? 'فئة: نص جملة'
+                    : 'فئة: قطاعي'}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {products.map((prod) => {
+                  const selected = bulkProduct?.id === prod.id;
+                  const unitPrice = resolveTierPrice(prod, priceTier);
+                  return (
+                    <button
+                      key={prod.id}
+                      type="button"
+                      onClick={() => setSelectedBulkId(prod.id)}
+                      className={`pos-touch-target rounded-xl border p-3 text-right cursor-pointer transition-colors ${
+                        selected
+                          ? 'bg-[var(--md-sys-color-primary-container)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary-container)]'
+                          : 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
+                      }`}
+                    >
+                      <div className="text-xs font-extrabold line-clamp-2">{prod.nameAr}</div>
+                      <div className="mt-1 flex items-center justify-between text-[11px] font-bold opacity-85 font-mono tabular-nums">
+                        <span>{prod.trackStock === false ? 'خدمة' : `متاح: ${prod.stock}`}</span>
+                        <span>{formatCurrency(unitPrice, currency, dialect)}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5">
+              <TouchNumpad
+                title="2. أدخل الكمية المطلوبة"
+                unitLabel={bulkProduct?.unit || 'قطعة / وحدة'}
+                allowDecimal
+                value={bulkQtyInput}
+                onChange={setBulkQtyInput}
+                presets={[
+                  { label: '1', value: '1' },
+                  { label: '6', value: '6' },
+                  { label: '12 (دستة)', value: '12' },
+                  { label: '24 (كرتونة)', value: '24' },
+                  { label: '50', value: '50' },
+                ]}
+                onConfirm={() => {
+                  if (!bulkProduct || bulkQtyNum <= 0 || isOutOfStock(bulkProduct)) return;
+                  const unitPrice = resolveTierPrice(bulkProduct, priceTier);
+                  const tierLabel =
+                    priceTier === 'wholesale'
+                      ? 'سعر جملة'
+                      : priceTier === 'semi_wholesale'
+                      ? 'نص جملة'
+                      : null;
+                  const warrantyLabel = warrantyMonths > 0 ? `ضمان ${warrantyMonths} شهر` : null;
+                  const notes = [tierLabel, warrantyLabel].filter(Boolean).join(' · ');
+                  onAddProductWithOptions(bulkProduct, bulkQtyNum, {
+                    appliedUnitPrice: priceTier === 'retail' ? undefined : unitPrice,
+                    notes: notes || undefined,
+                  });
+                }}
+                confirmLabel={
+                  bulkProduct
+                    ? `إضافة ×${bulkQtyNum} (${formatCurrency(
+                        multiplyMoney(resolveTierPrice(bulkProduct, priceTier), bulkQtyNum),
+                        currency,
+                        dialect
+                      )})`
+                    : 'إضافة للفاتورة'
+                }
+              />
+            </div>
+          </div>
         </div>
       )}
 

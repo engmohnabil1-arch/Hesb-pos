@@ -29,11 +29,13 @@ import {
   pairWebSerialPrinter,
   checkLocalBridgeAlive,
   hasActiveDirectHardware,
+  getDirectPrinterStatus,
   shouldIncludeKitchenSlip,
   resolveOrderIsoTimestamp,
   sendToNetworkIpPrinter,
   buildTestPageEscPosRasterBytes,
 } from '../utils/directPrinter';
+import { isAndroidApp } from '../utils/platformBridge';
 import { multiplyMoney, roundQuantity } from '../utils/money';
 import { AppLogo } from './AppLogo';
 import { StatusIndicator } from './ui/SaasPrimitives';
@@ -86,9 +88,10 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     );
   });
 
-  const [bridgeStatus, setBridgeStatus] = useState<{ online: boolean; printer?: string }>({
+  const [bridgeStatus, setBridgeStatus] = useState<{ online: boolean; printer?: string }>(() => ({
     online: hasActiveDirectHardware(),
-  });
+    printer: getDirectPrinterStatus().connected ? getDirectPrinterStatus().deviceName : undefined,
+  }));
   const [separateBrowserSlips, setSeparateBrowserSlips] = useState<boolean>(
     () => initialCfg.separateBrowserSlips
   );
@@ -287,11 +290,38 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
     runCleanIframePrint();
   };
 
-  const handleAndroidRawBtPrint = () => {
+  const handleAndroidRawBtPrint = async () => {
     try {
       navigator.vibrate?.(20);
     } catch {}
-    printViaAndroidRawBT(order, effectiveSettings, currency, isDualPrinterActive, 'both');
+    if (isAndroidApp()) {
+      const cfg = getSavedPrinterConfig();
+      if ((cfg.mode === 'bluetooth' && cfg.btAddress) || (cfg.mode === 'network_ip' && cfg.ip)) {
+        const directRes = await printOrderDirectEscPos(
+          order,
+          effectiveSettings,
+          currency,
+          false,
+          isDualPrinterActive,
+          'both'
+        );
+        if (directRes.handledDirectly) {
+          setPendingKitchenHtml(null);
+          setSharedFeedback(directRes.message);
+          setTimeout(() => setSharedFeedback(''), 3500);
+          return;
+        }
+      }
+    }
+    const rawBtRes = printViaAndroidRawBT(
+      order,
+      effectiveSettings,
+      currency,
+      isDualPrinterActive,
+      'both'
+    );
+    setSharedFeedback(rawBtRes.message);
+    setTimeout(() => setSharedFeedback(''), 3500);
   };
 
   const buildWhatsappReceiptText = () => {
@@ -637,6 +667,17 @@ export const ThermalReceiptModal: React.FC<ThermalReceiptModalProps> = ({
                     const testBytes = buildTestPageEscPosRasterBytes(`${quickPrinterIp}:${portNum}`, activePaperWidth, true, true);
                     const res = await sendToNetworkIpPrinter(quickPrinterIp.trim(), portNum, testBytes);
                     if (res.ok) {
+                      try {
+                        localStorage.setItem('hisba_printer_verified_ok', 'true');
+                        localStorage.setItem(
+                          'hisba_bt_printer_name',
+                          res.printerName || `طابعة شبكة (${res.discoveredIp || quickPrinterIp}:${portNum})`
+                        );
+                      } catch {}
+                      setBridgeStatus({
+                        online: true,
+                        printer: res.printerName || `${res.discoveredIp || quickPrinterIp}:${portNum}`,
+                      });
                       setSharedFeedback(`تم الاتصال وطباعة صفحة اختبار على (${res.discoveredIp || quickPrinterIp}:${portNum}) بنجاح.`);
                     } else {
                       setSharedFeedback(`تعذر الوصول لطابعة الشبكة (${quickPrinterIp}:${portNum}) — جاري فتح نافذة طباعة النظام.`);

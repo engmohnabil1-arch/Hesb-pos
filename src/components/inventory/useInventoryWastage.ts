@@ -7,19 +7,22 @@ import type { BusinessActivityMode, Product, UserRole } from '../../types';
 import type { SalonGenderMode } from '../../types';
 import { readSectorScopedHubState, writeSectorScopedHubState } from '../../utils/sectorHubSync';
 import { isDemoTransactionsClearedFor, isResetInProgress } from '../../services/resetService';
-import { multiplyMoney, subtractMoney } from '../../utils/money';
+import { multiplyMoney } from '../../utils/money';
+import { getAvailableStockForBranch } from '../../services/inventoryService';
 
 export interface UseInventoryWastageDeps {
   products: Product[];
   businessType: BusinessActivityMode;
   salonGenderMode: SalonGenderMode | string | undefined;
+  activeBranchId?: string;
   onUpdateProductStock: (productId: string, newStock: number) => boolean | void;
+  onRecordWasteStock?: (product: Product, quantity: number) => void;
   onRecordAuditLog: (...args: any[]) => void;
   userRole: UserRole;
 }
 
 export function useInventoryWastage(deps: UseInventoryWastageDeps) {
-  const { products, businessType, salonGenderMode, onUpdateProductStock, onRecordAuditLog, userRole } = deps;
+  const { products, businessType, salonGenderMode, activeBranchId, onUpdateProductStock, onRecordWasteStock, onRecordAuditLog, userRole } = deps;
 
   // Daily Wastage & Spoilage Log State (إذن الهالك والتالف اليومي)
   const [wasteProductId, setWasteProductId] = useState<string>(products[0]?.id || '');
@@ -96,9 +99,20 @@ export function useInventoryWastage(deps: UseInventoryWastageDeps) {
     const targetProd = products.find((p) => p.id === wasteProductId) || products[0];
     if (!targetProd || wasteQty <= 0) return;
 
-    const newStock = Math.max(0, subtractMoney(targetProd.stock, wasteQty));
-    const stockUpdated = onUpdateProductStock(targetProd.id, newStock);
-    if (stockUpdated === false) return;
+    // ACCOUNTING (audit H-02): waste must be measured and deducted on the same branch slot,
+    // exactly like a sale — never from the company-level `product.stock` figure (which can be
+    // another branch's last-traded number). Prefer the shared waste path (deductProductStock
+    // with FEFO batches); fall back to a branch-scoped absolute set for older hosts that do
+    // not inject it. The audit entry is classified as waste so Reports counts it (ReportsView
+    // filters on actionType 'waste_item' / isWaste), not as a stocktake adjustment.
+    const availableInBranch = getAvailableStockForBranch(targetProd, activeBranchId);
+    if (onRecordWasteStock) {
+      onRecordWasteStock(targetProd, wasteQty);
+    } else {
+      const newStock = Math.max(0, availableInBranch - wasteQty);
+      const stockUpdated = onUpdateProductStock(targetProd.id, newStock);
+      if (stockUpdated === false) return;
+    }
 
     const lossAmount = multiplyMoney(wasteQty, targetProd.cost);
     const entry = {
@@ -131,13 +145,15 @@ export function useInventoryWastage(deps: UseInventoryWastageDeps) {
     }
     if (onRecordAuditLog) {
       onRecordAuditLog({
-        actionType: 'stocktake_adjustment',
+        // ACCOUNTING (audit H-02): classified as waste (was 'stocktake_adjustment' with
+        // isWaste:false, so Reports' waste filter never counted this path).
+        actionType: 'waste_item',
         title: `إذن إعدام هالك وتالف (${entry.voucherNo}) — ${targetProd.nameEg}`,
         description: `خصم ${wasteQty} ${targetProd.unit} (${wasteReason})`,
         cashierName: wasteReportedBy || 'مسؤول المخزن',
         approvedBy: userRole === 'admin' ? 'المالك' : 'مدير الفرع',
         amountImpact: lossAmount,
-        isWaste: false,
+        isWaste: true,
       });
     }
 

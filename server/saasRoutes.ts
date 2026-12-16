@@ -14,19 +14,25 @@ import type { SaasOrderRecord, SaasPlanDef, SaasPortalStore } from './saasPlans.
 import { normalizeIssueActivityCode } from './licenseTokenHelpers.ts';
 import { sha256Hex } from './storeSyncRooms.ts';
 import { signLicenseTokenWithOwnerKey as signLicenseToken } from './licenseSigner.ts';
+import { DEFAULT_HESBA_PUBLIC_KEY_HEX } from './signingKeyResolver.ts';
 import type { OwnerPrivateKeyPayload, SigningKeyStatus } from './signingKeyResolver.ts';
 import { verifyOwnerFirebaseIdToken } from './ownerAuth.ts';
 import type { VerifiedOwnerUser } from './ownerAuth.ts';
+import { verifyLicenseTokenForDevice } from './saasDeviceStatus.ts';
 
 export interface SaasRoutesDeps {
   resolveOwnerPrivateKeyPayload: () => OwnerPrivateKeyPayload | null;
   getSigningKeyStatus: () => SigningKeyStatus;
   requireVerifiedOwner: (req: Request, res: Response, next: NextFunction) => void;
+  requireBootstrapOwner?: (req: Request, res: Response, next: NextFunction) => void;
   syncDir: string;
 }
 
 export function registerSaasRoutes(app: Express, deps: SaasRoutesDeps) {
   const { resolveOwnerPrivateKeyPayload, getSigningKeyStatus, requireVerifiedOwner } = deps;
+  // SECURITY (audit F): SaaS payment approvals, device suspend/reactivate, and renewals require
+  // a bootstrap owner account; read-only HESBA_OWNER_EMAILS accounts only read /overview.
+  const requireBootstrapOwner = deps.requireBootstrapOwner || requireVerifiedOwner;
   const HESBA_SYNC_DIR = deps.syncDir;
 
 const SAAS_STORE_PATH = path.join(HESBA_SYNC_DIR, '_saas_portal.json');
@@ -533,6 +539,23 @@ app.get('/api/saas/device-status', async (req: Request, res: Response) => {
     });
   }
   if (!authorizedForSignedToken) {
+    // SECURITY (audit H): an offline .hesbalic client has no claimToken, so let it prove possession
+    // of a genuinely signed Ed25519 HSB2 token matching `serial` via `x-hesba-license-key`.
+    // Random guessed serials still get `{ found: false, authenticated: false }` with zero oracle leak.
+    const presentedLicenseKey = String(req.get('x-hesba-license-key') || '').trim();
+    if (presentedLicenseKey) {
+      const keyStatus = getSigningKeyStatus();
+      if (
+        verifyLicenseTokenForDevice(presentedLicenseKey, serial, [
+          keyStatus.publicKeyHex,
+          DEFAULT_HESBA_PUBLIC_KEY_HEX,
+        ])
+      ) {
+        authorizedForSignedToken = true;
+      }
+    }
+  }
+  if (!authorizedForSignedToken) {
     const authHeader = String(req.headers.authorization || '');
     const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
     if (bearerMatch?.[1]) {
@@ -563,6 +586,7 @@ app.get('/api/saas/device-status', async (req: Request, res: Response) => {
   res.json({
     ok: true,
     found: true,
+    authenticated: true,
     deviceSerial: dev.deviceSerial,
     status: dev.status,
     revoked: dev.revoked,
@@ -590,7 +614,7 @@ app.get('/api/saas/admin/overview', requireVerifiedOwner, (_req: Request, res: R
   });
 });
 
-app.post('/api/saas/admin/approve-payment', requireVerifiedOwner, (req: Request, res: Response) => {
+app.post('/api/saas/admin/approve-payment', requireBootstrapOwner, (req: Request, res: Response) => {
   const orderId = String(req.body?.orderId || '').trim();
   const store = readSaasStore();
   const idx = store.orders.findIndex((o) => o.id === orderId);
@@ -635,7 +659,7 @@ app.post('/api/saas/admin/approve-payment', requireVerifiedOwner, (req: Request,
   res.json({ ok: true, order, device: store.devices[order.deviceSerial] });
 });
 
-app.post('/api/saas/admin/device-status', requireVerifiedOwner, (req: Request, res: Response) => {
+app.post('/api/saas/admin/device-status', requireBootstrapOwner, (req: Request, res: Response) => {
   const serial = String(req.body?.deviceSerial || '').trim().toUpperCase();
   const action = String(req.body?.action || '').trim();
   const store = readSaasStore();
@@ -659,7 +683,7 @@ app.post('/api/saas/admin/device-status', requireVerifiedOwner, (req: Request, r
   res.json({ ok: true, device: dev });
 });
 
-app.post('/api/saas/admin/renew-device', requireVerifiedOwner, (req: Request, res: Response) => {
+app.post('/api/saas/admin/renew-device', requireBootstrapOwner, (req: Request, res: Response) => {
   const serial = String(req.body?.deviceSerial || '').trim().toUpperCase();
   const planId = String(req.body?.planId || 'annual_365') as SaasPlanDef['id'];
   const activityCode = req.body?.activityCode;
@@ -692,6 +716,7 @@ app.post('/api/saas/admin/renew-device', requireVerifiedOwner, (req: Request, re
     revoked: false,
     expiresAtIso: signed.expiresAtIso ?? null,
     signedToken: signed.token,
+    claimTokenHashes: existing?.claimTokenHashes,
     updatedAtIso: new Date().toISOString(),
   };
   writeSaasStoreAtomic(store);

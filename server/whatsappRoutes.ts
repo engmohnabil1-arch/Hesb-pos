@@ -7,8 +7,11 @@ import { WhatsappQueueStore, normalizeE164, isValidE164, whatsappProviderConfigu
 export function registerWhatsappRoutes(app: Express, opts: {
   syncDir: string;
   requireVerifiedOwner: (req: Request, res: Response, next: NextFunction) => unknown;
+  requireBootstrapOwner?: (req: Request, res: Response, next: NextFunction) => unknown;
 }) {
   const { requireVerifiedOwner } = opts;
+  // SECURITY (audit F): Outbound WhatsApp sending requires bootstrap owner; queue GET is read-only.
+  const requireBootstrapOwner = opts.requireBootstrapOwner || requireVerifiedOwner;
   const whatsappQueue = new WhatsappQueueStore(opts.syncDir);
   const rateLimitWhatsappSend = createSlidingWindowRateLimiter({
     windowMs: 60 * 60 * 1000,
@@ -30,7 +33,7 @@ export function registerWhatsappRoutes(app: Express, opts: {
     res.json({ ok: true, messages: whatsappQueue.list(Number.isFinite(limit) ? limit : 100) });
   });
 
-  app.post('/api/whatsapp/send', requireVerifiedOwner, rateLimitWhatsappSend, async (req: Request, res: Response) => {
+  app.post('/api/whatsapp/send', requireBootstrapOwner, rateLimitWhatsappSend, async (req: Request, res: Response) => {
     const to = normalizeE164(String(req.body?.to || ''));
     const body = String(req.body?.body || req.body?.message || '').trim();
     const templateName = String(req.body?.templateName || '').trim().slice(0, 80) || undefined;

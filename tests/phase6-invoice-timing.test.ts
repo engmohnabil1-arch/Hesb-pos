@@ -1,9 +1,11 @@
-// Phase 6 measurement: invoice issuance latency for the patisserie sector
-// before/after the "Daftar Tager" theme. A CSS-variable theme cannot change
-// JS computation; this measures the actual invoice pipeline we own in code
-// (invoiceService number/totals helpers + LEDGER posting for a cake invoice)
-// over many iterations, and asserts the p95 stays inside a cashier budget
-// (< 50ms — imperceptible at the till). Numbers are printed, not assumed.
+// Phase 6 measurement: invoice issuance latency for the patisserie sector.
+// A CSS-variable theme cannot change JS computation; this measures the actual
+// invoice pipeline we own in code (invoiceService number/totals helpers +
+// LEDGER posting for a cake invoice) over many iterations, and asserts the
+// per-build stays inside a cashier budget (< 50ms — imperceptible at the till).
+// Numbers are printed, not assumed. The theme assertion below tracks the
+// current unified electric-cyan identity (#0082DF light / #22D3EE dark),
+// which superseded the earlier "Daftar Tager" palette.
 import { readFileSync } from 'node:fs';
 
 const failures: string[] = [];
@@ -96,7 +98,13 @@ check('patisserie light block found', lightStart > 0);
 check('patisserie dark block found', darkStart > lightStart);
 const lightBlock = css.slice(lightStart, darkStart);
 check('light block is variables only (no layout rules)', !/transition|animation|filter/.test(lightBlock));
-check('daftar tager hexes in light block', lightBlock.toUpperCase().includes('#F6EFE3') && lightBlock.toUpperCase().includes('#B46A2B'));
+// Unified electric-cyan identity (HESBA v2): all 13 sectors share #0082DF (light) /
+// #22D3EE (dark). The old per-sector "Daftar Tager" hexes (#F6EFE3/#B46A2B) were retired.
+check(
+  'unified cyan hexes in light block',
+  lightBlock.toUpperCase().includes('#0082DF') && lightBlock.toUpperCase().includes('#22D3EE')
+);
+check('old daftar tager hexes retired from patisserie light block', !lightBlock.toUpperCase().includes('#F6EFE3') && !lightBlock.toUpperCase().includes('#B46A2B'));
 
 if (failures.length) {
   console.error('phase6 invoice timing: FAIL\n' + failures.join('\n'));

@@ -28,6 +28,7 @@ import { getActiveStoreCloudCode } from '../utils/firebaseSync';
 import { validateOrderStockAvailability } from '../services/inventoryService';
 import { buildCompletedInvoice } from '../services/invoiceService';
 import { encryptPinForStorage, setRolePinHash } from '../utils/securityEngine';
+import { executeDemoDataReset as executeSharedDemoDataReset } from '../services/resetService';
 
 export interface AppModalsProps {
   receiptOrder: Order | null;
@@ -164,7 +165,10 @@ export function AppModals(props: AppModalsProps) {
   const setCustomStoreNameForActivity = (_m: string, _n: string) => {};
   const setReceiptSettings = (_fn: (prev: ReceiptSettings) => ReceiptSettings) => {};
   const setAdminPin = (_p: string) => { props.onFactoryReset({ businessType: props.systemSetup.businessType || 'restaurant_cafe', storeName: props.receiptSettings.cafeName, taxNumber: props.receiptSettings.taxNumber, commercialRecord: props.receiptSettings.commercialRecord, newAdminPin: _p, resetScope: 'clear_transactions_keep_menu' }); };
-  const executeDemoDataReset = (_cfg: unknown) => {};
+  // SECURITY (audit D-004): this used to be an empty no-op, so factory-reset from this modal
+  // updated setup/PIN but silently never wiped demo transactions. Delegate to the shared
+  // `executeDemoDataReset` in resetService (same implementation App.tsx uses) instead.
+  const executeDemoDataReset = (cfg: unknown) => executeSharedDemoDataReset(cfg as Parameters<typeof executeSharedDemoDataReset>[0]);
   const pushDeviceStateToLocalBridge = (_f: boolean) => {};
 
   return (
@@ -426,10 +430,15 @@ export function AppModals(props: AppModalsProps) {
         currency={currency}
         dialect={dialect}
         onSubmitCustomerQrOrder={(qrOrder) => {
+          // INVENTORY (audit H-01/H-04): this second QR settlement path repeated the main one but
+          // dropped the branch on both the availability check and the invoice, so a QR order could
+          // be approved against company-wide stock and filed under "no branch". It now reads and
+          // writes the active branch exactly like App.tsx does.
           const precheck = validateOrderStockAvailability({
             products,
             recipes,
             items: qrOrder.items,
+            branchId: activeBranch.id,
           });
           if (!precheck.ok) {
             return { ok: false, errorMessage: precheck.errorMessage };
@@ -438,6 +447,7 @@ export function AppModals(props: AppModalsProps) {
             existingInvoices: orders,
             items: qrOrder.items,
             branchName: qrOrder.branch || activeBranch.name,
+            branchId: activeBranch.id,
             taxNumber: activeBranch.taxNumber,
             cashierName: qrOrder.cashierName || 'طلب ذاتي عبر QR Menu',
             orderType: qrOrder.orderType,

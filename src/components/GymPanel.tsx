@@ -936,13 +936,13 @@ export const GymPanel: React.FC<GymPanelProps> = ({
 
             {/* Instant PT / InBody / Guest Pass Deduction Toast */}
             {deductionToast && (
-              <div className="rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-white px-4 py-3 text-xs font-bold flex items-center justify-between gap-2 shadow-sm">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] px-4 py-3 text-xs font-bold flex items-center justify-between gap-2 shadow-sm">
                 <span>{deductionToast}</span>
                 <button
                   type="button"
                   onClick={() => setDeductionToast(null)}
                   aria-label="إغلاق"
-                  className="p-1.5 rounded-full text-slate-300 hover:text-white hover:bg-[#1E293B] cursor-pointer transition-colors"
+                  className="p-1.5 rounded-full text-[var(--md-sys-color-on-surface-variant)] hover:text-[var(--md-sys-color-on-surface)] hover:bg-[var(--md-sys-color-surface-container)] cursor-pointer transition-colors"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -1558,7 +1558,7 @@ export const GymPanel: React.FC<GymPanelProps> = ({
                 <DeterministicQrSvg value={selectedPassMember.memberCode} size={136} color="#0F172A" />
               </div>
               <div
-                className="mt-2.5 inline-block px-4 py-1.5 rounded-full bg-[#0F172A] dark:bg-[#0D131D] text-white font-mono tabular-nums text-sm font-extrabold tracking-widest"
+                className="mt-2.5 inline-block px-4 py-1.5 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] font-mono tabular-nums text-sm font-extrabold tracking-widest"
                 dir="ltr"
               >
                 {selectedPassMember.memberCode}
@@ -1702,21 +1702,21 @@ export const GymPanel: React.FC<GymPanelProps> = ({
           role="dialog"
           aria-modal="true"
           aria-label="بوابة الدخول الذاتي للاعبين"
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#0F172A] text-white p-4 sm:p-8"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[var(--md-sys-color-surface)] text-[var(--md-sys-color-on-surface)] p-4 sm:p-8"
           dir="rtl"
         >
           <div className="w-full max-w-2xl space-y-6">
             {/* Top Bar */}
-            <div className="flex items-center justify-between border-b border-white/10 pb-4">
+            <div className="flex items-center justify-between border-b border-[var(--md-sys-color-outline-variant)] pb-4">
               <div className="flex items-center gap-3">
                 <div className="h-11 w-11 rounded-2xl bg-emerald-600 flex items-center justify-center shrink-0">
                   <Dumbbell className="h-6 w-6 text-white" />
                 </div>
                 <div>
-                  <h2 className="text-base sm:text-xl font-extrabold text-white">
+                  <h2 className="text-base sm:text-xl font-extrabold text-[var(--md-sys-color-on-surface)]">
                     بوابة الدخول الذاتي للاعبين — {storeName || 'نادي وجيم حِسبة'}
                   </h2>
-                  <p className="text-xs text-slate-300 font-medium">
+                  <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">
                     مرر كارت العضوية (RFID) أو امسح الـ QR أو أدخل رقم الموبايل / كود العضوية
                   </p>
                 </div>
@@ -1725,7 +1725,7 @@ export const GymPanel: React.FC<GymPanelProps> = ({
               <button
                 type="button"
                 onClick={() => setIsSelfKioskOpen(false)}
-                className="h-10 px-4 rounded-full bg-[#162032] hover:bg-[#1E293B] border border-white/10 text-slate-200 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="h-10 px-4 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <X className="h-4 w-4" />
                 <span>إغلاق الكشك</span>
@@ -1735,14 +1735,14 @@ export const GymPanel: React.FC<GymPanelProps> = ({
             {/* Live Turnstile Gate Status Visual */}
             <div
               className={`md3-dark-card rounded-3xl p-6 text-center transition-colors ${
-                gateRelayActivePulse ? 'border-emerald-500/70 bg-emerald-950/60' : ''
+                gateRelayActivePulse ? 'border-emerald-500/70 bg-emerald-50 dark:bg-emerald-950/60' : 'border-[var(--md-sys-color-outline-variant)]'
               }`}
             >
-              <div className="mx-auto mb-3.5 h-16 w-16 rounded-2xl flex items-center justify-center bg-[#0F172A] border border-white/10">
+              <div className="mx-auto mb-3.5 h-16 w-16 rounded-2xl flex items-center justify-center bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)]">
                 {gateRelayActivePulse ? (
-                  <Unlock className="h-9 w-9 text-emerald-400" />
+                  <Unlock className="h-9 w-9 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <Fingerprint className="h-9 w-9 text-slate-300" />
+                  <Fingerprint className="h-9 w-9 text-[var(--md-sys-color-on-surface-variant)]" />
                 )}
               </div>
 
@@ -1786,7 +1786,7 @@ export const GymPanel: React.FC<GymPanelProps> = ({
                   value={kioskInputCode}
                   onChange={(e) => setKioskInputCode(e.target.value)}
                   placeholder="امسح الكارت هنا (مثال: GYM-101 أو رقم الموبايل)..."
-                  className="md3-dark-input flex-1 h-12 rounded-full px-5 text-center font-mono tabular-nums text-base font-extrabold text-white"
+                  className="flex-1 h-12 rounded-full px-5 text-center font-mono tabular-nums text-base font-extrabold text-[var(--md-sys-color-on-surface)] bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] placeholder-[var(--md-sys-color-on-surface-variant)]"
                 />
                 <button
                   type="submit"
@@ -1799,7 +1799,7 @@ export const GymPanel: React.FC<GymPanelProps> = ({
               {/* Quick Demo Buttons for Testing on Kiosk (Only shown if customer DB view is allowed) */}
               {canViewCustomerDatabase && (
                 <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                  <span className="text-[11px] text-slate-400 font-semibold">
+                  <span className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] font-semibold">
                     تجربة تمرير كارت سريع:
                   </span>
                   {members.slice(0, 3).map((m) => (
@@ -1807,7 +1807,7 @@ export const GymPanel: React.FC<GymPanelProps> = ({
                       key={m.id}
                       type="button"
                       onClick={() => handleCheckInMember(m, 'kiosk')}
-                      className="h-9 px-3.5 rounded-full bg-[#0F172A] hover:bg-[#1E293B] border border-white/10 text-xs font-bold font-mono tabular-nums text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                      className="h-9 px-3.5 rounded-full bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                     >
                       {m.name} ({m.memberCode})
                     </button>
@@ -1821,10 +1821,10 @@ export const GymPanel: React.FC<GymPanelProps> = ({
               <div
                 className={`rounded-2xl p-5 border flex items-center justify-between gap-4 ${
                   gateAlertBanner.status === 'green'
-                    ? 'bg-emerald-950/90 border-emerald-500 text-emerald-100'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/90 border-emerald-500 text-emerald-900 dark:text-emerald-100'
                     : gateAlertBanner.status === 'yellow'
-                    ? 'bg-amber-950/90 border-amber-500 text-amber-100'
-                    : 'bg-rose-950/90 border-rose-500 text-rose-100'
+                    ? 'bg-amber-50 dark:bg-amber-950/90 border-amber-500 text-amber-900 dark:text-amber-100'
+                    : 'bg-rose-50 dark:bg-rose-950/90 border-rose-500 text-rose-900 dark:text-rose-100'
                 }`}
               >
                 <div className="space-y-1">

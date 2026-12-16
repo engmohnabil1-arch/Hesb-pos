@@ -1,6 +1,7 @@
-// Printer Lab (packaging phase 3): the screen that answers "will printing work on this machine?"
-// without owning a printer yet. It lists what Windows can see, probes a network printer, offers a
-// one-click test page, and explains any failure in plain Arabic instead of a raw error code.
+// Printer Lab (packaging phase 3 + Android native BT/TCP): answers "will printing work on
+// this machine?" before buying a printer. Lists Windows printers (Electron) or Android Bluetooth
+// (SPP / BLE) printers, probes & scans LAN TCP 9100 directly, prints a real test page, kicks the
+// cash drawer, and explains any failure in plain Arabic instead of a raw error code.
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { buildTestPageEscPosRasterBytes } from '../utils/directPrinter';
 import {
@@ -14,6 +15,14 @@ import {
   type AvailablePrinter,
   type ProbeResult,
 } from '../utils/printTransport';
+import { isAndroidApp } from '../utils/platformBridge';
+import {
+  getSavedAndroidBluetoothPrinter,
+  listAndroidBluetoothPrinters,
+  printBytesViaAndroidBluetooth,
+  saveAndroidBluetoothPrinter,
+  type AndroidBluetoothDeviceInfo,
+} from '../utils/androidPrinter';
 
 type PaperWidth = '80mm' | '58mm' | 'A4';
 
@@ -27,7 +36,12 @@ interface LogEntry {
 
 export default function PrinterLabPanel() {
   const desktop = isDesktopShell();
+  const android = isAndroidApp();
   const [printers, setPrinters] = useState<AvailablePrinter[]>([]);
+  const [btPrinters, setBtPrinters] = useState<AndroidBluetoothDeviceInfo[]>([]);
+  const [savedBtAddress, setSavedBtAddress] = useState<string>(
+    () => getSavedAndroidBluetoothPrinter()?.address || ''
+  );
   const [paperWidth, setPaperWidth] = useState<PaperWidth>('80mm');
   const [ip, setIp] = useState('192.168.1.50');
   const [port, setPort] = useState('9100');
@@ -39,13 +53,17 @@ export default function PrinterLabPanel() {
   // A shop owner cannot describe a printer fault over the phone. One button produces the evidence a
   // support call actually needs: what the machine sees, and what each attempt returned.
   const copyDiagnostics = useCallback(async () => {
-    const platform = (window.electronAPI && window.electronAPI.platform) || 'browser';
+    const platform =
+      (window.electronAPI && window.electronAPI.platform) ||
+      (android ? 'android-capacitor' : 'browser');
+    const savedBt = getSavedAndroidBluetoothPrinter();
     const lines = [
       'تقرير تشخيص الطباعة — حِسبة POS',
       `التوقيت: ${new Date().toLocaleString('ar-EG')}`,
       `المنصة: ${platform}`,
       `مقاس الورق: ${paperWidth}`,
       `الهدف الحالي: ${ip}:${port}`,
+      `طابعة بلوتوث أندرويد المحفوظة: ${savedBt ? `${savedBt.name} (${savedBt.address} / ${savedBt.transport})` : 'لا يوجد'}`,
       `الطابعات المثبتة: ${printers.length ? printers.map((p) => p.displayName).join(' | ') : 'لا يوجد'}`,
       '--- آخر المحاولات ---',
       ...(log.length ? log.map((entry) => `${entry.ok ? 'نجح' : 'فشل'} — ${entry.text}`) : ['لا محاولات بعد']),
@@ -57,7 +75,7 @@ export default function PrinterLabPanel() {
     } catch {
       setCopied(false);
     }
-  }, [ip, log, paperWidth, port, printers]);
+  }, [android, ip, log, paperWidth, port, printers]);
 
   const push = useCallback((result: ProbeResult) => {
     setLog((previous) =>
@@ -70,9 +88,19 @@ export default function PrinterLabPanel() {
     setPrinters(list);
   }, []);
 
+  const refreshAndroidBluetooth = useCallback(
+    async (scanBle = true) => {
+      const res = await listAndroidBluetoothPrinters({ scanBle });
+      setBtPrinters(res.devices);
+      return { ok: res.ok, code: res.code, message: res.message };
+    },
+    []
+  );
+
   useEffect(() => {
     if (desktop) void refreshPrinters();
-  }, [desktop, refreshPrinters]);
+    if (android) void refreshAndroidBluetooth(false);
+  }, [android, desktop, refreshAndroidBluetooth, refreshPrinters]);
 
   const target = useMemo(() => `${ip}:${port}`, [ip, port]);
 
@@ -101,7 +129,7 @@ export default function PrinterLabPanel() {
         <div>
           <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)]">مختبر الطابعات — افحص قبل ما تشتري</div>
           <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
-            يعرض الطابعات المثبتة، يفحص الشبكة، ويطبع صفحة اختبار ويشرح سبب أي فشل بلغة مفهومة.
+            يعرض الطابعات المثبتة وطابعات البلوتوث (أندرويد)، يفحص الشبكة، ويطبع صفحة اختبار ويشرح سبب أي فشل بلغة مفهومة.
           </div>
         </div>
         <select
@@ -129,7 +157,7 @@ export default function PrinterLabPanel() {
         </div>
         {!desktop && (
           <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
-            قائمة الطابعات المثبتة تظهر داخل نسخة الويندوز (exe) فقط. باقي الاختبارات تعمل هنا.
+            قائمة طابعات ويندوز تظهر داخل نسخة سطح المكتب (exe) فقط. باقي الاختبارات تعمل هنا.
           </div>
         )}
         {desktop && printers.length === 0 && (
@@ -167,7 +195,91 @@ export default function PrinterLabPanel() {
       </div>
 
       <div className="rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-3 space-y-2">
-        <div className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">2) طابعة الشبكة (IP)</div>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">
+            2) طابعة البلوتوث على أندرويد (SPP / BLE)
+          </div>
+          <button
+            type="button"
+            disabled={Boolean(busy) || !android}
+            onClick={() => void run('bt-scan', () => refreshAndroidBluetooth(true))}
+            className="px-2.5 py-1 rounded-lg text-[11px] border border-[var(--md-sys-color-outline-variant)] disabled:opacity-50"
+          >
+            بحث بلوتوث / BLE
+          </button>
+        </div>
+        {!android && (
+          <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+            فحص البلوتوث المباشر (SPP وBLE) يعمل داخل تطبيق الأندرويد المثبّت على الهاتف أو التابلت.
+          </div>
+        )}
+        {android && btPrinters.length === 0 && (
+          <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)]">
+            لم تُعرض طابعات بلوتوث بعد — اضغط «بحث بلوتوث / BLE» وتأكد من تشغيل البلوتوث.
+          </div>
+        )}
+        {btPrinters.map((dev) => {
+          const isSaved = savedBtAddress === dev.address;
+          return (
+            <div
+              key={dev.address}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--md-sys-color-surface-container)] px-2.5 py-1.5"
+            >
+              <div className="text-[11px] font-semibold text-[var(--md-sys-color-on-surface)]" dir="ltr">
+                {dev.name} ({dev.address} · {dev.transport.toUpperCase()})
+                {isSaved ? ' ✓' : ''}
+              </div>
+              <span className="flex gap-1.5">
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() => {
+                    saveAndroidBluetoothPrinter({
+                      address: dev.address,
+                      name: dev.name,
+                      transport: dev.transport,
+                    });
+                    setSavedBtAddress(dev.address);
+                    void run('bt-test', async () => {
+                      const res = await printBytesViaAndroidBluetooth(
+                        buildTestPageEscPosRasterBytes(dev.name, paperWidth, true, false),
+                        dev.address,
+                        dev.transport
+                      );
+                      return { ok: res.ok, code: res.code, message: res.message };
+                    });
+                  }}
+                  className="px-2.5 py-1 rounded-lg text-[11px] border border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-primary)]"
+                >
+                  ربط وصفحة اختبار
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(busy)}
+                  onClick={() =>
+                    void run('bt-drawer', async () => {
+                      const res = await printBytesViaAndroidBluetooth(
+                        DRAWER_PULSE,
+                        dev.address,
+                        dev.transport
+                      );
+                      return { ok: res.ok, code: res.code, message: res.message };
+                    })
+                  }
+                  className="px-2.5 py-1 rounded-lg text-[11px] border border-[var(--md-sys-color-outline-variant)]"
+                >
+                  فتح الدرج
+                </button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] p-3 space-y-2">
+        <div className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">
+          3) طابعة الشبكة (IP){android ? ' — اتصال TCP مباشر من أندرويد' : ''}
+        </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <input
             dir="ltr"
@@ -232,7 +344,7 @@ export default function PrinterLabPanel() {
 
       <div className="space-y-1">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">3) سجل التشخيص</span>
+          <span className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">4) سجل التشخيص</span>
           <button
             type="button"
             onClick={() => void copyDiagnostics()}

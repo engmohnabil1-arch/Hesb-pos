@@ -31,9 +31,13 @@ function hesbaStandaloneBundleUpdaterPlugin(): Plugin {
 }
 
 function hesbaAppManifestCleanupPlugin(): Plugin {
+  let outDir = 'dist';
   return {
     name: 'hesba-app-manifest-cleanup',
     enforce: 'post',
+    configResolved(cfg) {
+      outDir = cfg.build?.outDir || 'dist';
+    },
     transformIndexHtml(html, ctx) {
       if (ctx.filename && ctx.filename.endsWith('app.html')) {
         return html.replace('<link rel="manifest" href="/manifest.webmanifest">', '');
@@ -41,7 +45,7 @@ function hesbaAppManifestCleanupPlugin(): Plugin {
       return html;
     },
     closeBundle() {
-      const distAppHtml = path.resolve(ROOT_DIR, 'dist', 'app.html');
+      const distAppHtml = path.resolve(ROOT_DIR, outDir, 'app.html');
       if (fs.existsSync(distAppHtml)) {
         const html = fs.readFileSync(distAppHtml, 'utf8');
         const cleaned = html.replace('<link rel="manifest" href="/manifest.webmanifest">', '');
@@ -59,91 +63,91 @@ const SECTOR_PWA_META: Record<
 > = {
   electrical_hardware: {
     code: 'ELC',
-    themeColor: '#B45309',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للكهرباء',
     name: 'حِسبة للكهرباء — نظام كاشير وإدارة محلات الأدوات الكهربائية والضمان',
     description: 'نظام نقاط البيع والمخزون والبيع بالمتر والسيريال وشهادات الضمان لمحلات الكهرباء والعدد',
   },
   patisserie_sweets: {
     code: 'SWT',
-    themeColor: '#9333EA',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للحلواني',
     name: 'حِسبة للحلواني — نظام كاشير الحلواني والباتيسري والميزان وحجز التورت',
     description: 'نظام نقاط البيع بالميزان التلقائي وعلب المشكل وحجز التورت وشاشة المعمل',
   },
   gym_fitness: {
     code: 'GYM',
-    themeColor: '#0284C7',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للجيم',
     name: 'حِسبة للجيم — نظام إدارة الاشتراكات وبوابة الدخول والمكملات',
     description: 'نظام إدارة الأندية الصحية والاشتراكات والتجديد والتجميد وبوابة الدخول ومبيعات المكملات',
   },
   supermarket: {
     code: 'MKT',
-    themeColor: '#006C4C',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للسوبر ماركت',
     name: 'حِسبة للسوبر ماركت — كاشير الباركود السريع وتواريخ الصلاحية',
     description: 'نظام نقاط البيع السريع بالباركود والباكت والقطعة وتتبع الصلاحية لمحلات البقالة والسوبر ماركت',
   },
   produce_market: {
     code: 'VEG',
-    themeColor: '#15803D',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للخضار',
     name: 'حِسبة للخضار والفاكهة — كاشير الميزان السريع وبورصة الأقفاص',
     description: 'نظام نقاط البيع بالوزن السريع وبورصة الأسعار اليومية وتالف الأقفاص لمحلات الخضار والفاكهة',
   },
   coffee_mill_only: {
     code: 'MIL',
-    themeColor: '#92400E',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للمخابز',
     name: 'حِسبة للمخابز — كاشير البيكري والفرن والبيع بالقطعة والوزن',
     description: 'نظام المخابز والبيكري لإدارة شاشة الفرن والبيع بالقطعة والوزن وخصم آخر اليوم',
   },
   restaurant_cafe: {
     code: 'RST',
-    themeColor: '#9A5500',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للمطاعم',
     name: 'حِسبة للمطاعم — كاشير الصالة والطاولات وشاشة المطبخ والدليفري',
     description: 'نظام المطاعم والمشويات لإدارة الصالة والطاولات وشاشة المطبخ KDS والتوصيل',
   },
   cafe_only: {
     code: 'CAF',
-    themeColor: '#6D4C41',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للكافيهات',
     name: 'حِسبة للكافيهات — كاشير الباريستا ومحمصة البن بالوزن',
     description: 'نظام الكافيهات ومحامص البن لكبسات الباريستا السريعة وبيع البن بالوزن ودرجة الطحن',
   },
   retail_fashion: {
     code: 'FAS',
-    themeColor: '#4F46E5',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للملابس',
     name: 'حِسبة للملابس — كاشير المقاسات والألوان والاستبدال السريع',
     description: 'نظام محلات الملابس والأحذية بمصفوفة المقاس واللون والباركود والاستبدال الفوري',
   },
   perfumery: {
     code: 'PRF',
-    themeColor: '#7E22CE',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للعطور',
     name: 'حِسبة للعطور — كاشير ومعمل تركيب البرفانات والبخور',
     description: 'نظام محلات العطور لمعمل تركيب الزيوت بالجرام والمللي وبيع البخور والعود',
   },
   bookstore_stationary: {
     code: 'BKS',
-    themeColor: '#0369A1',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للمكتبات',
     name: 'حِسبة للمكتبات — كاشير المكتبات وحاسبة التصوير والطباعة',
     description: 'نظام المكتبات ومراكز التصوير لحساب الورق والتصوير والتغليف وبيع الكتب والأدوات',
   },
   beauty_salon: {
     code: 'SLN',
-    themeColor: '#AD1857',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للصالونات',
     name: 'حِسبة للصالونات — إدارة الكراسي والمواعيد والعمولات',
     description: 'نظام صالونات الحلاقة والبيوتي سنتر لإدارة الكراسي والمختصات والحجوزات والعمولات',
   },
   general_commercial: {
     code: 'GCM',
-    themeColor: '#0F766E',
+    themeColor: '#0082DF',
     shortName: 'حِسبة للتجارة',
     name: 'حِسبة للتجارة العامة — كاشير القطاعي ونصف الجملة والجملة',
     description: 'نظام التجارة العامة والتجزئة بالأسعار المتدرجة وشهادات الضمان والباركود',

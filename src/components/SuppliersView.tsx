@@ -1530,11 +1530,11 @@ export const SuppliersView: React.FC<SuppliersViewProps> = ({
       >
         {printableSupplierVoucher && (
           <div className="space-y-4 text-xs">
-            <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-[#FFFDF9] p-4 font-sans text-[#0F172A] space-y-2.5">
+            <div className="rounded-2xl border border-dashed border-[#CBD5E1] bg-[#FFFDF9] p-4 font-sans text-[var(--md-sys-color-on-surface)] space-y-2.5">
               <div className="text-center border-b border-dashed border-[#CBD5E1] pb-2.5">
                 <div className="text-sm font-extrabold">{storeName}</div>
                 <div className="text-[11px] font-medium text-[#64748B]">{actTheme.titleAr}</div>
-                <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-lg border border-[#0F172A] text-[11px] font-bold">
+                <span className="inline-block mt-1.5 px-2.5 py-0.5 rounded-lg border border-[var(--md-sys-color-on-surface)] text-[11px] font-bold">
                   سند صرف دفعة لمورد
                 </span>
               </div>

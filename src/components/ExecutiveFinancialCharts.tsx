@@ -790,7 +790,7 @@ export const ExecutiveFinancialCharts: React.FC<ExecutiveFinancialChartsProps> =
                     خامات {((periodTotals.cogs / periodTotals.revenue) * 100).toFixed(0)}%
                   </div>
                   <div
-                    className="h-full bg-[var(--hesba-warn)] flex items-center justify-center text-[11px] font-bold text-[#0F172A] truncate px-1.5"
+                    className="h-full bg-[var(--hesba-warn)] flex items-center justify-center text-[11px] font-bold text-[var(--md-sys-color-on-surface)] truncate px-1.5"
                     style={{
                       width: `${(periodTotals.expenses / periodTotals.revenue) * 100}%`,
                     }}

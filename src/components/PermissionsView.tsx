@@ -42,6 +42,14 @@ import {
   getSavedPrinterConfig,
   savePrinterConfig,
 } from '../utils/directPrinter';
+import { isAndroidApp } from '../utils/platformBridge';
+import {
+  getSavedAndroidBluetoothPrinter,
+  listAndroidBluetoothPrinters,
+  printBytesViaAndroidBluetooth,
+  saveAndroidBluetoothPrinter,
+  type AndroidBluetoothDeviceInfo,
+} from '../utils/androidPrinter';
 import {
   getOwnerDisplayPin,
   encryptPinForStorage,
@@ -247,6 +255,7 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   const [separateBrowserSlips, setSeparateBrowserSlips] = useState<boolean>(
     () => initialSavedPrinter.separateBrowserSlips
   );
+  const [androidBtDevices, setAndroidBtDevices] = useState<AndroidBluetoothDeviceInfo[]>([]);
   const [btStatusMessage, setBtStatusMessage] = useState<string>('');
   const [showPrivacyModal, setShowPrivacyModal] = useState<boolean>(false);
   const [showDeleteAccountConfirm, setShowDeleteAccountConfirm] = useState<boolean>(false);
@@ -372,6 +381,54 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
     }
 
     setBtStatusMessage('جاري البحث الفعلي عن طابعات البلوتوث القريبة...');
+    if (isAndroidApp()) {
+      const scanRes = await listAndroidBluetoothPrinters({ scanBle: true });
+      setAndroidBtDevices(scanRes.devices);
+      if (!scanRes.ok) {
+        setBtPrinterConnected(false);
+        localStorage.setItem('hisba_printer_verified_ok', 'false');
+        setBtStatusMessage(scanRes.message);
+        return;
+      }
+      if (scanRes.devices.length === 0) {
+        setBtPrinterConnected(false);
+        localStorage.setItem('hisba_printer_verified_ok', 'false');
+        setBtStatusMessage(scanRes.message);
+        return;
+      }
+      if (scanRes.devices.length === 1) {
+        const chosen = scanRes.devices[0];
+        saveAndroidBluetoothPrinter({
+          address: chosen.address,
+          name: chosen.name,
+          transport: chosen.transport,
+        });
+        setBtPrinterName(`${chosen.name} (${chosen.address})`);
+        setBtPrinterConnected(true);
+        const testBytes = buildTestPageEscPosRasterBytes(
+          chosen.name,
+          btPaperWidth,
+          btAutoCut,
+          btCashDrawerKick
+        );
+        const testRes = await printBytesViaAndroidBluetooth(
+          testBytes,
+          chosen.address,
+          chosen.transport
+        );
+        setBtStatusMessage(
+          testRes.ok
+            ? `تم ربط طابعة البلوتوث (${chosen.name}) وطباعة صفحة الاختبار بنجاح.`
+            : testRes.message
+        );
+        return;
+      }
+      setBtStatusMessage(
+        `تم العثور على ${scanRes.devices.length} طابعة/جهاز بلوتوث — اختر طابعتك من القائمة بالأعلى لإتمام الربط والاختبار.`
+      );
+      return;
+    }
+
     try {
       const navAny = navigator as any;
       if (navAny.bluetooth && typeof navAny.bluetooth.requestDevice === 'function') {
@@ -400,7 +457,9 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
   };
 
   React.useEffect(() => {
-    checkLocalBridgeAlive().catch(() => {});
+    if (!isAndroidApp()) {
+      checkLocalBridgeAlive().catch(() => {});
+    }
   }, []);
 
   const handleTestBluetoothPrint = async () => {
@@ -414,11 +473,42 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
         ? 'كابل USB المباشر'
         : 'طابعة النظام';
 
-    if (!hasActiveDirectHardware()) {
+    const androidNativeTargetActive =
+      isAndroidApp() &&
+      (printerConnectionMode === 'bluetooth' || printerConnectionMode === 'network_ip');
+
+    if (!hasActiveDirectHardware() && !androidNativeTargetActive) {
       printTestReceiptViaCleanIframe(modeLabel, btPrinterName, btPaperWidth);
       setBtStatusMessage(
         `تم فتح نافذة طباعة الاختبار (${btPaperWidth}) فوراً — اختر طابعتك المتصلة واضغط Print.`
       );
+      return;
+    }
+
+    if (printerConnectionMode === 'bluetooth' && isAndroidApp()) {
+      const savedBt = getSavedAndroidBluetoothPrinter();
+      if (!savedBt) {
+        setBtStatusMessage('يرجى البحث واختيار طابعة البلوتوث أولاً ثم إعادة المحاولة.');
+        return;
+      }
+      const testBytes = buildTestPageEscPosRasterBytes(
+        savedBt.name,
+        btPaperWidth,
+        btAutoCut,
+        btCashDrawerKick
+      );
+      setBtStatusMessage(`جاري إرسال صفحة الاختبار عبر بلوتوث أندرويد إلى ${savedBt.name}...`);
+      const btRes = await printBytesViaAndroidBluetooth(
+        testBytes,
+        savedBt.address,
+        savedBt.transport
+      );
+      if (btRes.ok) {
+        setBtPrinterConnected(true);
+        setBtStatusMessage(btRes.message);
+      } else {
+        setBtStatusMessage(`تنبيه: ${btRes.message}`);
+      }
       return;
     }
 
@@ -435,6 +525,10 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
       const res = await sendToNetworkIpPrinter(cleanIp, cleanPort, testBytes);
       if (res.ok) {
         const finalIp = res.discoveredIp || cleanIp;
+        try {
+          localStorage.setItem('hisba_printer_verified_ok', 'true');
+        } catch {}
+        setBtPrinterConnected(true);
         if (res.discoveredIp && res.discoveredIp !== cleanIp) {
           setNetworkPrinterIp(res.discoveredIp);
           persistPrinterConfig('network_ip', res.discoveredIp, networkPrinterPort);
@@ -2051,6 +2145,9 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
           btStatusMessage.startsWith('فشل') ||
           btStatusMessage.startsWith('لم يتم') ||
           btStatusMessage.startsWith('متصفحك') ||
+          btStatusMessage.startsWith('تعذر') ||
+          btStatusMessage.startsWith('يرجى') ||
+          btStatusMessage.startsWith('البلوتوث') ||
           btStatusMessage.startsWith('تنبيه:');
 
         return (
@@ -2116,6 +2213,53 @@ export const PermissionsView: React.FC<PermissionsViewProps> = ({
                     <span className="text-[var(--md-sys-color-on-surface-variant)] font-bold shrink-0">الطابعة النشطة حالياً:</span>
                     <span className="font-mono font-extrabold text-[var(--md-sys-color-on-surface)] break-all">{btPrinterName}</span>
                   </div>
+
+                  {printerConnectionMode === 'bluetooth' && androidBtDevices.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="text-[11px] font-bold text-[var(--md-sys-color-on-surface)]">
+                        اختر طابعة البلوتوث للربط والطباعة (SPP / BLE):
+                      </div>
+                      <div className="space-y-1.5 max-h-40 overflow-y-auto">
+                        {androidBtDevices.map((dev) => (
+                          <button
+                            key={dev.address}
+                            type="button"
+                            onClick={async () => {
+                              saveAndroidBluetoothPrinter({
+                                address: dev.address,
+                                name: dev.name,
+                                transport: dev.transport,
+                              });
+                              setBtPrinterName(`${dev.name} (${dev.address})`);
+                              setBtPrinterConnected(true);
+                              const testBytes = buildTestPageEscPosRasterBytes(
+                                dev.name,
+                                btPaperWidth,
+                                btAutoCut,
+                                btCashDrawerKick
+                              );
+                              const testRes = await printBytesViaAndroidBluetooth(
+                                testBytes,
+                                dev.address,
+                                dev.transport
+                              );
+                              setBtStatusMessage(
+                                testRes.ok
+                                  ? `تم اختيار وربط (${dev.name}) وطباعة صفحة الاختبار بنجاح.`
+                                  : testRes.message
+                              );
+                            }}
+                            className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] hover:border-[var(--md-sys-color-primary)] text-right cursor-pointer transition-colors"
+                          >
+                            <span className="font-bold text-[var(--md-sys-color-on-surface)]">{dev.name}</span>
+                            <span dir="ltr" className="text-[10px] font-mono text-[var(--md-sys-color-on-surface-variant)]">
+                              {dev.address} · {dev.transport.toUpperCase()}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   {printerConnectionMode === 'network_ip' && (
                     <div className="space-y-2.5 pt-1">

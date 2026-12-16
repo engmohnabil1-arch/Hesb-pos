@@ -743,9 +743,9 @@ export const PerfumeryPanel: React.FC<PerfumeryPanelProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--md-sys-color-outline-variant)]">
         {/* Recipe & Price Summary */}
         <div className="flex items-center gap-3 flex-wrap text-xs">
-          <div className="h-10 px-4 rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-white font-bold flex items-center gap-2.5">
+          <div className="h-10 px-4 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] font-bold flex items-center gap-2.5">
             <span>إجمالي الزجاجة</span>
-            <span className="font-mono tabular-nums text-sm font-extrabold text-emerald-400">
+            <span className="font-mono tabular-nums text-sm font-extrabold text-emerald-600 dark:text-emerald-400">
               {totalBottlePrice} ج.م
             </span>
           </div>

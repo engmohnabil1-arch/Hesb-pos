@@ -46,7 +46,12 @@ export default [
   {
     ignores: [
       'dist/**/*',
+      'dist-sectors/**/*',
       'dev-dist/**/*',
+      'release/**/*',
+      'electron-dist/**/*',
+      'android/**/*',
+      '.local-tmp/**/*',
       'private-vault/**/*',
       'node_modules/**/*',
       // Emulator bench fixture: deliberately open rules, isolated local emulator only.

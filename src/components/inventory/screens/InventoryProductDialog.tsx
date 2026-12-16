@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import type { Product } from '../../../types';
 import { cn } from '../../../lib/utils';
+import { isSafeImageUrl, sanitizeImageUrl } from '../../../utils/urlSecurity';
 import { Badge } from '../../ui/badge';
 import { Button } from '../../ui/button';
 import {
@@ -32,6 +33,7 @@ export interface ProductFormDraft {
   lowStockThreshold: string;
   expiryDate: string;
   imageUrl: string;
+  isTaxExempt: boolean;
 }
 
 export interface InventoryProductDialogProps {
@@ -54,7 +56,8 @@ function productToDraft(product?: Product | null): ProductFormDraft {
     stock: product ? String(product.stock) : '',
     lowStockThreshold: product ? String(product.lowStockThreshold) : '',
     expiryDate: product?.expiryDate ?? '',
-    imageUrl: product?.imageUrl ?? '',
+    imageUrl: sanitizeImageUrl(product?.imageUrl),
+    isTaxExempt: product?.isTaxExempt === true,
   };
 }
 
@@ -69,9 +72,11 @@ export const InventoryProductDialog: React.FC<InventoryProductDialogProps> = ({
   const [draft, setDraft] = useState<ProductFormDraft>(() =>
     productToDraft(product),
   );
+  const [urlError, setUrlError] = useState<string>('');
 
   useEffect(() => {
     if (open) {
+      setUrlError('');
       setDraft(productToDraft(product));
     }
   }, [open, product]);
@@ -79,11 +84,21 @@ export const InventoryProductDialog: React.FC<InventoryProductDialogProps> = ({
   const isEditing = Boolean(product);
   const statusInfo = product ? getInventoryStatus(product) : null;
 
-  const updateField = (field: keyof ProductFormDraft, value: string) =>
-    setDraft((prev) => ({ ...prev, [field]: value }));
+  const updateField = <K extends keyof ProductFormDraft>(
+    field: K,
+    value: ProductFormDraft[K],
+  ) => setDraft((prev) => ({ ...prev, [field]: value }));
 
   const handleSave = () => {
-    onSave?.(draft, product?.id ?? null);
+    if (!isSafeImageUrl(draft.imageUrl)) {
+      setUrlError('رابط الصورة غير مسموح: يُسمح فقط بروابط http/https أو المسارات المحلية /');
+      return;
+    }
+    setUrlError('');
+    onSave?.(
+      { ...draft, imageUrl: sanitizeImageUrl(draft.imageUrl) },
+      product?.id ?? null,
+    );
   };
 
   return (
@@ -239,12 +254,27 @@ export const InventoryProductDialog: React.FC<InventoryProductDialogProps> = ({
             <Input
               id="inv-image"
               value={draft.imageUrl}
-              onChange={(e) => updateField('imageUrl', e.target.value)}
+              onChange={(e) => {
+                updateField('imageUrl', e.target.value);
+                if (urlError) setUrlError('');
+              }}
               placeholder="https://…"
               dir="ltr"
               className="text-start"
             />
+            {urlError ? (
+              <p className="text-xs font-bold text-destructive">{urlError}</p>
+            ) : null}
           </div>
+
+          <label className="flex items-center gap-2 text-xs font-bold text-foreground sm:col-span-2">
+            <input
+              type="checkbox"
+              checked={draft.isTaxExempt}
+              onChange={(e) => updateField('isTaxExempt', e.target.checked)}
+            />
+            <span>صنف معفى من ضريبة القيمة المضافة (0% VAT)</span>
+          </label>
         </div>
 
         <DialogFooter>

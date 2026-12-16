@@ -1,10 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { Calendar, Scissors } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Calculator, Calendar, Scissors } from 'lucide-react';
 import type { Currency, Dialect, Product, QuickItemInput } from '../../types';
+import { formatCurrency } from '../../utils/formatters';
+import { multiplyMoney } from '../../utils/money';
 import {
   ProductTileGrid,
   type ProductTileGridCategory,
 } from '../../components/pos/screens/ProductTileGrid';
+import { TouchNumpad } from '../../components/pos/TouchNumpad';
 import {
   SalonPanel,
   type SalonAppointmentRow,
@@ -28,13 +31,13 @@ export interface SalonPosWorkspaceProps {
   dialect: Dialect;
   selectedCategoryId?: string;
   onSelectCategory?: (categoryId: string) => void;
-  onActivateProduct: (product: Product) => void;
+  onActivateProduct: (product: Product, customQty?: number) => void;
   isOutOfStock: (product: Product) => boolean;
   salonGenderMode: 'men_barber' | 'women_salon';
   onAddQuickItemToCart: (params: QuickItemInput) => void;
 }
 
-type SalonTab = 'services_catalog' | 'appointments_commissions';
+type SalonTab = 'services_catalog' | 'appointments_commissions' | 'quick_qty';
 
 function loadInitialSalonAppointments(
   salonGenderMode: 'men_barber' | 'women_salon'
@@ -105,6 +108,14 @@ export const SalonPosWorkspace: React.FC<SalonPosWorkspaceProps> = ({
 }) => {
   const isWomenSalon = salonGenderMode === 'women_salon';
   const [activeTab, setActiveTab] = useState<SalonTab>('services_catalog');
+  const [selectedServiceId, setSelectedServiceId] = useState<string>(() => products[0]?.id || '');
+  const [serviceQtyInput, setServiceQtyInput] = useState<string>('1');
+
+  const selectedService = useMemo(
+    () => products.find((p) => p.id === selectedServiceId) || products[0] || null,
+    [products, selectedServiceId]
+  );
+  const serviceQtyNum = Math.max(1, Math.floor(Number.parseFloat(serviceQtyInput) || 0));
 
   const [salonAppointments, setSalonAppointments] = useState<SalonAppointmentRow[]>(() =>
     loadInitialSalonAppointments(salonGenderMode)
@@ -214,6 +225,14 @@ export const SalonPosWorkspace: React.FC<SalonPosWorkspaceProps> = ({
             <Calendar className="h-4 w-4 shrink-0" />
             <span>الكراسي والمواعيد والعمولات ({salonAppointments.length})</span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('quick_qty')}
+            className={tabBtnClass('quick_qty')}
+          >
+            <Calculator className="h-4 w-4 shrink-0" />
+            <span>حاسبة عدد الجلسات والمنتجات</span>
+          </button>
         </div>
       </div>
 
@@ -256,6 +275,70 @@ export const SalonPosWorkspace: React.FC<SalonPosWorkspaceProps> = ({
             newAptDeposit={newAptDeposit}
             setNewAptDeposit={setNewAptDeposit}
           />
+        </div>
+      )}
+
+      {activeTab === 'quick_qty' && (
+        <div className="flex-1 min-h-0 overflow-y-auto space-y-3 pe-1">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+            <div className="lg:col-span-7 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] p-3 space-y-2.5">
+              <h3 className="text-xs font-extrabold text-[var(--md-sys-color-on-surface)]">
+                1. اختر الخدمة أو منتج العناية:
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {products.map((prod) => {
+                  const selected = selectedService?.id === prod.id;
+                  return (
+                    <button
+                      key={prod.id}
+                      type="button"
+                      onClick={() => setSelectedServiceId(prod.id)}
+                      className={`pos-touch-target rounded-xl border p-3 text-right cursor-pointer transition-colors ${
+                        selected
+                          ? 'bg-[var(--md-sys-color-primary-container)] border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary-container)]'
+                          : 'bg-[var(--md-sys-color-surface-container-low)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)]'
+                      }`}
+                    >
+                      <div className="text-xs font-extrabold line-clamp-2">{prod.nameAr}</div>
+                      <div className="mt-1 font-mono tabular-nums text-[11px] font-bold opacity-85">
+                        {formatCurrency(prod.price, currency, dialect)}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5">
+              <TouchNumpad
+                title="2. عدد الجلسات / العبوات"
+                unitLabel="جلسة / عبوة"
+                allowDecimal={false}
+                value={serviceQtyInput}
+                onChange={setServiceQtyInput}
+                presets={[
+                  { label: '1', value: '1' },
+                  { label: '2', value: '2' },
+                  { label: '4 (باقة شهرية)', value: '4' },
+                  { label: '6', value: '6' },
+                  { label: '12', value: '12' },
+                ]}
+                onConfirm={() => {
+                  if (!selectedService || serviceQtyNum <= 0 || isOutOfStock(selectedService)) return;
+                  onActivateProduct(selectedService, serviceQtyNum);
+                }}
+                confirmLabel={
+                  selectedService
+                    ? `إضافة ×${serviceQtyNum} (${formatCurrency(
+                        multiplyMoney(selectedService.price, serviceQtyNum),
+                        currency,
+                        dialect
+                      )})`
+                    : 'إضافة للفاتورة'
+                }
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>

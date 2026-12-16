@@ -24,6 +24,9 @@ export interface StoredSyncRoom {
   // than the role this token was paired with. Rooms paired before this field existed have
   // no entry; they keep the legacy behaviour until the device pairs again.
   sessionTokenRoles?: Record<string, 'pos' | 'admin' | 'kds' | 'full'>;
+  // SECURITY (audit D): optional deviceSerial bound to each sync session token hash so revoked
+  // SaaS devices remain blocked on subsequent pushes/pulls even if they omit deviceSerial.
+  sessionTokenSerials?: Record<string, string>;
   syncVersion: number;
   updatedAtIso: string;
   updatedByDeviceId?: string;
@@ -35,6 +38,7 @@ export interface StoredSyncRoom {
       deviceRole: 'pos' | 'admin' | 'kds' | 'full';
       branchName: string;
       cashierName?: string;
+      deviceSerial?: string;
       lastSeenIso: string;
     }
   >;

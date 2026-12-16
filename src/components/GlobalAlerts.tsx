@@ -85,16 +85,16 @@ export function GlobalAlerts(props: GlobalAlertsProps) {
       {lastPrintToast && (
         <div
           dir="rtl"
-          className="fixed bottom-20 lg:bottom-4 left-4 z-[85] max-w-lg rounded-2xl border border-emerald-400/50 bg-[#0F172A] dark:bg-[#0D131D] text-white px-4 py-3 shadow-2xl flex flex-wrap items-center gap-2.5"
+          className="fixed bottom-20 lg:bottom-4 left-4 z-[85] max-w-lg rounded-2xl border border-emerald-400/50 bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] px-4 py-3 shadow-2xl flex flex-wrap items-center gap-2.5"
         >
-          <div className="h-9 w-9 rounded-xl bg-emerald-500/20 text-emerald-300 flex items-center justify-center shrink-0">
+          <div className="h-9 w-9 rounded-xl bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
             <Printer className="h-4 w-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-bold text-white truncate">
+            <div className="text-xs font-bold text-[var(--md-sys-color-on-surface)] truncate">
               {lastPrintToast.message}
             </div>
-            <div className="text-[11px] text-slate-300 mt-0.5">
+            <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5">
               {lastPrintToast.directPrinted
                 ? 'طباعة مباشرة وقص ورقي تلقائي بين فاتورة العميل والمطبخ'
                 : lastPrintToast.pendingKitchenHtml

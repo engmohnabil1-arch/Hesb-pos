@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { ReceiptSettings } from '../types';
 import { formatHijriDate } from '../utils/taxAndEInvoicingEngine';
+import { sanitizeImageUrl } from '../utils/urlSecurity';
 import { ModalShell } from './ui/SaasPrimitives';
 
 interface ReceiptSettingsModalProps {
@@ -92,6 +93,18 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
     const file = e.target.files?.[0];
     if (!file) return;
 
+    const allowedTypes = new Set([
+      'image/png',
+      'image/jpeg',
+      'image/jpg',
+      'image/webp',
+      'image/gif',
+    ]);
+    if (!allowedTypes.has(file.type.toLowerCase())) {
+      setUploadErrorMsg('صيغة غير مسموحة: يُسمح فقط بصور PNG أو JPG أو WebP أو GIF');
+      return;
+    }
+
     if (file.size > 3 * 1024 * 1024) {
       setUploadErrorMsg('حجم الصورة كبير جداً، يفضل اختيار صورة أقل من 3 ميجابايت للطباعة السريعة');
       return;
@@ -100,10 +113,14 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
 
     const reader = new FileReader();
     reader.onload = (event) => {
-      const base64 = event.target?.result as string;
+      const safeLogo = sanitizeImageUrl(event.target?.result);
+      if (!safeLogo) {
+        setUploadErrorMsg('تعذر اعتماد ملف الصورة — الصيغة أو الرابط غير صالح');
+        return;
+      }
       setLocalSettings((prev) => ({
         ...prev,
-        logoUrl: base64,
+        logoUrl: safeLogo,
         showLogo: true,
       }));
       setPreviewError(false);
@@ -123,27 +140,57 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
   };
 
   const handleUsePresetLogo = () => {
-    const sampleLogoSvg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100"><circle cx="50" cy="50" r="46" fill="none" stroke="black" stroke-width="3"/><path d="M30 40 L50 24 L70 40 L65 72 L35 72 Z" fill="none" stroke="black" stroke-width="3"/><text x="50" y="58" font-family="sans-serif" font-weight="900" font-size="12" text-anchor="middle" fill="black">POS</text></svg>`;
-    setLocalSettings((prev) => ({
-      ...prev,
-      logoUrl: sampleLogoSvg,
-      showLogo: true,
-    }));
-    setPreviewError(false);
+    const canvas = document.createElement('canvas');
+    canvas.width = 100;
+    canvas.height = 100;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, 100, 100);
+      ctx.strokeStyle = '#000000';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(50, 50, 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(30, 42);
+      ctx.lineTo(50, 24);
+      ctx.lineTo(70, 42);
+      ctx.lineTo(65, 72);
+      ctx.lineTo(35, 72);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = '#000000';
+      ctx.font = '900 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('POS', 50, 59);
+      const safePng = sanitizeImageUrl(canvas.toDataURL('image/png'));
+      setLocalSettings((prev) => ({
+        ...prev,
+        logoUrl: safePng || undefined,
+        showLogo: Boolean(safePng),
+      }));
+      setPreviewError(false);
+    }
   };
 
   const handleSave = () => {
+    const cleanLogo = sanitizeImageUrl(localSettings.logoUrl);
+    const sanitizedSettings: ReceiptSettings = {
+      ...localSettings,
+      logoUrl: cleanLogo || undefined,
+    };
     try {
-      if (localSettings.paperWidth) {
-        localStorage.setItem('hisba_printer_paper_width', localSettings.paperWidth);
+      if (sanitizedSettings.paperWidth) {
+        localStorage.setItem('hisba_printer_paper_width', sanitizedSettings.paperWidth);
       }
-      const normalizedOwnerPhone = localSettings.ownerWhatsappPhone?.trim();
+      const normalizedOwnerPhone = sanitizedSettings.ownerWhatsappPhone?.trim();
       if (normalizedOwnerPhone) {
         localStorage.setItem('hisba_owner_whatsapp_phone', normalizedOwnerPhone);
         localStorage.setItem('hisba_owner_whatsapp', normalizedOwnerPhone);
       }
     } catch {}
-    onSaveSettings(localSettings);
+    onSaveSettings(sanitizedSettings);
     setSaveSuccess(true);
     setTimeout(() => {
       setSaveSuccess(false);
@@ -272,7 +319,7 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="flex-1 py-2.5 px-4 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-semibold flex items-center justify-center gap-2 transition-opacity whitespace-nowrap cursor-pointer"
+                      className="flex-1 py-2.5 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-primary)] font-semibold flex items-center justify-center gap-2 transition-opacity whitespace-nowrap cursor-pointer"
                     >
                       <Upload className="h-4 w-4 shrink-0" />
                       <span>{localSettings.logoUrl ? 'تغيير صورة اللوجو' : 'ارفع شعار المنشأة من جهازك'}</span>
@@ -806,10 +853,10 @@ export const ReceiptSettingsModal: React.FC<ReceiptSettingsModalProps> = ({
               localSettings.paperWidth === '58mm' ? 'max-w-[218px] text-[8.5px]' : 'w-full text-[10px]'
             }`}>
               {/* Logo in preview */}
-              {localSettings.showLogo && localSettings.logoUrl && !previewError && (
+              {localSettings.showLogo && sanitizeImageUrl(localSettings.logoUrl) && !previewError && (
                 <div className="flex justify-center pb-1">
                   <img
-                    src={localSettings.logoUrl}
+                    src={sanitizeImageUrl(localSettings.logoUrl)}
                     alt="Store Logo"
                     referrerPolicy="no-referrer"
                     onError={() => setPreviewError(true)}

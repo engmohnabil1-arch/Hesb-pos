@@ -40,6 +40,8 @@ import {
   isOrderCountableSale,
 } from './accountingEngine';
 import { addMoney, roundMoney } from './money';
+// SYNC (audit C-02): product stock is merged through the movement ledger, not by newest-wins.
+import { mergeStockLedgerRecords } from '../shared/stockLedgerMerge';
 import firebaseConfig from '../../firebase-applet-config.json';
 import {
   Order,
@@ -149,6 +151,20 @@ function isOfflineOrUnavailableError(error: unknown): boolean {
     msg.includes('could not reach cloud firestore') ||
     msg.includes('network error') ||
     msg.includes('failed to get document because the client is offline')
+  );
+}
+
+// SECURITY (audit H): Non-admin browsers receive PERMISSION_DENIED on /device_activations/{serial}
+// under hardened rules (S-02). Surface that explicitly so callers never treat it as not_found.
+function isPermissionDeniedError(error: unknown): boolean {
+  const msg = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
+  const code = String((error as { code?: string })?.code || '').toLowerCase();
+  return (
+    code === 'permission-denied' ||
+    code === 'permission_denied' ||
+    msg.includes('permission-denied') ||
+    msg.includes('permission_denied') ||
+    msg.includes('missing or insufficient permissions')
   );
 }
 
@@ -524,12 +540,12 @@ export { onAuthStateChanged };
 export type { User };
 
 export interface WorkspaceCloudPayload {
-  orders: Order[];
+  orders?: Order[];
   kdsTickets: KdsTicket[];
   tables: CafeTable[];
   products: Product[];
   expenses: Expense[];
-  zReports: ShiftZReport[];
+  zReports?: ShiftZReport[];
   suppliers?: Supplier[];
   employees?: Employee[];
   wholesaleCustomers?: WholesaleCustomer[];
@@ -700,17 +716,24 @@ function splitHubsIntoChunks(
   return splitCollectionIntoChunks('hubs', hubItems, startIndex, version);
 }
 
-function buildShardedWorkspacePayload(
+export function buildShardedWorkspacePayload(
   fullPayload: WorkspaceCloudPayload,
   version: number
 ): {
   parentPayload: WorkspaceCloudPayload;
   chunks: WorkspaceChunkWriteSpec[];
 } {
-  if (estimateUtf8Bytes(fullPayload) <= FIRESTORE_PARENT_UTF8_BUDGET) {
+  // SECURITY (audit C-10/A-12): firestore.rules explicitly rejects `syncPayload` containing
+  // `'orders'` or `'zReports'` keys (even empty arrays). Strip them defensively here too.
+  const sanitizedInput = { ...fullPayload } as Record<string, unknown>;
+  delete sanitizedInput.orders;
+  delete sanitizedInput.zReports;
+  const cleanFullPayload = sanitizedInput as unknown as WorkspaceCloudPayload;
+
+  if (estimateUtf8Bytes(cleanFullPayload) <= FIRESTORE_PARENT_UTF8_BUDGET) {
     return {
       parentPayload: {
-        ...fullPayload,
+        ...cleanFullPayload,
         overflowChunkCount: 0,
         overflowVersion: 0,
         chunkedFields: [],
@@ -719,16 +742,14 @@ function buildShardedWorkspacePayload(
     };
   }
 
-  const parentPayload: WorkspaceCloudPayload = { ...fullPayload };
+  const parentPayload: WorkspaceCloudPayload = { ...cleanFullPayload };
   const chunks: WorkspaceChunkWriteSpec[] = [];
   const chunkedFields: string[] = [];
 
   const shardCandidateArrays: Array<keyof WorkspaceCloudPayload> = [
-    'orders',
     'products',
     'deliveryCustomers',
     'expenses',
-    'zReports',
     'wholesaleCustomers',
     'suppliers',
     'kdsTickets',
@@ -996,6 +1017,19 @@ export async function pushWorkspaceToCloud(params: {
       );
       const mergedDrivers = mergeByIdPreferredLocal(drivers, existingPayload?.drivers);
 
+      // SYNC (audit C-02): a cashier device may not rewrite stock from its own snapshot. It used
+      // to wholesale-replace `stock`/`branchStocks` with whatever it last saw, so two cashiers
+      // selling from the same shelf made one device's sales vanish from the cloud — the branch
+      // balance silently went UP after a good day. Every accepted record is now merged through
+      // the movement ledger (same base => add both ledgers, deduplicated by txKey). Only when the
+      // two ledgers cannot be reconciled (no ledger, or a divergent base) does it fall back to
+      // the previous newest-wins rule, so a cashier never zeroes the owner's figures either.
+      const mergeProductKeepingLedger = (localProd: Product, cloudProd: Product): Product => {
+        const localWins = mergeByIdPreferredLocal([localProd], [cloudProd])[0] as Product;
+        const merged = mergeStockLedgerRecords(localWins, cloudProd) ??
+          mergeStockLedgerRecords(cloudProd, localWins);
+        return merged ?? localWins;
+      };
       const mergedProducts =
         syncSourceRole === 'cashier' &&
         existingPayload?.products &&
@@ -1004,9 +1038,7 @@ export async function pushWorkspaceToCloud(params: {
               .filter((p) => !(deadProducts && deadProducts.has(p.id)))
               .map((adminProd) => {
                 const localProd = products.find((p) => p.id === adminProd.id);
-                return localProd
-                  ? { ...adminProd, stock: localProd.stock, branchStocks: localProd.branchStocks ?? adminProd.branchStocks }
-                  : adminProd;
+                return localProd ? mergeProductKeepingLedger(localProd, adminProd) : adminProd;
               })
           : mergeByIdPreferredLocal(products, existingPayload?.products, deadProducts);
 
@@ -1046,12 +1078,10 @@ export async function pushWorkspaceToCloud(params: {
       // device holding the workspace document could read the full sales ledger, and any device
       // with a stale in-memory copy could resurrect deleted orders on its next push.
       const fullPayload: WorkspaceCloudPayload = stripUndefinedDeep({
-        orders: [],
         kdsTickets: mergedKdsTickets,
         tables: mergedTables,
         products: mergedProducts,
         expenses: mergedExpenses,
-        zReports: [],
         suppliers: mergedSuppliers,
         employees: mergedEmployees,
         wholesaleCustomers: mergedWholesaleCustomers,
@@ -1094,9 +1124,9 @@ export async function pushWorkspaceToCloud(params: {
         mergedOrders.length,
         Number(existingSnap.data()?.ordersCount || 0)
       );
-      const knownRevenue = roundMoney(
-        Math.max(mergedTotalRevenue, Number(existingSnap.data()?.totalRevenue || 0))
-      );
+      const cloudTotalRevenue = Number(existingSnap.data()?.totalRevenue || 0);
+      const knownRevenue =
+        cloudTotalRevenue > mergedTotalRevenue ? cloudTotalRevenue : mergedTotalRevenue;
       // ACCOUNTING (audit M-11): the counter was clamped to "never decrease", so every finished
       // ticket stayed on the owner's dashboard forever. It is now derived from the union of both
       // sides' tickets: it falls exactly when a ticket reaches `delivered` and never otherwise.
@@ -1290,6 +1320,8 @@ export interface CloudDeviceActivationResult {
   signedToken?: string;
   activityCode?: string;
   offline?: boolean;
+  permissionDenied?: boolean;
+  unavailable?: boolean;
   error?: string;
 }
 
@@ -1327,9 +1359,18 @@ export async function fetchCloudDeviceActivation(
     if (isOfflineOrUnavailableError(error)) {
       return { found: false, revoked: false, offline: true, error: 'تعذر الوصول للسحابة (أوفلاين)' };
     }
+    if (isPermissionDeniedError(error)) {
+      return {
+        found: false,
+        revoked: false,
+        permissionDenied: true,
+        error: error instanceof Error ? error.message : 'قراءة سجل التفعيل السحابي محصورة بالإدارة',
+      };
+    }
     return {
       found: false,
       revoked: false,
+      unavailable: true,
       error: error instanceof Error ? error.message : 'تعذر التحقق السحابي',
     };
   }

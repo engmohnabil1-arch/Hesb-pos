@@ -21,7 +21,8 @@ import {
 } from './storeSyncRooms.ts';
 import { mergeByIdArray, reconcileProductStock } from './storeSyncRoomStore.ts';
 import type { StoredSyncRoom, SyncRoomMutation } from './storeSyncRoomStore.ts';
-import { hasVerifiedOwnerToken } from './ownerAuth.ts';
+import { hasVerifiedBootstrapOwnerToken } from './ownerAuth.ts';
+import { isDeviceLicenseRevoked, normalizeDeviceSerial } from './saasDeviceStatus.ts';
 
 export interface StoreSyncRoutesDeps {
   readSyncRoom: (storeCode: string, sectorKey: string) => StoredSyncRoom | null;
@@ -47,6 +48,54 @@ export function registerStoreSyncRoutes(app: Express, deps: StoreSyncRoutesDeps)
     requireVerifiedOwner,
   } = deps;
   const HESBA_SYNC_DIR = deps.syncDir;
+
+// SECURITY (audit H-02): room payload keys a device role may never READ or WRITE. /push already
+// enforced these on writes (403 for destructive replaceKeys, silent skip for routine merges);
+// /state and the /push 409-conflict body returned the whole room to any valid token, so a KDS
+// or POS token could read staff, pricing config and financial settings it cannot write. The
+// read-side filter below applies the exact same sets, resolved from the token-bound role.
+type SyncDeviceRole = 'pos' | 'admin' | 'kds' | 'full';
+const EMPTY_SYNC_PROTECTED_KEYS = new Set<string>();
+const KDS_PROTECTED_KEYS = new Set([
+  'employees',
+  'receiptSettings',
+  'suppliers',
+  'wholesaleCustomers',
+  'drivers',
+  'expenses',
+  'zReports',
+  'pairedDevices',
+]);
+const POS_PROTECTED_KEYS = new Set(['employees', 'receiptSettings', 'pairedDevices']);
+
+const protectedKeysForSyncRole = (role: SyncDeviceRole): ReadonlySet<string> =>
+  role === 'kds' ? KDS_PROTECTED_KEYS : role === 'pos' ? POS_PROTECTED_KEYS : EMPTY_SYNC_PROTECTED_KEYS;
+
+// SECURITY (audit C-05): tokens without a boundRole in legacy rooms default to 'pos', never 'full'.
+const resolveBoundSyncRole = (
+  room: StoredSyncRoom,
+  presentedToken: string,
+  requestedRole?: unknown
+): SyncDeviceRole => {
+  const boundRole = presentedToken ? room.sessionTokenRoles?.[sha256Hex(presentedToken)] : undefined;
+  if (boundRole === 'pos' || boundRole === 'admin' || boundRole === 'kds' || boundRole === 'full') {
+    return boundRole;
+  }
+  return requestedRole === 'kds' ? 'kds' : 'pos';
+};
+
+const filterSyncDataForRole = (
+  data: Record<string, unknown>,
+  role: SyncDeviceRole
+): Record<string, unknown> => {
+  const protectedKeys = protectedKeysForSyncRole(role);
+  if (protectedKeys.size === 0) return data;
+  const filtered: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (!protectedKeys.has(key)) filtered[key] = value;
+  }
+  return filtered;
+};
 
 const syncPinFailures = new Map<string, { count: number; lockUntilMs: number }>();
 const SYNC_PIN_MAX_FAILURES = 5;
@@ -99,6 +148,18 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
     };
     let deviceRole: 'pos' | 'admin' | 'kds' | 'full' = requestedRole;
     const branchName = String(req.body?.branchName || 'الفرع الرئيسي').trim().slice(0, 80);
+    // SECURITY (audit D): bind SaaS deviceSerial to sync pairing & reject suspended/revoked terminals.
+    const presentedSerial = normalizeDeviceSerial(
+      req.body?.deviceSerial || req.get('x-hesba-device-serial')
+    );
+    if (presentedSerial && isDeviceLicenseRevoked(HESBA_SYNC_DIR, presentedSerial)) {
+      res.status(403).json({
+        ok: false,
+        code: 'DEVICE_LICENSE_REVOKED',
+        error: 'تم تعليق أو إيقاف ترخيص هذا الجهاز ولا يمكن ربطه بالمزامنة السحابية.',
+      });
+      return;
+    }
 
     if (storeCode.length < 3) {
       res.status(400).json({
@@ -168,9 +229,10 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
       const knownTokens = Array.isArray(room.sessionTokenHashes) ? room.sessionTokenHashes : [];
       const tokenAccepted =
         Boolean(presentedToken) && verifySessionToken(presentedToken, knownTokens);
-      // A brand-new device pairs only under the owner's Firebase session, with the store's
+      // A brand-new device pairs only under the bootstrap owner's Firebase session, with the store's
       // full PIN — i.e. the owner really opened this door.
-      const ownerAccept = await hasVerifiedOwnerToken(req.get('authorization') || '');
+      // SECURITY (audit F): read-only extra accounts (HESBA_OWNER_EMAILS) cannot bootstrap store devices.
+      const ownerAccept = await hasVerifiedBootstrapOwnerToken(req.get('authorization') || '');
       if (process.env.HESBA_ALLOW_PIN_ONLY_PAIRING !== '1' && !tokenAccepted && !ownerAccept) {
         console.warn(
           '[Hesba Sync] Rejected pairing for',
@@ -212,6 +274,16 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
         }
         deviceRole = effectiveRequestedRole;
       }
+      const priorSerial = normalizeDeviceSerial(room.sessionTokenSerials?.[presentedTokenHash]);
+      if (priorSerial && isDeviceLicenseRevoked(HESBA_SYNC_DIR, priorSerial)) {
+        res.status(403).json({
+          ok: false,
+          code: 'DEVICE_LICENSE_REVOKED',
+          error: 'تم تعليق أو إيقاف ترخيص هذا الجهاز ولا يمكن ربطه بالمزامنة السحابية.',
+        });
+        return;
+      }
+      const effectiveSerial = presentedSerial || priorSerial;
       room.sessionTokenHashes = [tokenHash, ...(room.sessionTokenHashes || [])].slice(0, 40);
       // Bind this token to the role it was paired with, and drop bindings for tokens that have
       // been rotated out of sessionTokenHashes.
@@ -224,11 +296,21 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
         if (nextRoles[hash]) prunedRoles[hash] = nextRoles[hash];
       }
       room.sessionTokenRoles = prunedRoles;
+      const nextSerials: Record<string, string> = {
+        ...(room.sessionTokenSerials || {}),
+        ...(effectiveSerial ? { [tokenHash]: effectiveSerial } : {}),
+      };
+      const prunedSerials: Record<string, string> = {};
+      for (const hash of room.sessionTokenHashes) {
+        if (nextSerials[hash]) prunedSerials[hash] = nextSerials[hash];
+      }
+      room.sessionTokenSerials = prunedSerials;
       room.connectedDevices[deviceId] = {
         deviceId,
         deviceName,
         deviceRole,
         branchName,
+        deviceSerial: effectiveSerial || undefined,
         lastSeenIso: nowIso,
       };
       if (storeName && (!room.storeName || room.storeName === 'حِسبة POS')) {
@@ -261,6 +343,7 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
         pinHash: hashSyncPin(syncPin, pinSalt),
         sessionTokenHashes: [tokenHash],
         sessionTokenRoles: { [tokenHash]: deviceRole },
+        sessionTokenSerials: presentedSerial ? { [tokenHash]: presentedSerial } : {},
         syncVersion: 1,
         updatedAtIso: nowIso,
         updatedByDeviceId: deviceId,
@@ -270,6 +353,7 @@ app.post('/api/store-sync/pair', async (req: Request, res: Response) => {
             deviceName,
             deviceRole,
             branchName,
+            deviceSerial: presentedSerial || undefined,
             lastSeenIso: nowIso,
           },
         },
@@ -338,6 +422,23 @@ const authenticateStoreRequest = (
     });
     return null;
   }
+  // SECURITY (audit D): Reject revoked/suspended SaaS devices on /state, /push, and /sse-ticket
+  // even when the device omits deviceSerial in subsequent calls (via its token-bound serial).
+  const boundSerial = normalizeDeviceSerial(room.sessionTokenSerials?.[sha256Hex(token)]);
+  const headerOrBodySerial = normalizeDeviceSerial(
+    req.body?.deviceSerial || req.get('x-hesba-device-serial')
+  );
+  if (
+    (boundSerial && isDeviceLicenseRevoked(HESBA_SYNC_DIR, boundSerial)) ||
+    (headerOrBodySerial && isDeviceLicenseRevoked(HESBA_SYNC_DIR, headerOrBodySerial))
+  ) {
+    res.status(403).json({
+      ok: false,
+      code: 'DEVICE_LICENSE_REVOKED',
+      error: 'تم تعليق أو إيقاف ترخيص هذا الجهاز — تم إيقاف المزامنة عن هذه المحطة.',
+    });
+    return null;
+  }
   return room;
 };
 
@@ -359,6 +460,10 @@ app.get('/api/store-sync/health', requireVerifiedOwner, (_req: Request, res: Res
 app.get('/api/store-sync/state', (req: Request, res: Response) => {
   const room = authenticateStoreRequest(req, res);
   if (!room) return;
+  // SECURITY (audit H-02): role-scoped read. The role comes from the token binding, never from a
+  // client claim; legacy tokens without one default to 'pos' (C-05), so no device can read staff
+  // or financial configuration it is not allowed to write either.
+  const readerRole = resolveBoundSyncRole(room, getPresentedSyncToken(req));
   res.json({
     ok: true,
     storeCode: room.storeCode,
@@ -369,7 +474,7 @@ app.get('/api/store-sync/state', (req: Request, res: Response) => {
     updatedAtIso: room.updatedAtIso,
     updatedByDeviceId: room.updatedByDeviceId,
     connectedDevices: formatConnectedDevicesList(room),
-    data: room.data || {},
+    data: filterSyncDataForRole(room.data || {}, readerRole),
   });
 });
 
@@ -423,24 +528,8 @@ app.post('/api/store-sync/push', rateLimitStoreSyncPush, async (req: Request, re
     // SECURITY (audit H-05 + C-05): KDS never owns staff, pricing, expenses, devices, or financial
     // settings; POS never owns staff/device/receipt configuration. Routine sync skips disallowed
     // fields in body merges so client snapshots still succeed, while destructive `replaceKeys`
-    // is rejected with 403.
-    const KDS_PROTECTED_KEYS = new Set([
-      'employees',
-      'receiptSettings',
-      'suppliers',
-      'wholesaleCustomers',
-      'drivers',
-      'expenses',
-      'zReports',
-      'pairedDevices',
-    ]);
-    const POS_PROTECTED_KEYS = new Set(['employees', 'receiptSettings', 'pairedDevices']);
-    const protectedKeysForRole =
-      deviceRole === 'kds'
-        ? KDS_PROTECTED_KEYS
-        : deviceRole === 'pos'
-        ? POS_PROTECTED_KEYS
-        : new Set<string>();
+    // is rejected with 403. (Same sets now also scope /state reads — audit H-02.)
+    const protectedKeysForRole = protectedKeysForSyncRole(deviceRole);
 
     if (protectedKeysForRole.size > 0) {
       const privilegedReplace = Array.from(protectedKeysForRole).filter((key) =>
@@ -594,12 +683,25 @@ app.post('/api/store-sync/push', rateLimitStoreSyncPush, async (req: Request, re
 
       // Heartbeat/devices only: every device that talks to the server is registered even
       // when it had nothing to write.
+      const resolvedDeviceSerial =
+        normalizeDeviceSerial(
+          presentedSyncToken ? currentRoom.sessionTokenSerials?.[sha256Hex(presentedSyncToken)] : ''
+        ) ||
+        normalizeDeviceSerial(req.body?.deviceSerial || req.get('x-hesba-device-serial')) ||
+        normalizeDeviceSerial(currentRoom.connectedDevices[deviceId]?.deviceSerial);
+      if (resolvedDeviceSerial && presentedSyncToken) {
+        currentRoom.sessionTokenSerials = {
+          ...(currentRoom.sessionTokenSerials || {}),
+          [sha256Hex(presentedSyncToken)]: resolvedDeviceSerial,
+        };
+      }
       currentRoom.connectedDevices[deviceId] = {
         deviceId,
         deviceName,
         deviceRole,
         branchName,
         cashierName: cashierName || undefined,
+        deviceSerial: resolvedDeviceSerial || undefined,
         lastSeenIso: nowIso,
       };
       if (storeName) currentRoom.storeName = storeName;
@@ -647,6 +749,9 @@ app.post('/api/store-sync/push', rateLimitStoreSyncPush, async (req: Request, re
       return;
     }
     if (outcome.kind === 'conflict') {
+      // SECURITY (audit H-02): the conflict body carries the server snapshot for client-side
+      // merging — it must be filtered to the pushing device's role exactly like /state, or the
+      // 409 becomes a read-side bypass of the write protections above.
       res.status(409).json({
         ok: false,
         code: 'SYNC_VERSION_CONFLICT',
@@ -656,7 +761,7 @@ app.post('/api/store-sync/push', rateLimitStoreSyncPush, async (req: Request, re
         updatedAtIso: outcome.updatedAtIso,
         updatedByDeviceId: outcome.updatedByDeviceId,
         connectedDevices: outcome.connectedDevices,
-        data: outcome.data,
+        data: filterSyncDataForRole(outcome.data, deviceRole),
       });
       return;
     }

@@ -341,7 +341,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
         </div>
 
         {/* Live Camera Viewfinder */}
-        <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#0F172A] border border-slate-800 flex flex-col items-center justify-center shadow-inner">
+        <div className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] flex flex-col items-center justify-center shadow-inner">
           <video
             ref={videoRef}
             autoPlay
@@ -356,11 +356,11 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
           <div className="absolute inset-x-8 h-0.5 bg-emerald-400 shadow-[0_0_10px_rgba(16,185,129,0.85)] z-10 pointer-events-none" />
 
           {!cameraActive ? (
-            <div className="relative z-10 max-w-xs border border-white/15 rounded-2xl flex flex-col items-center justify-center p-4 text-center bg-[#0F172A]/85 backdrop-blur-sm space-y-2.5">
-              <div className="h-10 w-10 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center text-emerald-400">
+            <div className="relative z-10 max-w-xs border border-[var(--md-sys-color-outline-variant)] rounded-2xl flex flex-col items-center justify-center p-4 text-center bg-[var(--md-sys-color-surface-container-lowest)]/90 backdrop-blur-sm space-y-2.5">
+              <div className="h-10 w-10 rounded-xl bg-[var(--md-sys-color-primary-container)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                 <Barcode className="h-5 w-5" />
               </div>
-              <span className="text-xs text-white font-semibold leading-snug">
+              <span className="text-xs text-[var(--md-sys-color-on-surface)] font-semibold leading-snug">
                 {cameraStatusText}
               </span>
               <div className="flex items-center gap-2 pt-1">
@@ -384,7 +384,7 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             </div>
           ) : (
             <div className="relative z-10 h-24 w-60 border-2 border-dashed border-white/75 rounded-2xl flex flex-col items-center justify-end p-2.5 text-center pointer-events-none">
-              <span className="text-[11px] text-white font-semibold bg-[#0F172A]/80 px-2.5 py-0.5 rounded-full">
+              <span className="text-[11px] text-[var(--md-sys-color-on-surface)] font-semibold bg-[var(--md-sys-color-surface-container-lowest)]/90 px-2.5 py-0.5 rounded-full">
                 {cameraStatusText}
               </span>
             </div>
@@ -400,8 +400,8 @@ export const BarcodeScannerModal: React.FC<BarcodeScannerModalProps> = ({
             className="hidden"
           />
 
-          <div className="absolute bottom-2.5 right-2.5 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0F172A]/80 border border-white/10 text-white text-[11px] font-medium">
-            <Volume2 className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
+          <div className="absolute bottom-2.5 right-2.5 z-10 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--md-sys-color-surface-container-lowest)]/90 border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] text-[11px] font-medium">
+            <Volume2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
             <span>صوت واهتزاز تلقائي عند اللقط</span>
           </div>
         </div>

@@ -19,7 +19,7 @@
     "clean": "rm -rf dist private-vault server.js",
     "lint": "tsc --noEmit && eslint .",
     "lint:rules": "eslint .",
-    "test": "bun tests/financial-core.test.ts && bun tests/security-credentials.test.ts && bun tests/security-c-e.test.ts && bun tests/interface-flows.test.ts && bun tests/utility-core.test.ts && bun tests/inventory-core.test.ts && bun tests/branch-scope.test.ts && bun tests/quick-item.test.ts && bun tests/firestore-rules.test.ts && bun tests/erp-phase3.test.ts && bun tests/growth-phase4.test.ts && bun tests/phase-a-safety-net.test.ts && bun tests/sectors-isolation.test.ts && bun tests/phase7-split-guard.test.ts && bun tests/sectors-phase4.test.ts && bun tests/ledger-chain-phase4.test.ts && bun tests/maintenance.mjs && bun tests/printer-lab.test.ts",
+    "test": "bun tests/financial-core.test.ts && bun tests/security-credentials.test.ts && bun tests/security-c-e.test.ts && bun tests/security-d-f-h.test.ts && bun tests/interface-flows.test.ts && bun tests/utility-core.test.ts && bun tests/inventory-core.test.ts && bun tests/branch-scope.test.ts && bun tests/sync-branch-stock.test.ts && bun tests/quick-item.test.ts && bun tests/firestore-rules.test.ts && bun tests/erp-phase3.test.ts && bun tests/growth-phase4.test.ts && bun tests/phase-a-safety-net.test.ts && bun tests/sectors-isolation.test.ts && bun tests/phase7-split-guard.test.ts && bun tests/sectors-phase4.test.ts && bun tests/ledger-chain-phase4.test.ts && bun tests/maintenance.mjs && bun tests/printer-lab.test.ts && bun tests/store-sync-state-role.test.ts && bun tests/inventory-wastage-branch.test.ts && bun tests/phase6-invoice-timing.test.ts && bun tests/daylight-surface-guard.test.ts",
     "test:rules": "bun x firebase-tools@15.37.0 emulators:exec --only firestore --project demo-hesba --config firebase.emulator.json \"tsx tests/firestore-rules.emulator.ts\"",
     "bench:load": "node bench/invoice-idempotency.mjs && tsx bench/filter-render.mjs && tsx bench/persist-burst.mjs",
     "bench:emulator": "sh bench/emulator/run.sh",
@@ -30,11 +30,11 @@
     "prune:audit-logs": "bun scripts/prune-audit-logs.mjs",
     "verify:rules": "bun scripts/verify-rules-live.mjs",
     "test:safety-net": "bun tests/phase-a-safety-net.test.ts",
-    "test:safety-net:node": "npx tsx tests/phase-a-safety-net.test.ts",
+    "test:safety-net:node": "bunx tsx tests/phase-a-safety-net.test.ts",
     "lint:src": "eslint src",
-    "android:sync": "npm run build && cap sync android",
-    "android:apk:debug": "npm run android:sync && cd android && gradlew.bat :app:assembleDebug",
-    "android:open": "cap open android"
+    "android:sync": "bun run build && bunx cap sync android",
+    "android:apk:debug": "bun run android:sync && cd android && gradlew.bat :app:assembleDebug",
+    "android:open": "bunx cap open android"
   },
   "dependencies": {
     "@capacitor/android": "^7",
@@ -85,7 +85,6 @@
     "esbuild": "^0.25.12",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^5.2.0",
-    "msedge-tts": "^2.1.1",
     "tailwindcss": "4.3.5",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
@@ -126,7 +125,7 @@
           ]
         }
       ],
-      "icon": "public/pwa-512x512.png"
+      "icon": "build/hesb-icon.ico"
     },
     "nsis": {
       "oneClick": false,

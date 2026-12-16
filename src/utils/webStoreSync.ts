@@ -17,7 +17,11 @@ import {
   Supplier,
   WholesaleCustomer,
 } from '../types';
-import { getPublicShareableOrigin, isClientBundleLocked } from './licenseManager';
+import {
+  getOrCreateDeviceSerial,
+  getPublicShareableOrigin,
+  isClientBundleLocked,
+} from './licenseManager';
 import { auth as firebaseAuth } from './firebaseSync';
 import { getSavedLanServerOrigin } from './lanClient';
 
@@ -241,11 +245,13 @@ export async function pairWebStoreSyncRoom(params: {
       previousSession.sectorKey === params.sectorKey
         ? previousSession.sessionToken
         : '';
+    const deviceSerial = getOrCreateDeviceSerial();
     const ownerToken = await firebaseAuth.currentUser?.getIdToken().catch(() => '') || '';
     const resp = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'x-hesba-device-serial': deviceSerial,
         ...(ownerToken ? { Authorization: `Bearer ${ownerToken}` } : {}),
       },
       signal: controller.signal,
@@ -257,6 +263,7 @@ export async function pairWebStoreSyncRoom(params: {
         businessType: params.businessType,
         storeName: params.storeName,
         deviceId: getOrCreateWebSyncDeviceId(),
+        deviceSerial,
         deviceName: params.deviceName,
         deviceRole: params.deviceRole,
         branchName: params.branchName,
@@ -311,10 +318,12 @@ export async function fetchWebStoreSyncState(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
+    const deviceSerial = getOrCreateDeviceSerial();
     const resp = await fetch(url, {
       method: 'GET',
       headers: {
         Authorization: `Bearer ${session.sessionToken}`,
+        'x-hesba-device-serial': deviceSerial,
       },
       signal: controller.signal,
     });
@@ -360,17 +369,20 @@ export async function pushWebStoreSyncDelta(params: {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 18000);
   try {
+    const deviceSerial = getOrCreateDeviceSerial();
     const resp = await fetch(url, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${params.session.sessionToken}`,
+        'x-hesba-device-serial': deviceSerial,
       },
       signal: controller.signal,
       body: JSON.stringify({
         storeCode: params.session.storeCode,
         sectorKey: params.session.sectorKey,
         deviceId: getOrCreateWebSyncDeviceId(),
+        deviceSerial,
         deviceRole: params.deviceRole,
         deviceName: params.deviceName,
         branchName: params.branchName,
@@ -450,16 +462,19 @@ export function subscribeWebStoreSyncStream(params: {
   const connect = async () => {
     if (closed) return;
     try {
+      const deviceSerial = getOrCreateDeviceSerial();
       const ticketResp = await fetch(`${base}/api/store-sync/sse-ticket`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-hesba-sync-token': params.session.sessionToken,
+          'x-hesba-device-serial': deviceSerial,
         },
         body: JSON.stringify({
           storeCode: params.session.storeCode,
           sectorKey: params.session.sectorKey,
           deviceId,
+          deviceSerial,
         }),
       });
       const ticketData = (await ticketResp.json().catch(() => null)) as {

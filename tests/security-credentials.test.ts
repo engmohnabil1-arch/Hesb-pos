@@ -23,6 +23,7 @@ import {
   verifyBootSignature,
   isHashedCredential,
   needsCredentialUpgrade,
+  tryUpgradeCredential,
   normalizeRecoveryKey,
   openBackupWithRecoveryKey,
   sealBackupWithRecoveryKey,
@@ -271,7 +272,7 @@ test('AUDIT 2.8: every sector has its own licence code, and the old GYM/RST code
   }
 });
 
-test('AUDIT 2.6: the boot signature is a keyed HMAC, and pre-2.6 bundles still open', () => {
+test('AUDIT 2.6+M-02: the boot signature is a keyed HMAC and retired FNV digests are refused', () => {
   const serial = 'HSB-2026-PRO1';
   const modern = computeBootModeSignature('kds', 'cashier', serial);
   assertEqual(modern.startsWith('HSB_BOOT_V2$'), true, 'new bundles carry the HMAC tag');
@@ -289,10 +290,12 @@ test('AUDIT 2.6: the boot signature is a keyed HMAC, and pre-2.6 bundles still o
   assertEqual(isAcceptableBootSignature(modern, 'kds', 'cashier', 'HSB-ZZZZ-9999'), false, 'another serial is refused');
   assertEqual(isAcceptableBootSignature(undefined, 'kds', 'cashier', serial), false, 'no signature at all is refused');
 
-  // Golden rule: a bundle minted by the previous release must keep opening.
+  // AUDIT M-02: the retired pre-2.6 FNV format is refused outright — current bundles are HMAC-only.
+  // (This reverses the earlier golden rule deliberately: keeping a ~48-bit second path alive forever
+  // bought nothing once the signer stopped emitting it.)
   const legacy = computeLegacyFnvBootSignature('kds', 'cashier', serial);
-  assertEqual(isAcceptableBootSignature(legacy, 'kds', 'cashier', serial), true, 'legacy FNV digest still opens');
-  assertEqual(isAcceptableBootSignature(legacy, 'admin', 'cashier', serial), false, 'legacy digest is still bound');
+  assertEqual(isAcceptableBootSignature(legacy, 'kds', 'cashier', serial), false, 'legacy FNV digest refused (M-02)');
+  assertEqual(isAcceptableBootSignature(legacy, 'admin', 'cashier', serial), false, 'legacy digest refused for any mode');
 });
 
 test('AUDIT M-13: role PINs are stored as salted S3 digests, not as recoverable blobs', () => {
@@ -320,6 +323,23 @@ test('AUDIT M-13: role PINs are stored as salted S3 digests, not as recoverable 
 
   // Legacy S2 records issued by the previous release must keep opening.
   assertEqual(verifyRoleCredential('4821', 'HSB$PIN$S2$0011$' + 'A'.repeat(64)), false, 'corrupt S2 refused');
+});
+
+test('AUDIT PBKDF2-210k: new S3 hashes cost 210000 and below-target records upgrade on verify', () => {
+  const fresh = hashCredentialSalted('4821');
+  assertEqual(fresh.startsWith('HSB$PIN$S3$210000$'), true, 'new hashes use 210000 iterations');
+  assertEqual(needsCredentialUpgrade(fresh), false, '210k record needs no upgrade');
+  // A pre-raise 8000-iteration S3 record (same salt/digest shape) still verifies...
+  const lowIters = fresh.replace('HSB$PIN$S3$210000$', 'HSB$PIN$S3$8000$');
+  assertEqual(needsCredentialUpgrade(lowIters), true, '8000-iteration record is flagged for upgrade');
+  // ...and the upgrade helper re-hashes the plaintext at the current cost.
+  const upgraded = tryUpgradeCredential('4821', lowIters, 'admin');
+  assertEqual(upgraded.startsWith('HSB$PIN$S3$210000$'), true, 'upgrade lands at 210000 iterations');
+  assertEqual(needsCredentialUpgrade(upgraded), false, 'upgraded record needs no further upgrade');
+  assertEqual(verifyRoleCredential('4821', upgraded, 'admin'), true, 'upgraded record verifies');
+  assertEqual(verifyRoleCredential('4822', upgraded, 'admin'), false, 'upgraded record refuses a wrong PIN');
+  // A current-cost record is returned unchanged (no gratuitous re-hash).
+  assertEqual(tryUpgradeCredential('4821', fresh, 'admin'), fresh, 'current record returned unchanged');
 });
 
 suite.run();

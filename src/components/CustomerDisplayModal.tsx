@@ -14,6 +14,7 @@ import { CartItem, Currency, Dialect } from '../types';
 import { formatCurrency } from '../utils/formatters';
 import { AppLogo } from './AppLogo';
 import { normalizeLang } from '../utils/i18n';
+import { sanitizeImageUrl } from '../utils/urlSecurity';
 import { EmptyStateView, StatusIndicator } from './ui/SaasPrimitives';
 
 interface CustomerDisplayModalProps {
@@ -83,12 +84,12 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top CDS Frame Bar */}
-        <div className="bg-[#0F172A] dark:bg-[#0D131D] px-5 py-3.5 flex items-center justify-between border-b border-white/10">
+        <div className="bg-[var(--md-sys-color-surface-container-lowest)] px-5 py-3.5 flex items-center justify-between border-b border-[var(--md-sys-color-outline-variant)]">
           <div className="flex items-center gap-3">
             <AppLogo size="sm" theme="obsidian" />
             <div>
               <div className="flex items-center gap-2.5 flex-wrap">
-                <span className="text-xs sm:text-sm font-extrabold text-white">
+                <span className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
                   {isEn
                     ? 'Interactive Customer Display Screen (CDS)'
                     : 'شاشة عرض العميل التفاعلية (Customer Display Screen - CDS)'}
@@ -184,9 +185,9 @@ export const CustomerDisplayModal: React.FC<CustomerDisplayModalProps> = ({
                         </span>
                         <div className="relative h-12 w-12 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] shrink-0 overflow-hidden flex items-center justify-center">
                           <ShoppingBag className="h-5 w-5 text-[var(--md-sys-color-on-surface-variant)]" />
-                          {item.product.imageUrl && (
+                          {sanitizeImageUrl(item.product.imageUrl) && (
                             <img
-                              src={item.product.imageUrl}
+                              src={sanitizeImageUrl(item.product.imageUrl)}
                               alt={item.product.nameEg}
                               referrerPolicy="no-referrer"
                               onError={(e) => {
@@ -436,7 +437,7 @@ export const CustomerDisplayStandalone: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen w-full bg-[#0F172A] dark:bg-[#0D131D] p-4 sm:p-8 flex items-center justify-center">
+    <div className="min-h-screen w-full bg-[var(--md-sys-color-surface)] p-4 sm:p-8 flex items-center justify-center">
       <div className="w-full max-w-6xl">
         <CustomerDisplayModal
           isOpen={true}

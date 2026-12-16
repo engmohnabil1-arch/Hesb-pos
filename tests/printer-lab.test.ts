@@ -44,11 +44,64 @@ expect(read('electron/preload.cjs').includes('printRaw'), 'preload does not expo
 expect(fs.existsSync(path.join(ROOT, 'electron/raw-print.ps1')), 'raw print helper file missing');
 expect(read('scripts/build-desktop.mjs').includes('raw-print.ps1'), 'helper is not shipped with the build');
 
+import {
+  isAllowedPrinterPort,
+  isValidBluetoothMac,
+  validatePrivateSubnetPrefix as validateAndroidSubnetPrefix,
+  validatePrivateTcpTarget,
+} from '../src/utils/androidPrinter.ts';
+
 // --- the renderer transport explains every failure code it can raise ---
 const transportSource = read('src/utils/printTransport.ts');
-for (const code of ['RAW_PRINT_FAILED', 'RAW_HELPER_MISSING', 'INVALID_TARGET', 'UNREACHABLE', 'HARDWARE_TOKEN_MISSING']) {
+for (const code of [
+  'RAW_PRINT_FAILED',
+  'RAW_HELPER_MISSING',
+  'INVALID_TARGET',
+  'UNREACHABLE',
+  'HARDWARE_TOKEN_MISSING',
+  'BLUETOOTH_OFF',
+  'PERMISSION_REQUIRED',
+  'INVALID_PRINTER_ADDRESS',
+  'BLUETOOTH_PRINT_FAILED',
+  'NETWORK_PRINT_FAILED',
+]) {
   expect(transportSource.includes(code), 'failure text missing for ' + code);
 }
+
+// --- Android native Bluetooth (SPP/BLE) + TCP 9100 bridge & manifest permissions ---
+const pluginPath = 'android/app/src/main/java/com/hesba/pos/HesbaPrinterPlugin.java';
+expect(fs.existsSync(path.join(ROOT, pluginPath)), 'HesbaPrinterPlugin.java missing');
+const pluginSource = read(pluginPath);
+for (const token of [
+  '00001101-0000-1000-8000-00805F9B34FB',
+  'BluetoothGattCallback',
+  'getBluetoothDevices',
+  'printBluetooth',
+  'probeTcp',
+  'printTcp',
+  'scanTcpSubnet',
+  'isPrivateLanIpv4',
+  'isPrivateSubnetPrefix',
+]) {
+  expect(pluginSource.includes(token), 'Android plugin missing ' + token);
+}
+expect(
+  read('android/app/src/main/java/com/hesba/pos/MainActivity.java').includes('registerPlugin(HesbaPrinterPlugin.class)'),
+  'MainActivity.java must register HesbaPrinterPlugin'
+);
+const manifestSource = read('android/app/src/main/AndroidManifest.xml');
+for (const perm of ['BLUETOOTH_CONNECT', 'BLUETOOTH_SCAN', 'BLUETOOTH_ADMIN', 'neverForLocation']) {
+  expect(manifestSource.includes(perm), 'AndroidManifest.xml missing ' + perm);
+}
+
+// --- Android TypeScript validator rejects public IPs, disallowed ports & invalid MACs ---
+expect(validatePrivateTcpTarget('192.168.1.50', 9100).ok === true, 'private LAN IP + 9100 should pass');
+expect(validatePrivateTcpTarget('8.8.8.8', 9100).ok === false, 'public IP must fail');
+expect(validatePrivateTcpTarget('192.168.1.50', 22).ok === false, 'non-printer port 22 must fail');
+expect(isAllowedPrinterPort(9100) && isAllowedPrinterPort(631) && !isAllowedPrinterPort(80), 'printer port allowlist check');
+expect(validateAndroidSubnetPrefix('192.168.1') === '192.168.1', 'private subnet should pass');
+expect(validateAndroidSubnetPrefix('8.8.8') === null, 'public subnet must fail');
+expect(isValidBluetoothMac('AA:BB:CC:11:22:33') && !isValidBluetoothMac('not-a-mac'), 'MAC validation check');
 
 if (failures.length) {
   console.error('printer lab guard failures:');

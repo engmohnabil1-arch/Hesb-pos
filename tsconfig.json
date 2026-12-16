@@ -29,5 +29,17 @@
      *  Run:  npx tsc --noEmit   (must stay at 0 errors after every commit)
      * ─────────────────────────────────────────────────────────────────────── */
     "strict": true
-  }
+  },
+  "exclude": [
+    "node_modules",
+    "dist",
+    "dist-sectors",
+    "release",
+    "electron-dist",
+    "android",
+    "public",
+    "developer-vault",
+    "private-vault",
+    ".local-tmp"
+  ]
 }

@@ -43,6 +43,7 @@ import {
 import { analyzeBusinessAdvisor } from '../utils/businessAdvisorEngine';
 import { readSectorScopedHubState } from '../utils/sectorHubSync';
 import { normalizeLang } from '../utils/i18n';
+import { sanitizeImageUrl } from '../utils/urlSecurity';
 import {
   Order,
   Product,
@@ -1504,9 +1505,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           </td>
                           <td>
                             <div className="flex items-center gap-3">
-                              {entry.product.imageUrl && !failedImages[entry.product.id] ? (
+                              {sanitizeImageUrl(entry.product.imageUrl) && !failedImages[entry.product.id] ? (
                                 <img
-                                  src={entry.product.imageUrl}
+                                  src={sanitizeImageUrl(entry.product.imageUrl)}
                                   alt={entry.product.nameEg}
                                   referrerPolicy="no-referrer"
                                   onError={() =>

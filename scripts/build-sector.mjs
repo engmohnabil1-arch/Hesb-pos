@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const VALID_SECTORS = [
   'restaurant_cafe',
@@ -35,21 +37,36 @@ for (const sector of targets) {
   }
 }
 
+// BUILD (audit P-01): this loop used to spawn `npx`, which fails two ways:
+//   - Windows: `spawnSync('npx.cmd', ...)` returns EINVAL and the build exits 1 before Vite runs;
+//   - everywhere: DECISIONS.md D-010 forbids npx/npm in this repo.
+// The Vite CLI is resolved from the local install and run with the current Node binary, so no
+// package manager is involved and the exact pinned version in bun.lock is the one that builds.
+// The repo path contains Arabic characters, spaces and an ampersand, so import.meta.url must go
+// through fileURLToPath (URL().pathname alone leaves %-escapes and a broken "&-erp" segment).
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const viteBin = path.resolve(repoRoot, 'node_modules', 'vite', 'bin', 'vite.js');
+
+if (!existsSync(viteBin)) {
+  console.error(
+    `Vite CLI not found at ${viteBin}. Run "bun install" first (DECISIONS.md D-010).`
+  );
+  process.exit(1);
+}
+
 for (const sector of targets) {
   const outDir = path.join('dist-sectors', sector);
   console.log(`\n>>> Building standalone sector bundle: ${sector} -> ${outDir}`);
-  const result = spawnSync(
-    process.platform === 'win32' ? 'npx.cmd' : 'npx',
-    ['vite', 'build', '--outDir', outDir],
-    {
-      stdio: 'inherit',
-      env: {
-        ...process.env,
-        VITE_SECTOR: sector,
-      },
-    }
-  );
-  if (result.status !== 0) {
+  const result = spawnSync(process.execPath, [viteBin, 'build', '--outDir', outDir], {
+    stdio: 'inherit',
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      VITE_SECTOR: sector,
+    },
+  });
+  if (result.error || result.status !== 0) {
+    if (result.error) console.error(`Failed to start Vite for ${sector}:`, result.error);
     process.exit(result.status || 1);
   }
 }

@@ -2,6 +2,7 @@ import { BusinessActivityMode, Product } from '../types';
 import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
 import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
 import { downloadCsvFile } from './csv';
+import { sanitizeImageUrl } from './urlSecurity';
 import {
   applySectorHubsSnapshot,
   collectSectorHubsSnapshot,
@@ -43,20 +44,25 @@ export function exportProductsToCsv(
     'الوحدة (Unit)',
     'الباركود (Barcode)',
     'حد النواقص (LowStock)',
+    'تتبع المخزون (TrackStock)',
   ];
 
-  const rows = products.map((p) => [
-    p.id,
-    p.sku,
-    p.nameEg || p.nameAr,
-    p.category,
-    p.price,
-    p.cost,
-    p.stock,
-    p.unit,
-    p.barcode || '',
-    p.lowStockThreshold || 5,
-  ]);
+  const rows = products.map((p) => {
+    const isTracked = p.trackStock !== false;
+    return [
+      p.id,
+      p.sku,
+      p.nameEg || p.nameAr,
+      p.category,
+      p.price,
+      p.cost,
+      isTracked ? p.stock : 0,
+      p.unit,
+      p.barcode || '',
+      isTracked ? p.lowStockThreshold || 5 : 0,
+      isTracked ? 'true' : 'false',
+    ];
+  });
 
   downloadCsvFile(
     `hesba-${businessType}-catalog-${new Date().toISOString().slice(0, 10)}.csv`,
@@ -66,11 +72,11 @@ export function exportProductsToCsv(
 }
 
 /**
- * Downloads an activity-specific Excel/CSV template with realistic sample rows for the active business type.
+ * Returns activity-specific Excel/CSV template sample rows for the active business type.
  */
-export function downloadMenuCsvTemplate(
+export function getMenuCsvSamples(
   businessType: BusinessActivityMode = 'restaurant_cafe'
-): void {
+): Product[] {
   const samplesByActivity: Record<string, Product[]> = {
     electrical_hardware: [
       {
@@ -144,12 +150,15 @@ export function downloadMenuCsvTemplate(
         nameAr: 'اشتراك جيم ربع سنوي (3 شهور شامل الكارديو والحديد)',
         nameEg: 'اشتراك جيم ربع سنوي (3 شهور شامل الكارديو والحديد)',
         nameEn: '3-Month Gym Membership',
-        category: 'specialty_beans',
+        category: 'services',
         price: 1800,
-        cost: 200,
-        stock: 500,
+        cost: 0,
+        costEstimated: true,
+        costSource: 'service_line',
+        stock: 0,
+        trackStock: false,
         unit: 'عضوية 90 يوم',
-        lowStockThreshold: 10,
+        lowStockThreshold: 0,
         imageUrl: '',
       },
       {
@@ -304,12 +313,13 @@ export function downloadMenuCsvTemplate(
         nameAr: 'قص وتدريج شعر رجالي + تحديد ذقن واستشوار',
         nameEg: 'قص وتدريج شعر رجالي + تحديد ذقن واستشوار',
         nameEn: 'Men Haircut & Beard Trim',
-        category: 'specialty_beans',
+        category: 'services',
         price: 160,
         cost: 25,
-        stock: 999,
+        stock: 0,
+        trackStock: false,
         unit: 'حلاقة رجالي 💈',
-        lowStockThreshold: 5,
+        lowStockThreshold: 0,
         imageUrl: '',
       },
       {
@@ -319,12 +329,13 @@ export function downloadMenuCsvTemplate(
         nameAr: 'غسيل وسشوار وويفي شعر حريمي + سيروم أرجان',
         nameEg: 'غسيل وسشوار وويفي شعر حريمي + سيروم أرجان',
         nameEn: 'Women Hair Blow-Dry & Styling',
-        category: 'specialty_beans',
+        category: 'services',
         price: 250,
         cost: 45,
-        stock: 999,
+        stock: 0,
+        trackStock: false,
         unit: 'كوافير حريمي 💇‍♀️',
-        lowStockThreshold: 5,
+        lowStockThreshold: 0,
         imageUrl: '',
       },
     ],
@@ -412,7 +423,16 @@ export function downloadMenuCsvTemplate(
     },
   ];
 
-  const selectedSamples = samplesByActivity[businessType] || defaultSamples;
+  return samplesByActivity[businessType] || defaultSamples;
+}
+
+/**
+ * Downloads an activity-specific Excel/CSV template with realistic sample rows for the active business type.
+ */
+export function downloadMenuCsvTemplate(
+  businessType: BusinessActivityMode = 'restaurant_cafe'
+): void {
+  const selectedSamples = getMenuCsvSamples(businessType);
   exportProductsToCsv(selectedSamples, businessType);
 }
 
@@ -487,6 +507,7 @@ export function parseProductsFromCsv(
     'cold_signature',
     'pastries',
     'gear',
+    'services',
   ];
 
   const batchStamp = Date.now().toString().slice(-6);
@@ -505,6 +526,7 @@ export function parseProductsFromCsv(
       rawUnit,
       rawBarcode,
       rawLowStock,
+      rawTrackStock,
     ] = cols;
     const name = (rawName || '').trim();
     if (!name) continue;
@@ -529,8 +551,18 @@ export function parseProductsFromCsv(
     const parsedCost = normalizeCsvNum(rawCost);
     const cost = Math.max(0, parsedCost ?? (existing?.cost ?? 0));
 
+    const trackToken = (rawTrackStock || '').trim().toLowerCase();
+    const trackStock: boolean =
+      trackToken === 'false' || trackToken === '0' || trackToken === 'no' || trackToken === 'لا'
+        ? false
+        : trackToken === 'true' || trackToken === '1' || trackToken === 'yes' || trackToken === 'نعم'
+        ? true
+        : category === 'services'
+        ? false
+        : existing?.trackStock ?? true;
+
     const parsedStock = normalizeCsvNum(rawStock);
-    const stock = Math.max(0, parsedStock ?? (existing?.stock ?? 0));
+    const stock = trackStock ? Math.max(0, parsedStock ?? (existing?.stock ?? 0)) : 0;
 
     const unit = (rawUnit || existing?.unit || 'قطعة').trim();
 
@@ -544,7 +576,9 @@ export function parseProductsFromCsv(
     usedBarcodes.add(barcode);
 
     const parsedLowStock = normalizeCsvNum(rawLowStock);
-    const lowStockThreshold = Math.max(1, parsedLowStock ?? (existing?.lowStockThreshold ?? 10));
+    const lowStockThreshold = trackStock
+      ? Math.max(1, parsedLowStock ?? (existing?.lowStockThreshold ?? 10))
+      : 0;
 
     if (existing) {
       mapById.set(id, {
@@ -556,9 +590,11 @@ export function parseProductsFromCsv(
         price,
         cost,
         stock,
+        trackStock,
         unit,
         barcode,
         lowStockThreshold,
+        imageUrl: sanitizeImageUrl(existing.imageUrl),
       });
       updatedCount++;
     } else {
@@ -573,6 +609,7 @@ export function parseProductsFromCsv(
         price,
         cost,
         stock,
+        trackStock,
         unit,
         lowStockThreshold,
         imageUrl:

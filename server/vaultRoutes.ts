@@ -24,6 +24,7 @@ export interface VaultRoutesDeps {
   rootDir: string;
   isProd: boolean;
   requireVerifiedOwner: (req: Request, res: Response, next: NextFunction) => void;
+  requireBootstrapOwner?: (req: Request, res: Response, next: NextFunction) => void;
   resolveOwnerPrivateKeyPayload: () => OwnerPrivateKeyPayload | null;
   getSigningKeyStatus: () => SigningKeyStatus;
   persistLocalSigningKeyFile: (privateKeyHex: string) => { privateKeyHex: string; publicKeyHex: string; source: 'local_file' };
@@ -37,6 +38,9 @@ export function registerVaultRoutes(app: Express, deps: VaultRoutesDeps) {
     getSigningKeyStatus,
     persistLocalSigningKeyFile,
   } = deps;
+  // SECURITY (audit F): Write/secret/signing operations require a bootstrap owner, never a
+  // read-only HESBA_OWNER_EMAILS account.
+  const requireBootstrapOwner = deps.requireBootstrapOwner || requireVerifiedOwner;
   const __dirname = deps.rootDir;
   const IS_PROD = deps.isProd;
   const LOCAL_PRIVATE_KEY_PATH = deps.localPrivateKeyPath;
@@ -109,7 +113,7 @@ app.get('/api/vault/status', requireVerifiedOwner, async (req: Request, res: Res
 });
 
 
-app.post('/api/vault/init-signing-key', requireVerifiedOwner, (req: Request, res: Response) => {
+app.post('/api/vault/init-signing-key', requireBootstrapOwner, (req: Request, res: Response) => {
   if (IS_PROD) {
     res.status(404).type('text/plain').send('Not Found');
     return;
@@ -196,7 +200,7 @@ app.post('/api/vault/init-signing-key', requireVerifiedOwner, (req: Request, res
   }
 });
 
-app.get('/api/vault/core-bundle', requireVerifiedOwner, async (_req: Request, res: Response) => {
+app.get('/api/vault/core-bundle', requireBootstrapOwner, async (_req: Request, res: Response) => {
   try {
     const built = await ensurePrivateCoreTemplateBuilt(__dirname, {
       rebuildIfStale: true,
@@ -213,7 +217,7 @@ app.get('/api/vault/core-bundle', requireVerifiedOwner, async (_req: Request, re
   }
 });
 
-app.get('/api/vault/authority-console', requireVerifiedOwner, (_req: Request, res: Response) => {
+app.get('/api/vault/authority-console', requireBootstrapOwner, (_req: Request, res: Response) => {
   if (!fs.existsSync(AUTHORITY_CONSOLE_PATH)) {
     res.status(404).json({
       ok: false,
@@ -238,7 +242,7 @@ app.get('/api/vault/authority-console', requireVerifiedOwner, (_req: Request, re
   res.send(html);
 });
 
-app.get('/api/vault/private-key', requireVerifiedOwner, (_req: Request, res: Response) => {
+app.get('/api/vault/private-key', requireBootstrapOwner, (_req: Request, res: Response) => {
   if (IS_PROD) {
     res.status(404).type('text/plain').send('Not Found');
     return;
@@ -275,7 +279,7 @@ app.get('/api/vault/private-key', requireVerifiedOwner, (_req: Request, res: Res
 
 // License-token helpers live in server/licenseTokenHelpers.ts (Phase 7 extraction).
 
-app.post('/api/vault/issue-license', requireVerifiedOwner, (req: Request, res: Response) => {
+app.post('/api/vault/issue-license', requireBootstrapOwner, (req: Request, res: Response) => {
   if (IS_PROD) {
     res.status(404).type('text/plain').send('Not Found');
     return;
@@ -377,7 +381,7 @@ app.post('/api/vault/issue-license', requireVerifiedOwner, (req: Request, res: R
   }
 });
 
-app.post('/api/vault/issue-unlock', requireVerifiedOwner, (req: Request, res: Response) => {
+app.post('/api/vault/issue-unlock', requireBootstrapOwner, (req: Request, res: Response) => {
   if (IS_PROD) {
     res.status(404).type('text/plain').send('Not Found');
     return;

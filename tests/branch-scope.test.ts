@@ -131,4 +131,45 @@ test('App finalize call sites pass branchId (source guard)', () => {
   }
 });
 
+test('split-bill and QR paths check and deduct on the same branch (audit H-01)', () => {
+  // The split-bill check and its deduction must name the branch; a check without one compares
+  // against company-wide stock and then deducts from a branch that never had the goods.
+  const posSource = readFileSync(new URL('../src/services/posService.ts', import.meta.url), 'utf8');
+  const splitFn = posSource.split('function commitSplitItemsSaleLocked')[1] || '';
+  const splitPrechecks = splitFn.split('validateOrderStockAvailability({').slice(1);
+  assertEqual(splitPrechecks.length, 1, 'the split path has exactly one stock precheck');
+  assertEqual(
+    splitPrechecks[0].slice(0, 200).includes('branchId'),
+    true,
+    'the split-bill stock precheck must be branch-scoped'
+  );
+  const splitDeductions = splitFn.split('commitOrderStockDeduction({').slice(1);
+  assertEqual(splitDeductions.length, 1, 'the split path has exactly one deduction');
+  assertEqual(
+    splitDeductions[0].slice(0, 300).includes('branchId'),
+    true,
+    'the split-bill deduction must stay branch-scoped'
+  );
+
+  // AppModals settles customer QR orders through a second path that used to skip the branch.
+  const modalsSource = readFileSync(
+    new URL('../src/components/AppModals.tsx', import.meta.url),
+    'utf8'
+  );
+  const qrPrechecks = modalsSource.split('validateOrderStockAvailability({').slice(1);
+  assertEqual(qrPrechecks.length, 1, 'AppModals has exactly one QR stock precheck');
+  assertEqual(
+    qrPrechecks[0].slice(0, 160).includes('branchId'),
+    true,
+    'the AppModals QR precheck must be branch-scoped'
+  );
+  const qrInvoices = modalsSource.split('buildCompletedInvoice({').slice(1);
+  assertEqual(qrInvoices.length, 1, 'AppModals has exactly one QR invoice');
+  assertEqual(
+    qrInvoices[0].slice(0, 420).includes('branchId'),
+    true,
+    'the AppModals QR invoice must carry branchId'
+  );
+});
+
 suite.run();

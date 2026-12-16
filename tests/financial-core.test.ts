@@ -227,6 +227,49 @@ test('order tax engine keeps the service charge outside the tax base', () => {
   assertMoney(r.grandTotal, 124, 'grandTotal');
 });
 
+test('buildCompletedInvoice exempts isTaxExempt line items from VAT while taxing remaining items', () => {
+  const taxableProduct = {
+    id: 'p-taxable',
+    nameAr: 'بن محمص',
+    nameEg: 'بن محمص',
+    price: 100,
+    cost: 60,
+    unit: 'كيس',
+    category: 'beans',
+    stock: 10,
+    isTaxExempt: false,
+  } as unknown as Product;
+  const exemptProduct = {
+    id: 'p-exempt',
+    nameAr: 'حليب أطفال معفى',
+    nameEg: 'حليب أطفال معفى',
+    price: 50,
+    cost: 40,
+    unit: 'علبة',
+    category: 'baby',
+    stock: 10,
+    isTaxExempt: true,
+  } as unknown as Product;
+
+  const inv = buildCompletedInvoice({
+    existingInvoices: [],
+    items: [
+      { product: taxableProduct, quantity: 1 },
+      { product: exemptProduct, quantity: 1 },
+    ],
+    branchName: 'الفرع الرئيسي',
+    taxNumber: '300000000000003',
+    cashierName: 'أحمد',
+    orderType: 'takeaway',
+    paymentMethod: 'cash',
+    taxRatePercent: 14,
+  });
+
+  assertMoney(inv.subtotal, 150, 'subtotal');
+  assertMoney(inv.taxAmount, 14, '14% VAT applied only to taxable 100 EGP item');
+  assertMoney(inv.total, 164, 'total excludes tax on exempt 50 EGP item');
+});
+
 // ---------------------------------------------------------------------------
 // Shift drawer expectation
 // ---------------------------------------------------------------------------
@@ -735,6 +778,80 @@ test('cashier discount ceiling combines percentage discount and discretionary ca
     true,
     'returns cashier discount ceiling error message'
   );
+});
+
+test('AUDIT C-01: a store credit is a tender, so the invoice and the revenue are never doubled', async () => {
+  const { executeAtomicSale } = await import('../src/services/posService');
+  const { resetCommittedTransactionLog } = await import('../src/services/inventoryService');
+  const { buildGeneralLedgerSnapshot } = await import('../src/utils/generalLedgerEngine');
+  resetCommittedTransactionLog();
+
+  const creditProd = {
+    id: 'p-credit-1',
+    nameAr: 'بن سانتوس',
+    nameEg: 'بن سانتوس',
+    price: 100,
+    cost: 0,
+    stock: 20,
+    unit: 'كيس',
+    category: 'coffee',
+  } as unknown as Product;
+
+  // 100 of goods + 14% VAT = 114 owed. The customer settles 14 from the exchange credit and hands
+  // over nothing else, so the invoice total must stay 114 (not 100) and the revenue booked must
+  // be 114 (not 114 + 14 = 128). Before the fix the stored total was net of the credit while the
+  // ledger credited it back — the same invoice was counted twice.
+  const res = executeAtomicSale({
+    isLicenseActivated: true,
+    existingInvoices: [],
+    products: [creditProd],
+    cart: [{ product: creditProd, quantity: 1 }],
+    branchName: 'الفرع الرئيسي',
+    branchId: 'b-credit',
+    taxNumber: '',
+    cashierName: 'كاشير',
+    userRole: 'admin',
+    orderType: 'takeaway',
+    paymentMethod: 'cash',
+    discountPercent: 0,
+    cashbackDiscount: 14,
+    exchangeCreditOffset: 14,
+    // The owner switched the "store credit limit" off — the case that used to over-book.
+    enforceMaxStoreCredit: false,
+    taxRatePercent: 14,
+    cashTenderedRaw: '100',
+    splitCashRaw: '',
+    creditPaidNowRaw: '',
+    receiptSettings: { cafeName: 'اختبار' } as any,
+  });
+
+  assertEqual(res.ok, true, 'the credit-settled sale goes through');
+  const invoice = res.ok ? res.invoice : null;
+  // 100 goods + 14 VAT = 114 is what the customer owed; 14 of it was settled from the credit and
+  // the rest is what the drawer (or the credit balance) actually received.
+  assertMoney(invoice?.total ?? -1, 114, 'invoice total is the money owed before the credit is settled');
+  assertMoney(
+    invoice?.storeCreditRedeemedAmount ?? -1,
+    14,
+    'the credit is recorded as a settled tender, not swallowed as an unknown discount'
+  );
+  assertMoney(
+    invoice?.paidAmount ?? -1,
+    100,
+    'the cash tendered plus the 14 credit covers the 114 invoice exactly'
+  );
+
+  const snapshot = buildGeneralLedgerSnapshot({
+    businessType: 'restaurant_cafe',
+    orders: invoice ? [invoice] : [],
+    expenses: [],
+    products: [creditProd],
+    branchFilterName: 'الفرع الرئيسي',
+  });
+  const revenue = snapshot.trialBalance.find((r) => r.accountCode === '4100')?.creditTurnover ?? -1;
+  const liability = snapshot.trialBalance.find((r) => r.accountCode === '2150')?.debitTurnover ?? -1;
+  assertMoney(revenue, 114, 'revenue is booked once at the goods value (100 net of VAT + 14 credit)');
+  assertMoney(liability, 14, 'the redeemed credit moves the customer liability by exactly 14');
 });
 
 test('cashier discount ceiling is also enforced on the split-bill path', async () => {

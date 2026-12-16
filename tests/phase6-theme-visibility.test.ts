@@ -1,7 +1,6 @@
-// Phase 6 guard: "Daftar Tager" patisserie theme + advanced-tab hiding.
-// - Patisserie sector must use the paper/caramel/olive palette from the
-//   analysis report (#F6EFE3 / #B46A2B / #5B6236 / #A63D2A), light + dark,
-//   in both index.css and sectorLuxuryTheme (kept in sync).
+// Phase 6 guard: Unified Electric Cyan theme (#0082DF light / #22D3EE dark) + advanced-tab hiding.
+// - Owner decision (2026-12-13): all 13 sectors share the unified Electric Cyan identity
+//   (#0082DF light / #22D3EE dark) and shared branding icons across CSS, JS theme tokens, and PWA meta.
 // - Cashiers must not see advanced tabs (reports/staff/suppliers/...);
 //   managers see staff+reports only with profit-view permission.
 import { readFileSync } from 'node:fs';
@@ -12,6 +11,7 @@ import {
   isAdvancedTab,
   type TabVisibilityContext,
 } from '../src/utils/tabVisibility.ts';
+import { LUXURY_13_SECTOR_LIST } from '../src/utils/sectorLuxuryTheme.ts';
 
 const failures: string[] = [];
 function check(name: string, cond: boolean, detail = '') {
@@ -20,16 +20,20 @@ function check(name: string, cond: boolean, detail = '') {
 
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const theme = readFileSync(new URL('../src/utils/sectorLuxuryTheme.ts', import.meta.url), 'utf8');
+const viteCfg = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8');
 const nav = readFileSync(new URL('../src/components/Navigation.tsx', import.meta.url), 'utf8');
 
-for (const hex of ['#F6EFE3', '#B46A2B', '#5B6236', '#A63D2A']) {
+for (const hex of ['#0082DF', '#22D3EE', '#E0F2FE', '#0F3242']) {
   check(`css has ${hex}`, css.toUpperCase().includes(hex.toUpperCase()));
-  check(`theme has ${hex}`, theme.toUpperCase().includes(hex.toUpperCase()), 'sectorLuxuryTheme patisserie must carry the daftar-tager hex');
+  check(`theme has ${hex}`, theme.toUpperCase().includes(hex.toUpperCase()), 'sectorLuxuryTheme must carry unified cyan hex');
 }
+check('all 13 sectors use #0082DF light primary', LUXURY_13_SECTOR_LIST.every((s) => s.hex === '#0082DF' && s.m3Primary === '#0082DF'));
+check('all 13 sectors use #22D3EE dark primary', LUXURY_13_SECTOR_LIST.every((s) => s.onDarkHex === '#22D3EE' && s.m3DarkPrimary === '#22D3EE'));
+check('vite.config SECTOR_PWA_META unifies themeColor to #0082DF', !/themeColor:\s*'#(?!0082DF)[0-9A-Fa-f]+'/.test(viteCfg));
 check('old ruby gone from css patisserie block', !css.includes('--md-sys-color-primary: #A61B46'));
 check('old ruby gone from theme', !theme.includes("hex: '#A61B46'"));
-check('light block present', css.includes('[data-sector="patisserie_sweets"]'));
-check('dark block has olive secondary', css.toUpperCase().includes('#2E3319'));
+check('light unified cyan block present', css.includes('[data-sector="patisserie_sweets"]') && css.includes('--md-sys-color-primary: #0082DF !important'));
+check('dark unified cyan block present', css.includes('--md-sys-color-primary: #22D3EE !important'));
 
 // ── tab visibility ──────────────────────────────────────────────────────────
 const full: TabVisibilityContext = {

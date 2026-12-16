@@ -1175,17 +1175,17 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                   </div>
 
                   {/* Live Net Weight & Price Readout */}
-                  <div className="rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-white p-3.5 flex flex-col justify-between gap-2.5">
+                  <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] p-3.5 flex flex-col justify-between gap-2.5">
                     <div className="space-y-2">
                       <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-slate-300">الوزن الصافي (خصم <span className="font-mono tabular-nums">{currentTareObj.tareGrams}</span> جم):</span>
-                        <span className="font-mono tabular-nums font-bold text-white text-xs">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)]">الوزن الصافي (خصم <span className="font-mono tabular-nums">{currentTareObj.tareGrams}</span> جم):</span>
+                        <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] text-xs">
                           {netWeightGramsAfterTare} جم صافي
                         </span>
                       </div>
-                      <div className="flex items-center justify-between text-xs border-t border-white/10 pt-2">
-                        <span className="font-semibold text-slate-300">السعر الصافي:</span>
-                        <span className="font-mono tabular-nums font-extrabold text-emerald-400 text-base">
+                      <div className="flex items-center justify-between text-xs border-t border-[var(--md-sys-color-outline-variant)] pt-2">
+                        <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)]">السعر الصافي:</span>
+                        <span className="font-mono tabular-nums font-extrabold text-emerald-600 dark:text-emerald-400 text-base">
                           {singleLineCalculatedPrice} ج.م
                         </span>
                       </div>
@@ -1201,7 +1201,7 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                       <button
                         type="button"
                         onClick={handleAddLineToMixedBox}
-                        className="h-9 px-2.5 rounded-full bg-white hover:bg-slate-100 text-[#0F172A] text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                        className="h-9 px-2.5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] hover:opacity-90 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                       >
                         + أضف لعلبة المشكل
                       </button>
@@ -1725,16 +1725,16 @@ export const PatisserieStudioHub: React.FC<PatisserieStudioHubProps> = ({
                         className="w-full h-10 rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] px-3 text-xs font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)] focus:outline-none focus:border-[var(--md-sys-color-primary)]"
                       />
                     </div>
-                    <div className="sm:col-span-7 rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-white p-3 text-[11px] space-y-1.5">
+                    <div className="sm:col-span-7 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] p-3 text-[11px] space-y-1.5">
                       <div className="flex justify-between">
-                        <span className="text-slate-300">ينتج عدد عبوات جاهزة:</span>
-                        <span className="font-mono tabular-nums font-bold text-white">
+                        <span className="text-[var(--md-sys-color-on-surface-variant)]">ينتج عدد عبوات جاهزة:</span>
+                        <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                           {producedUpcycleUnits} كاس / طاجن
                         </span>
                       </div>
                       {canViewProfits && (
-                        <div className="flex justify-between border-t border-white/10 pt-1.5">
-                          <span className="text-slate-300">
+                        <div className="flex justify-between border-t border-[var(--md-sys-color-outline-variant)] pt-1.5">
+                          <span className="text-[var(--md-sys-color-on-surface-variant)]">
                             صافي الربح المسترد (تكلفة إضافية <span className="font-mono tabular-nums">{totalExtraCost}</span> ج):
                           </span>
                           <span className="font-mono tabular-nums font-bold text-emerald-400">

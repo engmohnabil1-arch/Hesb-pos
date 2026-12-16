@@ -1227,9 +1227,18 @@ export async function syncCloudActivationForDevice(
         claimToken = String(localStorage.getItem(`hisba_saas_claim_token_${cleanSerial}`) || '').trim();
       }
     } catch {}
+    // SECURITY (audit H): send saved HSB2 license token as possession proof for already-activated
+    // offline/manual devices so /api/saas/device-status can report revocation without an enumeration oracle.
+    let savedLicenseKey = '';
+    try {
+      savedLicenseKey = String(getSavedLicenseState(targetActivity).licenseKey || '').trim();
+    } catch {}
     const portalHeaders: Record<string, string> = {};
     if (claimToken) {
       portalHeaders['x-hesba-claim-token'] = claimToken;
+    }
+    if (savedLicenseKey) {
+      portalHeaders['x-hesba-license-key'] = savedLicenseKey;
     }
     const portalResp = await fetch(
       resolveApiUrl(`/api/saas/device-status?deviceSerial=${encodeURIComponent(cleanSerial)}`),
@@ -1279,8 +1288,15 @@ export async function syncCloudActivationForDevice(
   }
 
   const cloudRes = await fetchCloudDeviceActivation(deviceSerial);
-  if (cloudRes.offline) {
-    return { status: 'offline', message: cloudRes.error || 'الجهاز غير متصل بالإنترنت' };
+  // SECURITY (audit H): Never equate Firestore PERMISSION_DENIED or transient network failures
+  // with `not_found`, otherwise valid offline `.hesbalic` activations get wiped on online boot.
+  if (cloudRes.offline || cloudRes.permissionDenied || cloudRes.unavailable || cloudRes.error) {
+    return {
+      status: 'offline',
+      message: cloudRes.permissionDenied
+        ? 'الترخيص المحلي الموقّع يعمل بأمان أوفلاين (لا توجد صلاحية قراءة مباشرة لسجل التفعيل السحابي).'
+        : cloudRes.error || 'الجهاز غير متصل بالإنترنت',
+    };
   }
   if (!cloudRes.found) {
     return { status: 'not_found', message: 'لا يوجد ترخيص سحابي منشور لهذا السيريال بعد.' };

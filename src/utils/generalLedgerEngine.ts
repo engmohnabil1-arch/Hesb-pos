@@ -713,12 +713,29 @@ export function buildGeneralLedgerSnapshot(params: {
       }
     }
 
-    // Revenue is credited with the full sale value, including the part the customer paid with
-    // store credit (that part is debited to 2150 above), so the entry stays balanced.
+    // ACCOUNTING (audit L-03 / corrected by C-01): `posService` stores the invoice total WITH the
+    // store credit included — the credit is a tender settled on top of the goods value, never a
+    // discount. A legacy invoice that was stored NET of the credit (total 112 on a 114 sale) is
+    // still readable: it is detected by its total falling short of the credit by exactly the
+    // difference, and only then is the credit added back so old books keep reconciling.
+    // Invoices written by the current build are NOT grossed up again — that double-counted the
+    // revenue of every credit-settled sale.
     const storeCreditOnSale = isExternalAggregatorOrder(order)
       ? 0
       : Math.max(0, roundMoney(order.storeCreditRedeemedAmount || 0));
-    const grossItemsRevenue = addMoney(netItemsRevenue, storeCreditOnSale);
+    const collectedForOrder = addMoney(
+      addMoney(
+        addMoney(getOrderCashCollection(order), getOrderCardCollection(order)),
+        getOrderWalletCollection(order)
+      ),
+      getOrderCreditReceivable(order)
+    );
+    const legacyNetOfCredit =
+      storeCreditOnSale > 0 &&
+      subtractMoney(addMoney(effectiveTotal, storeCreditOnSale), collectedForOrder) > 0.01;
+    const grossItemsRevenue = legacyNetOfCredit
+      ? addMoney(netItemsRevenue, storeCreditOnSale)
+      : netItemsRevenue;
     if (grossItemsRevenue > 0) {
       saleLines.push({ accountCode: '4100', credit: grossItemsRevenue, memo: 'صافي إيراد المبيعات' });
     }

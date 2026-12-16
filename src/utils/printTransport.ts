@@ -8,10 +8,21 @@
 // It deliberately does NOT format receipts — the ESC/POS builders in directPrinter.ts already do
 // that. Transport stays dumb: bytes in, bytes out.
 import { getLocalBridgeAuthHeaders } from './directPrinter';
-import { isElectronShell } from './platformBridge';
+import { isAndroidApp, isElectronShell } from './platformBridge';
 import { resolveApiUrl } from './lanClient';
+import {
+  printBytesViaAndroidTcp,
+  probeAndroidTcpPrinter,
+  scanAndroidTcpSubnet,
+} from './androidPrinter';
 
-export type PrinterTransport = 'windows-driver' | 'windows-raw' | 'network' | 'system-print';
+export type PrinterTransport =
+  | 'windows-driver'
+  | 'windows-raw'
+  | 'network'
+  | 'android-bluetooth'
+  | 'android-tcp'
+  | 'system-print';
 
 export interface AvailablePrinter {
   name: string;
@@ -48,6 +59,13 @@ const FAILURE_TEXT: Record<string, string> = {
   HARDWARE_TOKEN_MISSING: 'جلسة الأجهزة غير مفعّلة. أعد تحميل التطبيق.',
   NETWORK_ERROR: 'تعذّر الوصول إلى خدمة الطباعة المحلية.',
   ELECTRON_ONLY: 'هذه الميزة تحتاج نسخة سطح المكتب (exe).',
+  ANDROID_ONLY: 'هذه الميزة تعمل داخل تطبيق الأندرويد المثبّت فقط.',
+  BLUETOOTH_UNSUPPORTED: 'هذا الجهاز لا يدعم البلوتوث.',
+  BLUETOOTH_OFF: 'البلوتوث مغلق على الجهاز — فعّله أولاً.',
+  PERMISSION_REQUIRED: 'يرجى السماح بصلاحية البلوتوث في أندرويد.',
+  INVALID_PRINTER_ADDRESS: 'عنوان طابعة البلوتوث غير صالح أو لم تُختَر طابعة بعد.',
+  BLUETOOTH_PRINT_FAILED: 'فشلت الطباعة عبر البلوتوث — تأكد من تشغيل الطابعة واقترابها.',
+  NETWORK_PRINT_FAILED: 'فشلت الطباعة المباشرة على طابعة الشبكة.',
 };
 
 export function describePrintFailure(code: string | undefined, fallback = 'فشلت الطباعة لسبب غير معروف.'): string {
@@ -84,6 +102,10 @@ async function postHardware(path: string, body: unknown): Promise<Response> {
 }
 
 export async function probeNetworkPrinter(ip: string, port: number): Promise<ProbeResult> {
+  if (isAndroidApp()) {
+    const res = await probeAndroidTcpPrinter(ip, port);
+    return { ok: res.ok, code: res.code, message: res.message };
+  }
   try {
     const response = await postHardware('/api/hardware/probe', { ip, port });
     if (response.status === 403) {
@@ -100,6 +122,9 @@ export async function probeNetworkPrinter(ip: string, port: number): Promise<Pro
 }
 
 export async function scanPrintersOnSubnet(subnet: string, port = 9100): Promise<ScanResult> {
+  if (isAndroidApp()) {
+    return scanAndroidTcpSubnet(subnet, port);
+  }
   try {
     const response = await postHardware('/api/hardware/scan', { subnet, port });
     if (response.status === 403) {
@@ -156,6 +181,10 @@ export async function sendRawToInstalledPrinter(
 }
 
 export async function sendRawOverNetwork(ip: string, port: number, bytes: Uint8Array): Promise<ProbeResult> {
+  if (isAndroidApp()) {
+    const res = await printBytesViaAndroidTcp(ip, port, bytes);
+    return { ok: res.ok, code: res.code, message: res.message };
+  }
   try {
     const response = await postHardware('/api/hardware/print-network', {
       ip,

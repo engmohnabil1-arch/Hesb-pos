@@ -259,7 +259,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
       >
         <div className="bg-[var(--md-sys-color-surface-container-lowest)] px-5 py-4 flex items-center justify-between border-b border-[var(--md-sys-color-outline-variant)] shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-9 w-9 rounded-xl bg-[#0F172A] dark:bg-[#1E293B] text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="h-9 w-9 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
               <Calculator className="h-4.5 w-4.5" />
             </div>
             <div className="min-w-0">
@@ -479,7 +479,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                       onFinalCashierShiftLogout();
                     }
                   }}
-                  className="px-6 py-2.5 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-semibold text-xs flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
+                  className="px-6 py-2.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-primary)] font-semibold text-xs flex items-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-opacity"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>{isCashier ? 'إنهاء الوردية والخروج' : 'تم وإغلاق'}</span>
@@ -572,7 +572,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                     <button
                       type="button"
                       onClick={handleAddExpenseItem}
-                      className="w-full h-10 flex items-center justify-center gap-1 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 px-3 text-xs font-bold text-white transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+                      className="w-full h-10 flex items-center justify-center gap-1 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 px-3 text-xs font-bold text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-primary)] transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" />
                       <span>إضافة</span>
@@ -923,30 +923,30 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
               </div>
 
               {/* STEP 3: Automatic Summary of Entered Amounts + Notes */}
-              <div className="rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-white p-4 sm:p-5 space-y-3 border border-white/10">
+              <div className="rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] p-4 sm:p-5 space-y-3 border border-[var(--md-sys-color-outline-variant)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <div className="text-xs font-bold text-slate-300">
+                    <div className="text-xs font-bold text-[var(--md-sys-color-on-surface-variant)]">
                       إجمالي المبالغ المدخلة للتسليم (كاش + فيزا + إنستا باي)
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-1">
+                    <div className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-1">
                       كاش:{' '}
-                      <span className="font-mono tabular-nums font-bold text-white">
+                      <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                         {actualCash.toLocaleString('ar-EG')}
                       </span>{' '}
                       ج · فيزا:{' '}
-                      <span className="font-mono tabular-nums font-bold text-white">
+                      <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                         {actualVisa.toLocaleString('ar-EG')}
                       </span>{' '}
                       ج · محافظ/إنستا:{' '}
-                      <span className="font-mono tabular-nums font-bold text-white">
+                      <span className="font-mono tabular-nums font-bold text-[var(--md-sys-color-on-surface)]">
                         {actualInstapay.toLocaleString('ar-EG')}
                       </span>{' '}
                       ج
                       {totalExpensesAndPayouts > 0 && (
                         <>
                           {' '}· مصاريف:{' '}
-                          <span className="font-mono tabular-nums font-bold text-rose-300">
+                          <span className="font-mono tabular-nums font-bold text-rose-600 dark:text-rose-300">
                             {totalExpensesAndPayouts.toLocaleString('ar-EG')}
                           </span>{' '}
                           ج
@@ -954,29 +954,29 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                       )}
                     </div>
                   </div>
-                  <div className="text-2xl font-extrabold font-mono tabular-nums text-emerald-400">
+                  <div className="text-2xl font-extrabold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
                     {formatCurrency(totalEnteredByCashier, currency, dialect)}
                   </div>
                 </div>
 
                 {/* If Owner is viewing directly, show live comparison */}
                 {!isCashier && (
-                  <div className="pt-3 border-t border-white/10 grid grid-cols-3 gap-2.5 text-[11px]">
-                    <div className="rounded-xl bg-[#162032] border border-white/10 p-2.5">
-                      <span className="text-slate-400 block">الكاش المطلوب بالدرج:</span>
-                      <strong className="font-mono tabular-nums text-emerald-400 block mt-0.5">
+                  <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] grid grid-cols-3 gap-2.5 text-[11px]">
+                    <div className="rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-2.5">
+                      <span className="text-[var(--md-sys-color-on-surface-variant)] block">الكاش المطلوب بالدرج:</span>
+                      <strong className="font-mono tabular-nums text-emerald-600 dark:text-emerald-400 block mt-0.5">
                         {formatCurrency(expectedCashInDrawer, currency, dialect)}
                       </strong>
                     </div>
-                    <div className="rounded-xl bg-[#162032] border border-white/10 p-2.5">
-                      <span className="text-slate-400 block">الفيزا المسجلة بالسيستم:</span>
-                      <strong className="font-mono tabular-nums text-sky-300 block mt-0.5">
+                    <div className="rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-2.5">
+                      <span className="text-[var(--md-sys-color-on-surface-variant)] block">الفيزا المسجلة بالسيستم:</span>
+                      <strong className="font-mono tabular-nums text-sky-600 dark:text-sky-300 block mt-0.5">
                         {formatCurrency(visaSales, currency, dialect)}
                       </strong>
                     </div>
-                    <div className="rounded-xl bg-[#162032] border border-white/10 p-2.5">
-                      <span className="text-slate-400 block">إنستا باي والمحافظ بالسيستم:</span>
-                      <strong className="font-mono tabular-nums text-violet-300 block mt-0.5">
+                    <div className="rounded-xl bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] p-2.5">
+                      <span className="text-[var(--md-sys-color-on-surface-variant)] block">إنستا باي والمحافظ بالسيستم:</span>
+                      <strong className="font-mono tabular-nums text-violet-600 dark:text-violet-300 block mt-0.5">
                         {formatCurrency(instapaySales, currency, dialect)}
                       </strong>
                     </div>
@@ -990,7 +990,7 @@ export const ShiftClosingModal: React.FC<ShiftClosingModalProps> = ({
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="ملاحظات إضافية عند تسليم الوردية (اختياري)..."
-                    className="md3-dark-input w-full h-10 rounded-2xl bg-[#162032] border border-white/15 px-3.5 text-xs font-semibold text-white placeholder-slate-400 focus:outline-none focus:border-emerald-400"
+                    className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] placeholder-[var(--md-sys-color-on-surface-variant)] focus:outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>

@@ -5,6 +5,7 @@
 
 import React, { useState, useEffect, lazy, Suspense } from 'react';
 import { shortId } from './utils/generateId';
+import { sanitizeImageUrl } from './utils/urlSecurity';
 import {
   LayoutDashboard,
   Printer,
@@ -789,7 +790,12 @@ export default function App() {
       try {
         persistProductsSafely(products, activeMode, activeSalonGender);
         persistCustomCategoriesSafely(customCategories, activeMode, activeSalonGender);
-      } catch (_e) {}
+      } catch (prodErr) {
+        // SECURITY (audit M-04-catch): log + surface — a silent failure here lost product edits
+        // on restart while the in-memory state looked saved.
+        failedWrites.push('المنتجات والتصنيفات');
+        console.error('CRITICAL: تعذر حفظ المنتجات على الجهاز.', prodErr);
+      }
       try {
         const scopedOrders = orders.filter((o) =>
           isOrderMatchingMode(o, activeMode, activeSalonGender)
@@ -1522,17 +1528,9 @@ export default function App() {
           }
         } else if (res.status === 'revoked' && res.state) {
           setLicenseState(res.state);
-        } else if (res.status === 'not_found') {
-          // OWNER DECISION (annual subscription): the subscription portal permanently REMOVES a
-          // device row when an annual subscription is cancelled mid-term. Previously only
-          // "revoked" cancelled locally, so a removed (never-renewed) annual device kept selling
-          // on its cached signed token until that token's own `exp`. Lifetime (LIFETIME) licences
-          // are recorded as ACTIVE rows forever, so they never reach this branch.
-          // No activity argument: clear every cached record, since the server says this device
-          // no longer holds any licence at all.
-          clearActivatedCustomerLicense();
-          setLicenseState(getSavedLicenseState(systemSetup.businessType));
         } else {
+          // SECURITY (audit H): Never wipe offline-verified Ed25519 `.hesbalic` activations on
+          // `not_found`. Explicit SaaS/cloud revocation always returns `res.status === 'revoked'`.
           setLicenseState(getSavedLicenseState(systemSetup.businessType));
         }
       } catch {
@@ -1558,8 +1556,7 @@ export default function App() {
         if (!serial) return;
         const res = await syncCloudActivationForDevice(serial, getPinnedBuildSectorId() || systemSetup.businessType);
         if (disposed) return;
-        if ((res.status === 'revoked' || res.status === 'not_found') && res.state) {
-          // "not_found" == the subscription row was deleted (cancelled annual plan), see above.
+        if (res.status === 'revoked' && res.state) {
           setLicenseState(res.state);
         }
       } catch {
@@ -2069,7 +2066,8 @@ export default function App() {
           }
         }
         if (Array.isArray(payload.zReports) && payload.zReports.length > 0) {
-          setZReports((prev) => mergeRemoteIntoLocal(prev, payload.zReports, undefined, true));
+          const remoteZReports = payload.zReports;
+          setZReports((prev) => mergeRemoteIntoLocal(prev, remoteZReports, undefined, true));
         }
         if (Array.isArray(payload.deliveryCustomers) && payload.deliveryCustomers.length > 0) {
           setDeliveryCustomers((prev) => mergeRemoteIntoLocal(prev, payload.deliveryCustomers!));
@@ -3712,7 +3710,8 @@ export default function App() {
     const printerCfg = getSavedPrinterConfig();
     const canTryDirectEscPos =
       hasActiveDirectHardware() ||
-      (printerCfg.mode === 'network_ip' && getDirectPrinterStatus().connected);
+      ((printerCfg.mode === 'network_ip' || printerCfg.mode === 'bluetooth') &&
+        getDirectPrinterStatus().connected);
 
     if (canTryDirectEscPos) {
       printOrderDirectEscPos(
@@ -5901,9 +5900,12 @@ export default function App() {
         ? 'women_salon'
         : 'men_barber';
     const suffix = getModeStorageKeySuffix(targetMode, targetSalonGender);
-    const filtered = nextProducts.filter((p) =>
-      isProductMatchingMode(p, targetMode, targetSalonGender)
-    );
+    const filtered = nextProducts
+      .filter((p) => isProductMatchingMode(p, targetMode, targetSalonGender))
+      .map((p) => ({
+        ...p,
+        imageUrl: sanitizeImageUrl(p.imageUrl),
+      }));
     const storageKey = `hesba_products_v5_${suffix}`;
     try {
       writeEncryptedJson(storageKey, filtered, licenseState.deviceSerial);
@@ -5913,7 +5915,7 @@ export default function App() {
         const slimProducts = filtered.map((p) => ({
           ...p,
           imageUrl:
-            p.imageUrl && p.imageUrl.length > 60000 ? undefined : p.imageUrl,
+            p.imageUrl && p.imageUrl.length > 60000 ? '' : p.imageUrl,
         }));
         writeEncryptedJson(storageKey, slimProducts, licenseState.deviceSerial);
         return true;
@@ -7145,6 +7147,7 @@ export default function App() {
             onSaveStoreName={(newName) => handleSaveReceiptSettings({ ...receiptSettings, cafeName: newName })}
             onRecordAuditLog={handleAddAuditLog}
             onUpdateProductStock={handleUpdateProductStock}
+            onRecordWasteStock={handleRecordWasteStock}
             onAddProduct={handleAddProduct}
             onEditProduct={handleEditProduct}
             onBulkUpdateProducts={(updated) => handleBulkUpdateProducts(updated)}
@@ -7296,6 +7299,7 @@ export default function App() {
               showNavigation={useManagementSidebar}
               storeName={receiptSettings.cafeName || 'Hesb POS'}
               userName={cashierName}
+              activeBranchName={activeBranch?.name}
               activeTab={resolvedNavTab}
               onNavigate={(tab) => handleNavTabSelect(tab as ActiveTab)}
               isDark={colorMode === 'dark'}

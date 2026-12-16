@@ -112,7 +112,7 @@ export function QrOrdersInboxModal(props: QrOrdersInboxModalProps) {
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <span className="font-mono font-extrabold text-xs px-2.5 py-0.5 rounded-full bg-[#0F172A] text-white">
+                  <span className="font-mono font-extrabold text-xs px-2.5 py-0.5 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)]">
                     {qr.qrOrderNumber}
                   </span>
                   <span className="text-xs font-extrabold">

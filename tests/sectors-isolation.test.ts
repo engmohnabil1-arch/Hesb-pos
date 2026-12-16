@@ -238,6 +238,30 @@ test('source graph tracks all 13 seeds and 13 workspaces (isolated at build time
   assertEqual(/from '\.\/data\/initialData'/.test(appSrc), true, 'App must import initialData');
 });
 
+test('all 13 sector POS workspaces wire TouchNumpad and isTaxExempt UI toggles exist', () => {
+  const routerSrc = read(ROUTER);
+  for (const id of EXPECTED_SECTORS) {
+    const match = routerSrc.match(new RegExp(`import\\('\\./${id}/([A-Za-z0-9_]+)'\\)`));
+    assertEqual(Boolean(match), true, `${id}: workspace path resolved`);
+    if (!match) continue;
+    const workspaceSrc = read(`src/sectors/${id}/${match[1]}.tsx`);
+    assertEqual(
+      workspaceSrc.includes('TouchNumpad') && workspaceSrc.includes('<TouchNumpad'),
+      true,
+      `${id}: workspace must import and render TouchNumpad`
+    );
+  }
+
+  for (const rel of [
+    'src/components/ProductFormModal.tsx',
+    'src/components/products/ProductFormDialog.tsx',
+    'src/components/inventory/screens/InventoryProductDialog.tsx',
+    'src/components/pos/screens/ProductTileGrid.tsx',
+  ]) {
+    assertEqual(read(rel).includes('isTaxExempt'), true, `${rel}: must handle isTaxExempt`);
+  }
+});
+
 function readdirRecursive(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {

@@ -354,7 +354,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
         <div className="md3-card bg-[var(--md-sys-color-surface-container-low)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-2xl bg-[#0F172A] dark:bg-[#0D131D] text-emerald-400 flex items-center justify-center font-mono font-bold text-xs shrink-0">
+              <div className="h-9 w-9 rounded-2xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center font-mono font-bold text-xs shrink-0">
                 ID
               </div>
               <div>
@@ -445,7 +445,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
         <div className="md3-card p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-[#0F172A] dark:bg-[#0D131D] text-[#22D3EE] text-xs font-bold flex items-center justify-center tabular-nums">
+              <span className="h-6 w-6 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-bold flex items-center justify-center tabular-nums">
                 1
               </span>
               <h3 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
@@ -483,7 +483,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                       setSelectedRole('full');
                     }
                   }}
-                  className={`relative flex items-center gap-2.5 p-3 rounded-2xl border text-right transition-all cursor-pointer bg-[#0F172A] dark:bg-[#0D131D] ${
+                  className={`relative flex items-center gap-2.5 p-3 rounded-2xl border text-right transition-all cursor-pointer bg-[var(--md-sys-color-surface-container-lowest)] ${
                     isSelected
                       ? 'border-[#22D3EE] ring-2 ring-[#22D3EE]/40'
                       : `${luxTheme.border} opacity-90 hover:opacity-100`
@@ -496,10 +496,10 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   </span>
 
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-bold leading-snug text-white">
+                    <div className="text-xs font-bold leading-snug text-[var(--md-sys-color-on-surface)]">
                       {sec.labelAr}
                     </div>
-                    <div className="text-[10px] text-slate-300 leading-snug mt-0.5">
+                    <div className="text-[10px] text-[var(--md-sys-color-on-surface-variant)] leading-snug mt-0.5">
                       منظومة متخصصة جاهزة للعمل
                     </div>
                   </div>
@@ -530,7 +530,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                     onClick={() => setSalonGender('women_salon')}
                     className={`px-3.5 py-2 rounded-full text-xs font-bold border transition-colors cursor-pointer flex items-center gap-2 whitespace-nowrap ${
                       salonGender === 'women_salon'
-                        ? 'bg-[#0F172A] dark:bg-[#0D131D] text-rose-300 border-[#0F172A] dark:border-rose-500/50'
+                        ? 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-500/50'
                         : 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] hover:bg-[var(--md-sys-color-surface-container)]'
                     }`}
                   >
@@ -544,7 +544,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
           {/* STEP 2: CHOOSE DEVICE SCREEN ROLE */}
           <div className="md3-card p-4 space-y-3">
             <div className="flex items-center gap-2">
-              <span className="h-6 w-6 rounded-full bg-[#0F172A] dark:bg-[#0D131D] text-emerald-400 text-xs font-bold flex items-center justify-center tabular-nums">
+              <span className="h-6 w-6 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-bold flex items-center justify-center tabular-nums">
                 2
               </span>
               <h3 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">
@@ -558,7 +558,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 onClick={() => setSelectedRole('full')}
                 className={`p-3 rounded-2xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
                   selectedRole === 'full'
-                    ? 'bg-[#0F172A] dark:bg-[#0D131D] text-white border-[#0F172A] dark:border-emerald-500/60'
+                    ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-emerald-500/60'
                     : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
                 }`}
               >
@@ -567,7 +567,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   <div className="text-xs font-bold">النظام الشامل (كاشير + إدارة)</div>
                   <div
                     className={`text-[10px] font-medium mt-0.5 ${
-                      selectedRole === 'full' ? 'text-slate-300' : 'text-[var(--md-sys-color-on-surface-variant)]'
+                      selectedRole === 'full' ? 'text-[var(--md-sys-color-on-surface-variant)]' : 'text-[var(--md-sys-color-on-surface-variant)]'
                     }`}
                   >
                     يتيح الدخول للكاشير أو لوحة المالك بكلمة السر
@@ -580,7 +580,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 onClick={() => setSelectedRole('pos')}
                 className={`p-3 rounded-2xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
                   selectedRole === 'pos'
-                    ? 'bg-[#0F172A] dark:bg-[#0D131D] text-white border-[#0F172A] dark:border-emerald-500/60'
+                    ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-emerald-500/60'
                     : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
                 }`}
               >
@@ -589,7 +589,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   <div className="text-xs font-bold">شاشة الكاشير فقط</div>
                   <div
                     className={`text-[10px] font-medium mt-0.5 ${
-                      selectedRole === 'pos' ? 'text-slate-300' : 'text-[var(--md-sys-color-on-surface-variant)]'
+                      selectedRole === 'pos' ? 'text-[var(--md-sys-color-on-surface-variant)]' : 'text-[var(--md-sys-color-on-surface-variant)]'
                     }`}
                   >
                     مقفول على البيع فقط ويمنع فتح الإدارة
@@ -602,7 +602,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                 onClick={() => setSelectedRole('admin')}
                 className={`p-3 rounded-2xl border text-right transition-colors cursor-pointer flex items-start gap-2.5 ${
                   selectedRole === 'admin'
-                    ? 'bg-[#0F172A] dark:bg-[#0D131D] text-white border-[#0F172A] dark:border-emerald-500/60'
+                    ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-emerald-500/60'
                     : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)]'
                 }`}
               >
@@ -611,7 +611,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   <div className="text-xs font-bold">شاشة المالك والإدارة فقط</div>
                   <div
                     className={`text-[10px] font-medium mt-0.5 ${
-                      selectedRole === 'admin' ? 'text-slate-300' : 'text-[var(--md-sys-color-on-surface-variant)]'
+                      selectedRole === 'admin' ? 'text-[var(--md-sys-color-on-surface-variant)]' : 'text-[var(--md-sys-color-on-surface-variant)]'
                     }`}
                   >
                     مخصص لجهاز المدير أو اللابتوب الشخصي للمالك
@@ -627,7 +627,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
                   !supportsKds
                     ? 'opacity-40 cursor-not-allowed bg-[var(--md-sys-color-surface-container)] border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface-variant)]'
                     : selectedRole === 'kds'
-                    ? 'bg-[#0F172A] dark:bg-[#0D131D] text-white border-[#0F172A] dark:border-emerald-500/60 cursor-pointer'
+                    ? 'bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-emerald-500/60 cursor-pointer'
                     : 'bg-[var(--md-sys-color-surface-container-low)] hover:bg-[var(--md-sys-color-surface-container)] text-[var(--md-sys-color-on-surface)] border-[var(--md-sys-color-outline-variant)] cursor-pointer'
                 }`}
               >
@@ -747,7 +747,7 @@ export const DeviceSetupWizardModal: React.FC<DeviceSetupWizardModalProps> = ({
           <div className="md3-card border-emerald-600/40 dark:border-emerald-500/40 p-4 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="h-6 w-6 rounded-full bg-[#0F172A] dark:bg-[#0D131D] text-emerald-400 text-xs font-bold flex items-center justify-center tabular-nums">
+                <span className="h-6 w-6 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] text-xs font-bold flex items-center justify-center tabular-nums">
                   3
                 </span>
                 <h3 className="text-xs sm:text-sm font-extrabold text-[var(--md-sys-color-on-surface)]">

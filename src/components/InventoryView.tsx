@@ -38,6 +38,7 @@ import {
 import { useInventoryWastage } from './inventory/useInventoryWastage';
 import { formatCurrency } from '../utils/formatters';
 import { addMoney, multiplyMoney, roundQuantity, subtractMoney, sumMoney } from '../utils/money';
+import { sanitizeImageUrl } from '../utils/urlSecurity';
 import {
   downloadMenuCsvTemplate,
   exportProductsToCsv,
@@ -95,6 +96,8 @@ interface InventoryViewProps {
   userRole?: UserRole;
   onRecordAuditLog?: (entry: Omit<AuditLogEntry, 'id' | 'timestamp'>) => void;
   onUpdateProductStock: (productId: string, newStock: number) => boolean | void;
+  // ACCOUNTING (audit H-02): branch-scoped waste deduction shared with the POS waste path.
+  onRecordWasteStock?: (product: Product, quantity: number) => void;
   onAddProduct: (product: Product) => void;
   onEditProduct?: (product: Product) => void;
   onBulkUpdateProducts?: (updatedProducts: Product[]) => void;
@@ -143,6 +146,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
   userRole = 'admin',
   onRecordAuditLog,
   onUpdateProductStock,
+  onRecordWasteStock,
   onAddProduct,
   onEditProduct,
   onBulkUpdateProducts,
@@ -175,7 +179,9 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     products,
     businessType: businessType || 'restaurant_cafe',
     salonGenderMode,
+    activeBranchId: currentBranch.id,
     onUpdateProductStock,
+    onRecordWasteStock,
     onRecordAuditLog: onRecordAuditLog || (() => {}),
     userRole,
   });
@@ -413,20 +419,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
     setShowAddProductModal(true);
   };
 
-  // SECURITY (audit T6-wiring): زر تبديل جدول المخزون الجديد اختياري فقط.
-  // الجدول الجديد عرض فقط على نفس filteredProducts، وزر «تعديل» فيه يفتح
-  // نموذج الحفظ الحالي نفسه (ProductFormModal) — لا حفظ ولا كتابة رصيد من
-  // الواجهة الجديدة؛ وكتابة الرصيد المباشرة تبقى في الشاشة الحالية فقط.
-  // SECURITY (audit UI-finalize2): الجدول الجديد دائمًا — لا قراءة من التخزين (نفس سبب الكاشير).
-  const [useNewInventoryUi] = useState<boolean>(true);
-  // SECURITY (audit UI-finalize): التبديل الصامت فقط — لا زر ظاهر. القيمة تُقرأ من localStorage عند أول تحميل فقط.
   const [newUiDialogProduct, setNewUiDialogProduct] = useState<Product | null>(null);
   const [newUiDialogOpen, setNewUiDialogOpen] = useState(false);
-  // SECURITY (audit T5b-wiring): كتالوج المنتجات الجديد اختياري ومضاف فوق الشاشة الحالية.
-  // الافتراضي الحالي كما هو؛ التعديل/الإضافة من الكتالوج تُفوَّض لنفس ProductFormModal
-  // ومسارَي onAddProduct/onEditProduct الحاليين — لا حفظ ولا حساب سعر/مخزون جديد هنا.
-  // SECURITY (audit UI-finalize2): كتالوج المنتجات الجديد دائمًا — لا قراءة من التخزين (نفس سبب الكاشير).
-  const [useNewProductCatalogUi] = useState<boolean>(true);
   const handleNewInventoryDialogSave = (draft: ProductFormDraft, productId: string | null) => {
     const existing = productId ? products.find((prod) => prod.id === productId) || null : null;
     // التفويض للحوار القديم: لا نبني Product جديدًا هنا — نفس مسار
@@ -573,51 +567,47 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
 
   return (
     <div className="space-y-5">
-      {useNewProductCatalogUi && (
-        <section aria-label="كتالوج المنتجات الجديد" className="space-y-2">
-          <ProductCatalog
-            products={filteredProducts}
-            categories={dynamicFilterCategories
-              .filter((cat) => cat.id !== 'all')
-              .map((cat) => cat.label)}
-            formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
-            onEdit={openEditProductModal}
-            onAdd={openNewProductModal}
-          />
-          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-            كتالوج للعرض والتعديل عبر النموذج الكامل الحالي؛ الحفظ والرصيد والجرد ما زالت من الشاشة الحالية بالأسفل.
-          </p>
-        </section>
-      )}
-      {useNewInventoryUi && (
-        <div className="space-y-3">
-          <InventoryTable
-            products={filteredProducts}
-            currency={currency}
-            dialect={dialect}
-            formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
-            onTransferProduct={(prod) => { setTransferProductId(prod.id); setActiveSubTab('transfer'); }}
-            onCountProduct={(prod) => { setPhysicalCounts((prev) => ({ ...prev, [prod.id]: prod.stock })); setActiveSubTab('stocktake'); }}
-            onAdjustStock={(prod) => { openEditProductModal(prod); }}
-            onEditProduct={(prod) => {
-              setNewUiDialogProduct(prod);
-              setNewUiDialogOpen(true);
-            }}
-          />
-          <InventoryProductDialog
-            open={newUiDialogOpen}
-            onOpenChange={setNewUiDialogOpen}
-            product={newUiDialogProduct}
-            categories={dynamicFilterCategories
-              .filter((cat) => cat.id !== 'all')
-              .map((cat) => ({ id: cat.id, label: cat.label }))}
-            onSave={handleNewInventoryDialogSave}
-          />
-          <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
-            الجدول الجديد للعرض والتعديل عبر النموذج الكامل الحالي؛ أزرار التحويل والجرد وتعديل الرصيد تفتح نفس تبويبات/نماذج الشاشة الحالية بالأسفل بنفس منطق الحفظ.
-          </p>
-        </div>
-      )}
+      <section aria-label="كتالوج المنتجات الجديد" className="space-y-2">
+        <ProductCatalog
+          products={filteredProducts}
+          categories={dynamicFilterCategories
+            .filter((cat) => cat.id !== 'all')
+            .map((cat) => cat.label)}
+          formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
+          onEdit={openEditProductModal}
+          onAdd={openNewProductModal}
+        />
+        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          كتالوج للعرض والتعديل عبر النموذج الكامل الحالي؛ الحفظ والرصيد والجرد ما زالت من الشاشة الحالية بالأسفل.
+        </p>
+      </section>
+      <div className="space-y-3">
+        <InventoryTable
+          products={filteredProducts}
+          currency={currency}
+          dialect={dialect}
+          formatMoney={(amount) => formatCurrency(amount, currency, dialect)}
+          onTransferProduct={(prod) => { setTransferProductId(prod.id); setActiveSubTab('transfer'); }}
+          onCountProduct={(prod) => { setPhysicalCounts((prev) => ({ ...prev, [prod.id]: prod.stock })); setActiveSubTab('stocktake'); }}
+          onAdjustStock={(prod) => { openEditProductModal(prod); }}
+          onEditProduct={(prod) => {
+            setNewUiDialogProduct(prod);
+            setNewUiDialogOpen(true);
+          }}
+        />
+        <InventoryProductDialog
+          open={newUiDialogOpen}
+          onOpenChange={setNewUiDialogOpen}
+          product={newUiDialogProduct}
+          categories={dynamicFilterCategories
+            .filter((cat) => cat.id !== 'all')
+            .map((cat) => ({ id: cat.id, label: cat.label }))}
+          onSave={handleNewInventoryDialogSave}
+        />
+        <p className="text-xs text-[var(--md-sys-color-on-surface-variant)]">
+          الجدول الجديد للعرض والتعديل عبر النموذج الكامل الحالي؛ أزرار التحويل والجرد وتعديل الرصيد تفتح نفس تبويبات/نماذج الشاشة الحالية بالأسفل بنفس منطق الحفظ.
+        </p>
+      </div>
       {/* Header & Sub-Tabs Bar */}
       <PageHeader
         title={
@@ -1017,7 +1007,8 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 <tbody>
                   {filteredProducts.slice(0, visibleProductCount).map((p) => {
                     const isLow = p.trackStock !== false && p.stock <= p.lowStockThreshold;
-                    const showImgFallback = !p.imageUrl || imgErrorIds[p.id];
+                    const safeImageUrl = sanitizeImageUrl(p.imageUrl);
+                    const showImgFallback = !safeImageUrl || imgErrorIds[p.id];
                     const categoryBadge =
                       legacyCategoryLabelsMap[p.category] || p.category;
 
@@ -1037,7 +1028,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                               </div>
                             ) : (
                               <img
-                                src={p.imageUrl}
+                                src={safeImageUrl}
                                 alt={p.nameEg}
                                 referrerPolicy="no-referrer"
                                 onError={() =>
@@ -1267,27 +1258,27 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                 icon={<Check className="h-4 w-4" />}
               />
 
-              <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white p-4 sm:p-5 flex flex-col justify-between gap-2.5">
+              <div className="bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] p-4 sm:p-5 flex flex-col justify-between gap-2.5">
                 <div>
-                  <div className="text-xs font-semibold text-slate-300">صافي الانحراف المالي للجرد</div>
+                  <div className="text-xs font-semibold text-[var(--md-sys-color-on-surface-variant)]">صافي الانحراف المالي للجرد</div>
                   <div
                     className={`text-xl sm:text-2xl font-extrabold font-mono tabular-nums mt-1 ${
                       netVarianceValue < 0
                         ? 'text-[var(--md-sys-color-on-error-container)]'
                         : netVarianceValue > 0
                         ? 'text-[var(--md-sys-color-on-primary-container)]'
-                        : 'text-white'
+                        : 'text-[var(--md-sys-color-on-surface)]'
                     }`}
                   >
                     {netVarianceValue >= 0 ? '+' : ''}
                     {formatCurrency(netVarianceValue, currency, dialect)}
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 pt-2 border-t border-white/10">
+                <div className="flex items-center gap-1.5 pt-2 border-t border-[var(--md-sys-color-outline-variant)]">
                   <button
                     type="button"
                     onClick={() => setPhysicalCounts({})}
-                    className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-slate-200 font-semibold text-[11px] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="px-3 py-1.5 rounded-full bg-[var(--md-sys-color-surface-container)] hover:bg-[var(--md-sys-color-surface-container-high)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-surface)] font-semibold text-[11px] flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
                     <RotateCcw className="h-3 w-3" />
                     <span>إعادة ضبط</span>
@@ -2542,7 +2533,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                   <span>{currentBranch.name}</span>
                   <span className="font-mono tabular-nums">{barcodeLabelProduct.sku}</span>
                 </div>
-                <div className="font-extrabold text-[#0F172A] text-sm truncate">
+                <div className="font-extrabold text-[var(--md-sys-color-on-surface)] text-sm truncate">
                   {barcodeLabelProduct.nameEg}
                 </div>
                 {/* Simulated Crisp Barcode Bars */}
@@ -2557,7 +2548,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                     )
                   )}
                 </div>
-                <div className="font-mono tabular-nums font-semibold text-[11px] tracking-widest text-[#0F172A]">
+                <div className="font-mono tabular-nums font-semibold text-[11px] tracking-widest text-[var(--md-sys-color-on-surface)]">
                   {barcodeLabelProduct.barcode}
                 </div>
                 <div className="flex items-center justify-between pt-1 border-t border-[#E5E7EB]">
@@ -2580,7 +2571,7 @@ export const InventoryView: React.FC<InventoryViewProps> = ({
                       ? labelPerfumeConc
                       : `EXP: ${labelExpiryDate}`}
                   </span>
-                  <span className="font-mono tabular-nums font-extrabold text-base text-[#0F172A]">
+                  <span className="font-mono tabular-nums font-extrabold text-base text-[var(--md-sys-color-on-surface)]">
                     {barcodeLabelProduct.price.toFixed(2)} ج.م
                   </span>
                 </div>

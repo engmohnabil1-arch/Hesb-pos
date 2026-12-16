@@ -11,6 +11,18 @@ import { formatCurrency, generateSvgQrMatrix } from './formatters';
 import { multiplyMoney, roundQuantity } from './money';
 import { generateZatcaTlvBase64 } from './taxAndEInvoicingEngine';
 import { resolveApiUrl } from './lanClient';
+import { sanitizeImageUrl } from './urlSecurity';
+import { isAndroidApp } from './platformBridge';
+import {
+  ANDROID_BT_ADDRESS_KEY,
+  ANDROID_BT_NAME_KEY,
+  ANDROID_BT_TRANSPORT_KEY,
+  type AndroidBluetoothTransport,
+  getSavedAndroidBluetoothPrinter,
+  printBytesViaAndroidBluetooth,
+  printBytesViaAndroidTcp,
+  saveAndroidBluetoothPrinter,
+} from './androidPrinter';
 
 // ESC/POS Command Constants
 const ESC = 0x1b;
@@ -24,7 +36,7 @@ export const ESC_POS_FULL_CUT = new Uint8Array([GS, 0x56, 0x41, 0x03]);
 
 export interface DirectPrinterStatus {
   connected: boolean;
-  protocol: 'webserial' | 'webusb' | 'network_ip' | 'rawbt' | 'browser';
+  protocol: 'webserial' | 'webusb' | 'network_ip' | 'bluetooth' | 'rawbt' | 'browser';
   deviceName: string;
   lastTestedAt?: string;
 }
@@ -133,7 +145,24 @@ let localBridgeVerifiedOnline: boolean = false;
 let localBridgeUsbPrinterName: string = '';
 
 export function hasActiveDirectHardware(): boolean {
-  return Boolean(activeSerialPort || activeUsbDevice || localBridgeVerifiedOnline);
+  if (activeSerialPort || activeUsbDevice || localBridgeVerifiedOnline) {
+    return true;
+  }
+  if (isAndroidApp()) {
+    const cfg = getSavedPrinterConfig();
+    if (cfg.mode === 'bluetooth' && Boolean(getSavedAndroidBluetoothPrinter())) {
+      return true;
+    }
+    if (
+      cfg.mode === 'network_ip' &&
+      Boolean(cfg.ip) &&
+      typeof localStorage !== 'undefined' &&
+      localStorage.getItem('hisba_printer_verified_ok') === 'true'
+    ) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function shouldIncludeKitchenSlip(
@@ -240,6 +269,9 @@ export interface SavedPrinterConfig {
   autoCut: boolean;
   drawerKick: boolean;
   cashierPrinterName: string;
+  btAddress: string;
+  btName: string;
+  btTransport: AndroidBluetoothTransport;
   kitchenPrinterEnabled: boolean;
   kitchenPrinterMode: 'same_printer_cut' | 'network_ip' | 'windows_printer';
   kitchenPrinterIp: string;
@@ -257,6 +289,11 @@ export function getSavedPrinterConfig(): SavedPrinterConfig {
     const autoCut = localStorage.getItem('hisba_printer_autocut') !== 'false';
     const drawerKick = localStorage.getItem('hisba_printer_drawer_kick') !== 'false';
     const cashierPrinterName = (localStorage.getItem('hisba_cashier_printer_name') || '').trim();
+    const btAddress = (localStorage.getItem(ANDROID_BT_ADDRESS_KEY) || '').trim().toUpperCase();
+    const btName = (localStorage.getItem(ANDROID_BT_NAME_KEY) || '').trim();
+    const rawBtTransport = (localStorage.getItem(ANDROID_BT_TRANSPORT_KEY) || 'auto').trim().toLowerCase();
+    const btTransport: AndroidBluetoothTransport =
+      rawBtTransport === 'ble' || rawBtTransport === 'spp' ? rawBtTransport : 'auto';
     const kitchenPrinterEnabled =
       localStorage.getItem('hisba_kitchen_printer_enabled') !== 'false';
     const kitchenPrinterMode =
@@ -277,6 +314,9 @@ export function getSavedPrinterConfig(): SavedPrinterConfig {
       autoCut,
       drawerKick,
       cashierPrinterName,
+      btAddress,
+      btName,
+      btTransport,
       kitchenPrinterEnabled,
       kitchenPrinterMode,
       kitchenPrinterIp,
@@ -293,6 +333,9 @@ export function getSavedPrinterConfig(): SavedPrinterConfig {
       autoCut: true,
       drawerKick: true,
       cashierPrinterName: '',
+      btAddress: '',
+      btName: '',
+      btTransport: 'auto',
       kitchenPrinterEnabled: true,
       kitchenPrinterMode: 'same_printer_cut',
       kitchenPrinterIp: '192.168.1.201',
@@ -317,6 +360,15 @@ export function savePrinterConfig(partial: Partial<SavedPrinterConfig>): void {
       localStorage.setItem('hisba_printer_drawer_kick', String(partial.drawerKick));
     if (partial.cashierPrinterName !== undefined)
       localStorage.setItem('hisba_cashier_printer_name', partial.cashierPrinterName.trim());
+    if (partial.btAddress !== undefined) {
+      saveAndroidBluetoothPrinter({
+        address: partial.btAddress,
+        name: partial.btName,
+        transport: partial.btTransport,
+      });
+    } else if (partial.btTransport !== undefined) {
+      localStorage.setItem(ANDROID_BT_TRANSPORT_KEY, partial.btTransport);
+    }
     if (partial.kitchenPrinterEnabled !== undefined)
       localStorage.setItem(
         'hisba_kitchen_printer_enabled',
@@ -357,6 +409,16 @@ export function getDirectPrinterStatus(): DirectPrinterStatus {
     typeof localStorage !== 'undefined' &&
     localStorage.getItem('hisba_printer_verified_ok') === 'true';
   const cfg = getSavedPrinterConfig();
+  if (isAndroidApp() && cfg.mode === 'bluetooth') {
+    const savedBt = getSavedAndroidBluetoothPrinter();
+    if (savedBt) {
+      return {
+        connected: true,
+        protocol: 'bluetooth',
+        deviceName: `طابعة بلوتوث (${savedBt.name})`,
+      };
+    }
+  }
   if (verifiedOk && cfg.mode === 'network_ip' && cfg.ip) {
     return {
       connected: true,
@@ -1251,6 +1313,20 @@ export async function sendToNetworkIpPrinter(
   const cleanIp = ip.trim();
   const cleanPort = Number(port) || 9100;
   const b64 = uint8ToBase64(bytes);
+
+  // Android native shell opens TCP sockets directly to the LAN thermal printer IP without a PC bridge.
+  if (isAndroidApp()) {
+    const nativeRes = await printBytesViaAndroidTcp(cleanIp, cleanPort, bytes);
+    if (nativeRes.ok) {
+      return {
+        ok: true,
+        discoveredIp: cleanIp,
+        printerName: `طابعة شبكة (${cleanIp}:${cleanPort})`,
+      };
+    }
+    return { ok: false, error: nativeRes.message || nativeRes.code };
+  }
+
   const bridgePort = getActiveBridgePort();
 
   // 1. Try Local Windows PowerShell TCP 9100 + USB Print Bridge (http://127.0.0.1:PORT/print)
@@ -1334,10 +1410,12 @@ export async function sendToNetworkIpPrinter(
 }
 
 export interface RawPrintTargetOverride {
-  mode?: 'network_ip' | 'usb_otg';
+  mode?: 'network_ip' | 'usb_otg' | 'bluetooth';
   ip?: string;
   port?: number;
   printerName?: string;
+  btAddress?: string;
+  btTransport?: AndroidBluetoothTransport;
 }
 
 async function sendRawBytes(
@@ -1375,6 +1453,22 @@ async function sendRawBytes(
   const targetIp = (targetOverride?.ip || cfg.ip || '').trim();
   const targetPort = Number(targetOverride?.port || cfg.port || 9100) || 9100;
   const targetPrinterName = (targetOverride?.printerName ?? cfg.cashierPrinterName ?? '').trim();
+
+  if (isAndroidApp()) {
+    if (targetMode === 'bluetooth') {
+      const btRes = await printBytesViaAndroidBluetooth(
+        bytes,
+        targetOverride?.btAddress || cfg.btAddress,
+        targetOverride?.btTransport || cfg.btTransport
+      );
+      return btRes.ok;
+    }
+    if (targetMode === 'network_ip' && targetIp) {
+      const netRes = await printBytesViaAndroidTcp(targetIp, targetPort, bytes);
+      return netRes.ok;
+    }
+    return false;
+  }
 
   // If targeting a LAN printer directly and local bridge is not online, still attempt /api/hardware/print-network
   if (!localBridgeVerifiedOnline) {
@@ -1604,8 +1698,8 @@ export function printOrderViaCleanIframe(
     ? [
         `<div class="receipt-page customer-page">`,
         `  <div class="center">`,
-        settings.showLogo && settings.logoUrl
-          ? `<img src="${escapeHtml(settings.logoUrl)}" style="max-width:${Math.min(
+        settings.showLogo && sanitizeImageUrl(settings.logoUrl)
+          ? `<img src="${escapeHtml(sanitizeImageUrl(settings.logoUrl))}" style="max-width:${Math.min(
               settings.logoWidth || 78,
               paperWidth === '58mm' ? 66 : 90
             )}px;max-height:60px;margin:0 auto 4px;display:block;object-fit:contain;${
@@ -2143,18 +2237,29 @@ export async function printOrderDirectEscPos(
   includeKitchenSlip = false,
   slipScope: 'both' | 'customer' | 'kitchen' = 'both'
 ): Promise<{ handledDirectly: boolean; message: string }> {
-  if (useRawBtAndroid) {
+  const cfg = getSavedPrinterConfig();
+  if (useRawBtAndroid && !isAndroidApp()) {
     return printViaAndroidRawBT(order, settings, currency, includeKitchenSlip, slipScope);
   }
+  if (useRawBtAndroid && isAndroidApp()) {
+    const hasNativeTarget =
+      (cfg.mode === 'bluetooth' && Boolean(getSavedAndroidBluetoothPrinter())) ||
+      (cfg.mode === 'network_ip' && Boolean(cfg.ip));
+    if (!hasNativeTarget) {
+      return printViaAndroidRawBT(order, settings, currency, includeKitchenSlip, slipScope);
+    }
+  }
 
-  const cfg = getSavedPrinterConfig();
   const printCustomer = slipScope === 'both' || slipScope === 'customer';
   const printKitchen =
     (slipScope === 'both' && includeKitchenSlip) || slipScope === 'kitchen';
 
-  const cashierTarget: RawPrintTargetOverride | undefined = cfg.cashierPrinterName
-    ? { printerName: cfg.cashierPrinterName }
-    : undefined;
+  const cashierTarget: RawPrintTargetOverride | undefined =
+    isAndroidApp() && cfg.mode === 'bluetooth' && cfg.btAddress
+      ? { mode: 'bluetooth', btAddress: cfg.btAddress, btTransport: cfg.btTransport }
+      : cfg.cashierPrinterName
+      ? { printerName: cfg.cashierPrinterName }
+      : undefined;
 
   const kitchenTarget: RawPrintTargetOverride | undefined =
     cfg.kitchenPrinterEnabled && cfg.kitchenPrinterMode === 'network_ip' && cfg.kitchenPrinterIp

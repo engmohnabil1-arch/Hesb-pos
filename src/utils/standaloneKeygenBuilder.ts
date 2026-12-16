@@ -909,8 +909,8 @@ export async function buildStandaloneBundleHtmlString(
   // SECURITY (audit S-04 boot integrity): `computeBootModeSignature` binds mode + role to the
   // activity code, so both verifiers need it. The generated page publishes it as
   // __HESBA_BOOT_ACT_CODE__, otherwise a signed bundle could carry a tampered mode/role.
-  // AUDIT 2.6: the bundle is signed with the same keyed HMAC the runtime verifies now (the old
-  // unkeyed FNV digest is still accepted for bundles generated before this change).
+  // AUDIT 2.6 + M-02: the bundle is signed with the keyed HMAC the runtime verifies; the retired
+  // FNV format is no longer accepted, so every generated bundle must carry this HMAC signature.
   const bootSignature = computeBootModeSignature(
     dedicatedModeVal,
     sessionRoleVal,

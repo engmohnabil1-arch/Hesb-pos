@@ -22,6 +22,7 @@ import {
   ProductVariant,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import { isSafeImageUrl, sanitizeImageUrl } from '../utils/urlSecurity';
 import posHeroBannerImg from '../assets/images/pos_hero_banner_1791029875685.jpg';
 import restaurantShowcaseImg from '../assets/images/restaurant_showcase_1791029900156.jpg';
 import cafeShowcaseImg from '../assets/images/cafe_pos_showcase_1791029889114.jpg';
@@ -283,6 +284,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   const [variants, setVariants] = useState<ProductVariant[]>([]);
   const [customCategoryLabel, setCustomCategoryLabel] = useState<string>('');
   const [description, setDescription] = useState<string>('');
+  const [isTaxExempt, setIsTaxExempt] = useState<boolean>(false);
   const [formError, setFormError] = useState<string>('');
 
   useEffect(() => {
@@ -293,6 +295,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       setCategory(editingProduct.category);
       setCustomCategoryLabel(editingProduct.categoryNameAr || '');
       setDescription(editingProduct.description || '');
+      setIsTaxExempt(editingProduct.isTaxExempt === true);
       setVariants(Array.isArray(editingProduct.variants) ? editingProduct.variants : []);
       setPrice(editingProduct.price);
       setCost(editingProduct.cost);
@@ -309,7 +312,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
           ? editingProduct.availableColors.join(', ')
           : 'أسود, أبيض, كحلي, بيج'
       );
-      setImageUrl(editingProduct.imageUrl || activityPresets[0].url);
+      setImageUrl(sanitizeImageUrl(editingProduct.imageUrl) || activityPresets[0].url);
       setPreviewImgError(false);
       setSku(editingProduct.sku);
       setBarcode(editingProduct.barcode);
@@ -323,6 +326,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       const matchedCatObj = customCategories.find((c) => c.id === initCat);
       setCustomCategoryLabel(matchedCatObj?.nameAr || '');
       setDescription('');
+      setIsTaxExempt(false);
       setVariants([]);
       setPrice(
         isPatisserie
@@ -435,7 +439,17 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
   };
 
   const processFile = (file: File) => {
-    if (!file.type.startsWith('image/')) return;
+    const allowedRaster = new Set([
+      'image/png',
+      'image/jpeg',
+      'image/jpg',
+      'image/webp',
+      'image/gif',
+    ]);
+    if (!allowedRaster.has(file.type.toLowerCase())) {
+      setFormError('صيغة الصورة غير مدعومة: يُسمح فقط بملفات PNG أو JPG أو WebP أو GIF.');
+      return;
+    }
     const reader = new FileReader();
     reader.onload = (event) => {
       const rawDataUrl = event.target?.result as string;
@@ -543,6 +557,15 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       );
       return;
     }
+    const trimmedRawUrl = imageUrl.trim();
+    if (trimmedRawUrl && !isSafeImageUrl(trimmedRawUrl)) {
+      setFormError(
+        'رابط الصورة غير مسموح: يُسمح فقط بروابط https/http أو المسارات المحلية / أو رفع صورة نقطية من الجهاز.'
+      );
+      return;
+    }
+    const safeSavedImageUrl =
+      sanitizeImageUrl(trimmedRawUrl) || PRESET_PRODUCT_IMAGES[0].url;
     setFormError('');
 
     const payload: Product = {
@@ -576,8 +599,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
       variants: cleanedVariants.length > 0 ? cleanedVariants : undefined,
       availableSizes: parsedSizes,
       availableColors: parsedColors,
-      imageUrl: imageUrl.trim() || PRESET_PRODUCT_IMAGES[0].url,
+      imageUrl: safeSavedImageUrl,
       lowStockThreshold: Math.max(0, Number(lowStockThreshold) || 0),
+      isTaxExempt,
       needsPriceReview: false,
       reviewNote: undefined,
     };
@@ -678,7 +702,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                 }`}
               >
                 <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-[#0F172A] dark:bg-[#1E293B] text-white flex items-center justify-center shrink-0">
+                  <div className="h-10 w-10 rounded-xl bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
                     <Upload className="h-5 w-5" />
                   </div>
                   <div>
@@ -697,18 +721,27 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </div>
 
               {/* Direct Image URL Input */}
-              <div className="flex items-center gap-2">
+              <div className="space-y-1">
                 <input
                   type="text"
+                  dir="ltr"
                   aria-label="رابط صورة مباشر"
-                  placeholder="أو الصق رابط صورة مباشر (Image URL) هنا..."
+                  placeholder="أو الصق رابط صورة مباشر (https://...)"
                   value={imageUrl.startsWith('data:image') ? '' : imageUrl}
                   onChange={(e) => {
                     setImageUrl(e.target.value);
                     setPreviewImgError(false);
+                    if (formError) setFormError('');
                   }}
-                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60 focus:outline-none focus:border-[var(--md-sys-color-primary)]"
+                  className="w-full h-10 rounded-2xl bg-[var(--md-sys-color-surface-container-lowest)] border border-[var(--md-sys-color-outline-variant)] px-3.5 text-xs font-semibold text-[var(--md-sys-color-on-surface)] placeholder:text-[var(--md-sys-color-on-surface-variant)]/60 focus:outline-none focus:border-[var(--md-sys-color-primary)] text-start"
                 />
+                {imageUrl.trim() &&
+                  (imageUrl.includes(':') || imageUrl.trim().startsWith('//')) &&
+                  !isSafeImageUrl(imageUrl) && (
+                    <p className="text-[11px] font-bold text-rose-700 dark:text-rose-400">
+                      تنبيه أمان: هذا البروتوكول غير مسموح — استخدم فقط https:// أو http:// أو مساراً محلياً يبدأ بـ /
+                    </p>
+                  )}
               </div>
 
               {/* Ready-Made Gallery */}
@@ -760,9 +793,9 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                 </span>
                 <div className="w-full max-w-[200px] rounded-2xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] overflow-hidden shadow-sm">
                   <div className="relative h-28 w-full bg-[var(--md-sys-color-surface-container)] flex items-center justify-center">
-                    {!previewImgError && (imageUrl || activityPresets[0].url) ? (
+                    {!previewImgError && (sanitizeImageUrl(imageUrl) || activityPresets[0].url) ? (
                       <img
-                        src={imageUrl || activityPresets[0].url}
+                        src={sanitizeImageUrl(imageUrl) || activityPresets[0].url}
                         alt={name || 'معاينة الصنف'}
                         referrerPolicy="no-referrer"
                         onError={() => setPreviewImgError(true)}
@@ -1106,7 +1139,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                     type="button"
                     aria-label="زود 1 للسعر"
                     onClick={() => setPrice((p) => Number((p + 1).toFixed(2)))}
-                    className="h-8 w-8 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-bold flex items-center justify-center shrink-0 cursor-pointer"
+                    className="h-8 w-8 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-primary)] font-bold flex items-center justify-center shrink-0 cursor-pointer"
                     title="زود 1"
                   >
                     <Plus className="h-3.5 w-3.5" />
@@ -1223,6 +1256,18 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
               </div>
             </div>
 
+            <label className="flex items-center gap-2.5 pt-1 text-xs font-bold text-[var(--md-sys-color-on-surface)] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isTaxExempt}
+                onChange={(e) => setIsTaxExempt(e.target.checked)}
+                className="h-4 w-4 rounded accent-[var(--md-sys-color-primary)]"
+              />
+              <span>
+                صنف معفى من ضريبة القيمة المضافة (0% VAT) — يُحتسب ضمن المبيعات المعفاة في الفواتير والتقارير الضريبية
+              </span>
+            </label>
+
             {/* Optional Multi-Size / Variant Pricing Section */}
             <div className="pt-3 border-t border-[var(--md-sys-color-outline-variant)] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
@@ -1247,7 +1292,7 @@ export const ProductFormModal: React.FC<ProductFormModalProps> = ({
                       },
                     ])
                   }
-                  className="px-3.5 py-1.5 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-opacity"
+                  className="px-3.5 py-1.5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-primary)] text-[11px] font-bold flex items-center gap-1 cursor-pointer shrink-0 transition-opacity"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>إضافة حجم / سعر</span>

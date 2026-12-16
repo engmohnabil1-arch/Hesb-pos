@@ -5,6 +5,7 @@ import { formatCurrency } from '../../../utils/formatters';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { cn } from '../../../lib/utils';
+import { sanitizeImageUrl } from '../../../utils/urlSecurity';
 
 export interface ProductTileGridCategory {
   id: string;
@@ -239,9 +240,9 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                   )}
                 >
                   <div className="relative w-full overflow-hidden rounded-lg">
-                    {product.imageUrl ? (
+                    {sanitizeImageUrl(product.imageUrl) ? (
                       <img
-                        src={product.imageUrl}
+                        src={sanitizeImageUrl(product.imageUrl)}
                         alt=""
                         className="h-14 sm:h-16 w-full rounded-lg object-cover"
                         loading="lazy"
@@ -302,6 +303,7 @@ export const ProductTileGrid: React.FC<ProductTileGridProps> = ({
                     </span>
                     <span className="block w-full truncate text-[10px] leading-tight text-muted-foreground">
                       {categoryDisplay}
+                      {product.isTaxExempt ? ' · معفى ضريبياً' : ''}
                     </span>
                   </div>
 

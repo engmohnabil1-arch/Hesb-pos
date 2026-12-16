@@ -55,8 +55,8 @@ export function getPlatformCapabilities(): PlatformCapabilities {
     isAndroidApp: shell === 'android',
     isNativeApp: shell !== 'web',
     platform: shell === 'web' ? 'browser' : Capacitor.getPlatform(),
-    supportsNativePrint: shell === 'electron',
-    supportsBluetoothPrint: false,
+    supportsNativePrint: shell === 'electron' || shell === 'android',
+    supportsBluetoothPrint: shell === 'android',
     supportsCameraBarcode: shell === 'android',
     supportsLocalApiServer: shell === 'electron',
   };

@@ -404,16 +404,16 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
         className="w-full max-w-6xl max-h-[92vh] flex flex-col rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-low)] shadow-2xl overflow-hidden text-xs"
       >
         {/* MD3 Header */}
-        <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-white/10">
+        <div className="bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] px-5 py-4 flex flex-wrap items-center justify-between gap-3 shrink-0 border-b border-[var(--md-sys-color-outline-variant)]">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-2xl bg-white/10 border border-white/10 text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-2xl bg-[var(--md-sys-color-primary-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-primary-container)] flex items-center justify-center shrink-0">
               <Camera className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm sm:text-base font-bold text-white truncate">
+              <h3 className="text-sm sm:text-base font-bold text-[var(--md-sys-color-on-surface)] truncate">
                 تحويل صور المنيو (وش وظهر) إلى منيو كاشير جاهز
               </h3>
-              <p className="text-[11px] text-slate-300 mt-0.5 truncate">
+              <p className="text-[11px] text-[var(--md-sys-color-on-surface-variant)] mt-0.5 truncate">
                 ارفع صور منيو العميل — يستخرج النظام الأقسام والأصناف والأحجام والأسعار وينزلها في شاشة الكاشير فوراً
               </p>
             </div>
@@ -1284,7 +1284,7 @@ export const MenuPhotoImportModal: React.FC<MenuPhotoImportModalProps> = ({
                 <button
                   type="button"
                   onClick={() => handleCommit(false)}
-                  className="h-10 px-4 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
+                  className="h-10 px-4 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-primary)] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-opacity"
                 >
                   <Check className="h-4 w-4 text-emerald-400" />
                   <span>اعتماد في المخزون</span>

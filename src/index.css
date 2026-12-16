@@ -158,57 +158,31 @@ html, body {
     --md-sys-color-on-secondary-container: #F6DDD0;
   }
 
-  /* «دفتر تاجر» — ورق فاتورة (#F6EFE3) + كاراميل (#B46A2B) + زيتوني (#5B6236) + ختم أحمر (#A63D2A) */
+  /* حلواني وباتيسري — موحد على الهوية السماوية الكهربائية (#0082DF نهاري / #22D3EE ليلي) */
   .activity-patisserie_sweets,
   [data-sector="patisserie_sweets"] {
-    --md-sys-color-surface: #F6EFE3;
-    --md-sys-color-surface-dim: #EFE3CF;
-    --md-sys-color-surface-container-lowest: #FFFBF2;
-    --md-sys-color-surface-container-low: #F9F2E4;
-    --md-sys-color-surface-container: #F2E8D2;
-    --md-sys-color-surface-container-high: #EADBBE;
-    --md-sys-color-surface-container-highest: #DEC9A4;
-    --md-sys-color-on-surface: #2E2113;
-    --md-sys-color-on-surface-variant: #6E5A3E;
-    --md-sys-color-outline: #B09A73;
-    --md-sys-color-outline-variant: #E4D5B8;
-    --md-sys-color-primary: #B46A2B;
+    --md-sys-color-primary: #0082DF;
     --md-sys-color-on-primary: #FFFFFF;
-    --md-sys-color-primary-container: #F0DFC4;
-    --md-sys-color-on-primary-container: #3A2410;
-    --md-sys-color-secondary-container: #E4E7D2;
-    --md-sys-color-on-secondary-container: #2E3319;
-    --md-sys-color-tertiary-container: #F6DCD2;
-    --md-sys-color-on-tertiary-container: #5A2415;
-    --md-sys-color-error: #A63D2A;
-    --hesba-accent: #B46A2B;
-    --hesba-accent-hover: #8A4E1B;
-    --hesba-accent-on-dark: #E8B04B;
-    --hesba-bean: #5B6236;
-    --hesba-warn: #8A4E1B;
+    --md-sys-color-primary-container: #E0F2FE;
+    --md-sys-color-on-primary-container: #063654;
+    --md-sys-color-secondary-container: #E6F4FD;
+    --md-sys-color-on-secondary-container: #0B3A5B;
+    --hesba-accent: #0082DF;
+    --hesba-accent-hover: #006BB8;
+    --hesba-accent-on-dark: #22D3EE;
+    --hesba-bean: #22D3EE;
   }
   .dark .activity-patisserie_sweets,
   .dark [data-sector="patisserie_sweets"] {
-    --md-sys-color-surface: #1E1912;
-    --md-sys-color-surface-dim: #171410;
-    --md-sys-color-surface-container-lowest: #262019;
-    --md-sys-color-surface-container-low: #2C251C;
-    --md-sys-color-surface-container: #332B21;
-    --md-sys-color-surface-container-high: #3D3428;
-    --md-sys-color-surface-container-highest: #4A3E2E;
-    --md-sys-color-on-surface: #F1E7D3;
-    --md-sys-color-on-surface-variant: #C9B593;
-    --md-sys-color-outline: #8A7350;
-    --md-sys-color-outline-variant: #3D3428;
-    --md-sys-color-primary: #E8B04B;
-    --md-sys-color-on-primary: #2E1F08;
-    --md-sys-color-primary-container: #4A2E12;
-    --md-sys-color-on-primary-container: #F6EFE3;
-    --md-sys-color-secondary-container: #2E3319;
-    --md-sys-color-on-secondary-container: #DCE3BC;
-    --hesba-accent: #E8B04B;
-    --hesba-accent-hover: #F2C877;
-    --hesba-accent-on-dark: #E8B04B;
+    --md-sys-color-primary: #22D3EE;
+    --md-sys-color-on-primary: #041E2B;
+    --md-sys-color-primary-container: #0F3242;
+    --md-sys-color-on-primary-container: #A5F3FC;
+    --md-sys-color-secondary-container: #152534;
+    --md-sys-color-on-secondary-container: #BAE6FD;
+    --hesba-accent: #22D3EE;
+    --hesba-accent-hover: #38BDF8;
+    --hesba-accent-on-dark: #22D3EE;
   }
 
   .activity-coffee_mill_only,
@@ -595,11 +569,11 @@ html, body {
   padding: 0.45rem 0.7rem;
 }
 
-/* M3 Dark Contrast Card (Kiosk & Gate Screens) */
+/* M3 Contrast Card (Kiosk & Gate Screens) — daylight tokens (audit M-05) */
 .md3-dark-card {
-  background-color: #1B2330;
-  color: #F8FAFC;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background-color: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 /* M3 Touch-First POS Tiles (>=48px Touch Ergonomics, 16px Radius) */
@@ -830,95 +804,28 @@ button:not(:disabled):active {
 }
 
 /* ==========================================================================
-   HESBA v2 — SECTOR ACCENTS (لمسة القطاع على سطح موحد)
-   السطوح والخلفية موحدة لكل القطاعات (توكنات v2)؛ القطاع يظهر في اللون
-   الأساسي فقط عبر --hesba-sector-primary وتوابعه، والحاوية فاتحة العامة
-   تبقى محايدة. القيم من نفس لوحة sectorLuxuryTheme (M3) بدون تغيير.
+   HESBA v2 — UNIFIED SECTOR ACCENTS (#0082DF نهاري / #22D3EE ليلي)
+   تم توحيد جميع القطاعات الـ 13 على نفس الهوية السماوية الكهربائية الثابتة.
    ========================================================================== */
 @layer base {
-  [data-sector="restaurant_cafe"] {
-    --hesba-sector-primary: #9A5500;
-    --hesba-sector-container: #FFE0B8;
-    --hesba-sector-primary-dark: #FBBF24;
-    --hesba-sector-container-dark: #5C3300;
-  }
-  [data-sector="cafe_only"] {
-    --hesba-sector-primary: #7B431E;
-    --hesba-sector-container: #FFDBC7;
-    --hesba-sector-primary-dark: #F5A97F;
-    --hesba-sector-container-dark: #4A2A12;
-  }
-  [data-sector="patisserie_sweets"] {
-    --hesba-sector-primary: #8A5A2B;
-    --hesba-sector-container: #F3E3C2;
-    --hesba-sector-primary-dark: #E8C47A;
-    --hesba-sector-container-dark: #4A3512;
-  }
-  [data-sector="coffee_mill_only"] {
-    --hesba-sector-primary: #6F3B1D;
-    --hesba-sector-container: #EAD0B8;
-    --hesba-sector-primary-dark: #D98E5F;
-    --hesba-sector-container-dark: #3E2312;
-  }
-  [data-sector="supermarket"] {
-    --hesba-sector-primary: #006C4C;
-    --hesba-sector-container: #D3F8E7;
-    --hesba-sector-primary-dark: #34D399;
-    --hesba-sector-container-dark: #0B3524;
-  }
-  [data-sector="retail_fashion"] {
-    --hesba-sector-primary: #5B21B6;
-    --hesba-sector-container: #EDE9FE;
-    --hesba-sector-primary-dark: #A78BFA;
-    --hesba-sector-container-dark: #2E1065;
-  }
-  [data-sector="gym_fitness"] {
-    --hesba-sector-primary: #B91C1C;
-    --hesba-sector-container: #FEE2E2;
-    --hesba-sector-primary-dark: #F87171;
-    --hesba-sector-container-dark: #450A0A;
-  }
-  [data-sector="general_commercial"] {
-    --hesba-sector-primary: #0F766E;
-    --hesba-sector-container: #CCFBF1;
-    --hesba-sector-primary-dark: #2DD4BF;
-    --hesba-sector-container-dark: #042F2E;
-  }
-  [data-sector="electrical_hardware"] {
-    --hesba-sector-primary: #1D4ED8;
-    --hesba-sector-container: #DBEAFE;
-    --hesba-sector-primary-dark: #60A5FA;
-    --hesba-sector-container-dark: #172554;
-  }
-  [data-sector="bookstore_stationary"] {
-    --hesba-sector-primary: #0E7490;
-    --hesba-sector-container: #CFFAFE;
-    --hesba-sector-primary-dark: #22D3EE;
-    --hesba-sector-container-dark: #083344;
-  }
-  [data-sector="perfumery"] {
-    --hesba-sector-primary: #7E22CE;
-    --hesba-sector-container: #F3E8FF;
-    --hesba-sector-primary-dark: #C084FC;
-    --hesba-sector-container-dark: #3B0764;
-  }
-  [data-sector="produce_market"] {
-    --hesba-sector-primary: #15803D;
-    --hesba-sector-container: #DCFCE7;
-    --hesba-sector-primary-dark: #4ADE80;
-    --hesba-sector-container-dark: #052E16;
-  }
-  [data-sector="salon_men"] {
-    --hesba-sector-primary: #1F2937;
-    --hesba-sector-container: #E5E7EB;
-    --hesba-sector-primary-dark: #9CA3AF;
-    --hesba-sector-container-dark: #111827;
-  }
+  [data-sector="restaurant_cafe"],
+  [data-sector="cafe_only"],
+  [data-sector="patisserie_sweets"],
+  [data-sector="coffee_mill_only"],
+  [data-sector="supermarket"],
+  [data-sector="retail_fashion"],
+  [data-sector="gym_fitness"],
+  [data-sector="general_commercial"],
+  [data-sector="electrical_hardware"],
+  [data-sector="bookstore_stationary"],
+  [data-sector="perfumery"],
+  [data-sector="produce_market"],
+  [data-sector="salon_men"],
   [data-sector="salon_women"] {
-    --hesba-sector-primary: #AD1857;
-    --hesba-sector-container: #FFD9E3;
-    --hesba-sector-primary-dark: #F472B6;
-    --hesba-sector-container-dark: #500724;
+    --hesba-sector-primary: #0082DF;
+    --hesba-sector-container: #E0F2FE;
+    --hesba-sector-primary-dark: #22D3EE;
+    --hesba-sector-container-dark: #0F3242;
   }
 }
 

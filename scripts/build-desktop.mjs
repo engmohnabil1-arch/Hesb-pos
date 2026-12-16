@@ -51,12 +51,29 @@ const copyDir = (from, to) => {
   }
 };
 
-const DIST = path.join(ROOT, 'dist');
+const cliArgs = process.argv.slice(2);
+const parseArg = (name) => {
+  const eq = cliArgs.find((a) => a.startsWith(`${name}=`));
+  if (eq) return eq.slice(name.length + 1);
+  const idx = cliArgs.indexOf(name);
+  return idx >= 0 && cliArgs[idx + 1] ? cliArgs[idx + 1] : '';
+};
+
+const explicitDist = parseArg('--distDir') || String(process.env.HESBA_DIST_DIR || '').trim();
+const envSector = String(process.env.VITE_SECTOR || '').trim();
+const sectorDist = envSector ? path.join(ROOT, 'dist-sectors', envSector) : '';
+const DIST = explicitDist
+  ? path.resolve(ROOT, explicitDist)
+  : sectorDist && fs.existsSync(path.join(sectorDist, 'index.html'))
+  ? sectorDist
+  : path.join(ROOT, 'dist');
+
 if (!fs.existsSync(path.join(DIST, 'index.html'))) {
-  console.error('[desktop] dist/index.html is missing — run `bun run build` first.');
+  console.error(`[desktop] ${path.relative(ROOT, DIST)}/index.html is missing — run \`bun run build\` or \`bun run build:sector <sector>\` first.`);
   process.exit(1);
 }
 
+console.log(`[desktop] packaging SPA assets from: ${path.relative(ROOT, DIST)}`);
 copyDir(DIST, path.join(OUT, 'dist'));
 // The raw-print helper runs outside the asar, so it ships next to the server bundle.
 fs.copyFileSync(path.join(ROOT, 'electron', 'raw-print.ps1'), path.join(OUT, 'raw-print.ps1'));

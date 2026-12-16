@@ -1168,8 +1168,8 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
             />
           </div>
 
-          <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white p-3.5 rounded-2xl flex items-center justify-between">
-            <span className="font-semibold text-slate-300">الصافي النهائي شامل الضريبة:</span>
+          <div className="bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] p-3.5 rounded-2xl flex items-center justify-between">
+            <span className="font-semibold text-[var(--md-sys-color-on-surface-variant)]">الصافي النهائي شامل الضريبة:</span>
             <span className="font-mono tabular-nums font-extrabold text-base text-[var(--md-sys-color-on-primary-container)]">
               {formatCurrency(
                 quoteQty *
@@ -1546,8 +1546,8 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
                 {wholesaleError}
               </div>
             )}
-            <div className="bg-[#0F172A] dark:bg-[#0D131D] text-white p-3.5 rounded-2xl flex items-center justify-between">
-              <span className="text-slate-300 font-medium">المديونية الحالية:</span>
+            <div className="bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border border-[var(--md-sys-color-outline-variant)] p-3.5 rounded-2xl flex items-center justify-between">
+              <span className="text-[var(--md-sys-color-on-surface-variant)] font-medium">المديونية الحالية:</span>
               <span className="text-base font-extrabold text-[var(--hesba-warn)] font-mono tabular-nums">
                 {formatCurrency(selectedCustomerForPayment.balanceDue, currency, dialect)}
               </span>
@@ -1677,11 +1677,11 @@ export const WholesaleView: React.FC<WholesaleViewProps> = ({
         }
       >
         {printableVoucher && (
-          <div className="rounded-2xl border-2 border-dashed border-[#475569] bg-[#FFFDF9] p-4 font-sans text-[#0F172A] space-y-2.5 text-xs">
+          <div className="rounded-2xl border-2 border-dashed border-[#475569] bg-[#FFFDF9] p-4 font-sans text-[var(--md-sys-color-on-surface)] space-y-2.5 text-xs">
             <div className="text-center border-b border-dashed border-[#94A3B8] pb-2.5">
               <div className="text-sm font-extrabold">{storeName}</div>
               <div className="text-[11px] font-medium text-[#64748B]">{actTheme.titleAr}</div>
-              <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full border border-[#0F172A] text-[11px] font-bold">
+              <span className="inline-block mt-1 px-2.5 py-0.5 rounded-full border border-[var(--md-sys-color-on-surface)] text-[11px] font-bold">
                 إيصال استلام نقدية / دفعة آجل
               </span>
             </div>

@@ -38,6 +38,8 @@ import {
   formatWhatsappPhoneIntl,
   resolveOwnerWhatsappPhone,
 } from '../src/utils/formatters';
+import { isSafeImageUrl, sanitizeImageUrl } from '../src/utils/urlSecurity';
+import { parseHesbaMenuPackage } from '../src/utils/menuCatalogPackage';
 import type { Product } from '../src/types';
 
 const suite = createSuite('utility core');
@@ -347,6 +349,57 @@ test('WhatsApp phone normalizer formats Egyptian and international numbers witho
     assertEqual(resolveOwnerWhatsappPhone('+971501234567'), '971501234567', 'explicit override wins');
   } finally {
     mem.restore();
+  }
+});
+
+test('image URL allowlist allows safe protocols and rejects script/SVG/protocol-relative payloads', () => {
+  // Allowed inputs
+  assertEqual(sanitizeImageUrl('https://cdn.example.com/coffee.png'), 'https://cdn.example.com/coffee.png', 'https url');
+  assertEqual(sanitizeImageUrl('http://localhost:3000/img.jpg'), 'http://localhost:3000/img.jpg', 'http url');
+  assertEqual(sanitizeImageUrl('/product-imgs/coffee.svg'), '/product-imgs/coffee.svg', 'same-origin relative path');
+  assertEqual(
+    sanitizeImageUrl('data:image/png;base64,iVBORw0KGgoAAAANSUhEUg=='),
+    'data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==',
+    'raster png data URI'
+  );
+  assertEqual(isSafeImageUrl(''), true, 'empty URL accepted in optional field check');
+  assertEqual(isSafeImageUrl('https://cdn.example.com/a.webp'), true, 'https URL valid');
+
+  // Rejected inputs
+  const malicious = [
+    'javascript:alert(1)',
+    '  JaVaScRiPt:alert(1)',
+    'java\tscript:alert(1)',
+    'vbscript:msgbox(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'data:image/svg+xml,<svg onload="alert(1)">',
+    '//evil.com/steal.png',
+    '/\\evil.com/share.png',
+    'file:///etc/passwd',
+  ];
+  for (const payload of malicious) {
+    assertEqual(sanitizeImageUrl(payload), '', `sanitizeImageUrl rejects ${JSON.stringify(payload)}`);
+    assertEqual(isSafeImageUrl(payload), false, `isSafeImageUrl rejects ${JSON.stringify(payload)}`);
+  }
+  assertEqual(isSafeImageUrl(123), false, 'non-string rejected');
+  assertEqual(sanitizeImageUrl(null), '', 'null yields empty string');
+
+  const pkg = parseHesbaMenuPackage(
+    JSON.stringify({
+      format: 'HESBA_MENU_CATALOG_V1',
+      version: 1,
+      products: [
+        { id: 'prod-bad', nameAr: 'صنف خطير', price: 25, imageUrl: 'javascript:alert(1)' },
+        { id: 'prod-svg', nameAr: 'شعار svg', price: 30, imageUrl: 'data:image/svg+xml;base64,PHN2Zz4=' },
+        { id: 'prod-ok', nameAr: 'قهوة', price: 35, imageUrl: '/product-imgs/coffee.svg' },
+      ],
+    })
+  );
+  assertEqual(pkg.ok, true, 'valid catalog package parses');
+  if (pkg.ok) {
+    assertEqual(pkg.pkg.products[0].imageUrl, '', 'javascript URL stripped on menu import');
+    assertEqual(pkg.pkg.products[1].imageUrl, '', 'SVG data URI stripped on menu import');
+    assertEqual(pkg.pkg.products[2].imageUrl, '/product-imgs/coffee.svg', 'safe relative path preserved');
   }
 });
 

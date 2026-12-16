@@ -50,7 +50,12 @@ import { registerStoreSyncRoutes } from './server/storeSyncRoutes.ts';
 import { registerSaasRoutes } from './server/saasRoutes.ts';
 import { registerVaultRoutes } from './server/vaultRoutes.ts';
 import { registerFrontendServing } from './server/frontendServing.ts';
-import { verifyOwnerFirebaseIdToken, hasVerifiedOwnerToken, requireVerifiedOwner } from './server/ownerAuth.ts';
+import {
+  verifyOwnerFirebaseIdToken,
+  hasVerifiedOwnerToken,
+  requireVerifiedOwner,
+  requireBootstrapOwner,
+} from './server/ownerAuth.ts';
 import type { VerifiedOwnerUser } from './server/ownerAuth.ts';
 import { SigningKeyResolver, DEFAULT_HESBA_PUBLIC_KEY_HEX } from './server/signingKeyResolver.ts';
 import { signLicenseTokenWithOwnerKey as signLicenseToken } from './server/licenseSigner.ts';
@@ -223,7 +228,7 @@ async function startServer() {
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
       res.setHeader(
         'Access-Control-Allow-Headers',
-        'Content-Type, Authorization, x-hesba-sync-token, x-hesba-store-code, x-hesba-sector-key, x-hesba-hw-token, x-hesba-bridge-token, x-hesba-claim-token'
+        'Content-Type, Authorization, x-hesba-sync-token, x-hesba-store-code, x-hesba-sector-key, x-hesba-hw-token, x-hesba-bridge-token, x-hesba-claim-token, x-hesba-device-serial, x-hesba-license-key'
       );
       res.setHeader('Access-Control-Max-Age', '86400');
     }
@@ -265,6 +270,7 @@ async function startServer() {
     rootDir: __dirname,
     isProd: IS_PROD,
     requireVerifiedOwner,
+    requireBootstrapOwner,
     resolveOwnerPrivateKeyPayload,
     getSigningKeyStatus,
     persistLocalSigningKeyFile,
@@ -336,12 +342,12 @@ async function startServer() {
   });
 
   app.post('/api/menu/parse-images', requireDeviceOrOwner, rateLimitMenuParse, handleMenuImagesParse);
-  app.post('/api/vault/parse-menu', requireVerifiedOwner, rateLimitMenuParse, handleMenuImagesParse);
+  app.post('/api/vault/parse-menu', requireBootstrapOwner, rateLimitMenuParse, handleMenuImagesParse);
 
   // =========================================================================
   // 3.5 WHATSAPP OUTBOUND QUEUE (phase 5) — owner-gated, provider-optional
-  registerWhatsappRoutes(app, { syncDir: HESBA_SYNC_DIR, requireVerifiedOwner });
-  registerAgentMailRoutes(app, { requireVerifiedOwner, rateLimitAgentMailSend });
+  registerWhatsappRoutes(app, { syncDir: HESBA_SYNC_DIR, requireVerifiedOwner, requireBootstrapOwner });
+  registerAgentMailRoutes(app, { requireVerifiedOwner, requireBootstrapOwner, rateLimitAgentMailSend });
 
   // =========================================================================
   // 3.5 ONLINE WEB APP STORE SYNC (Cashier <-> Admin <-> KDS without Google Email)
@@ -372,6 +378,7 @@ async function startServer() {
     resolveOwnerPrivateKeyPayload,
     getSigningKeyStatus,
     requireVerifiedOwner,
+    requireBootstrapOwner,
     syncDir: HESBA_SYNC_DIR,
   });
 

@@ -206,16 +206,16 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
         className="w-full max-w-lg rounded-3xl border border-[var(--md-sys-color-outline-variant)] bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] shadow-2xl overflow-hidden my-auto"
       >
         {/* MD3 Contrast Header */}
-        <div className="bg-[#0F172A] dark:bg-[#0D131D] px-5 py-4 flex items-center justify-between text-white">
+        <div className="bg-[var(--md-sys-color-surface-container-lowest)] px-5 py-4 flex items-center justify-between text-[var(--md-sys-color-on-surface)] border-b border-[var(--md-sys-color-outline-variant)]">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#162032] border border-white/10 text-emerald-400 shrink-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--md-sys-color-primary-container)] border border-[var(--md-sys-color-outline-variant)] text-[var(--md-sys-color-on-primary-container)] shrink-0">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-sm sm:text-base font-extrabold text-white">
+              <h2 className="text-sm sm:text-base font-extrabold text-[var(--md-sys-color-on-surface)]">
                 تفعيل وترخيص المنظومة
               </h2>
-              <p className="text-xs text-slate-300 font-medium">
+              <p className="text-xs text-[var(--md-sys-color-on-surface-variant)] font-medium">
                 أدخل كود التفعيل أو ارفع ملف الترخيص أو فعّل سحابياً
               </p>
             </div>
@@ -389,7 +389,7 @@ export const LicenseActivationModal: React.FC<LicenseActivationModalProps> = ({
               <button
                 type="button"
                 onClick={onOpenSaasPortal}
-                className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-full bg-[#0F172A] hover:bg-slate-800 text-emerald-300 px-4 text-xs font-extrabold transition-colors cursor-pointer"
+                className="w-full h-10 inline-flex items-center justify-center gap-2 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] px-4 text-xs font-extrabold transition-colors cursor-pointer"
               >
                 <Key className="h-3.5 w-3.5 shrink-0" />
                 <span>طلب اشتراك وتجديد الترخيص (InstaPay / فودافون كاش)</span>

@@ -7,6 +7,7 @@ import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { cn } from '../../lib/utils';
+import { sanitizeImageUrl } from '../../utils/urlSecurity';
 
 export interface ProductCardProps {
   product: Product;
@@ -23,12 +24,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 }) => {
   const inactive = product.isOutOfStock86 === true;
   const priceText = formatMoney ? formatMoney(product.price) : String(product.price);
+  const safeImageUrl = sanitizeImageUrl(product.imageUrl);
   return (
     <Card className={cn('min-h-24', className)}>
       <CardContent className="flex h-full items-center gap-3 p-3">
-        {product.imageUrl ? (
+        {safeImageUrl ? (
           <img
-            src={product.imageUrl}
+            src={safeImageUrl}
             alt={product.nameAr}
             className="h-16 w-16 shrink-0 rounded-lg object-cover"
             loading="lazy"

@@ -4,7 +4,7 @@ import type { Request, Response, NextFunction } from 'express';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { isOwnerEmail } from './ownerAllowlist.ts';
+import { isBootstrapOwnerEmail, isOwnerEmail } from './ownerAllowlist.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,6 +29,9 @@ interface VerifiedOwnerUser {
   uid: string;
   email: string;
   emailVerified: boolean;
+  // SECURITY (audit F): 'bootstrap' accounts may perform writes/mutations; extra HESBA_OWNER_EMAILS
+  // entries are strictly 'readonly'.
+  ownerRole: 'bootstrap' | 'readonly';
 }
 
 async function verifyOwnerFirebaseIdToken(idToken: string): Promise<VerifiedOwnerUser | null> {
@@ -79,6 +82,7 @@ async function verifyOwnerFirebaseIdToken(idToken: string): Promise<VerifiedOwne
       uid: u.localId || '',
       email: u.email,
       emailVerified: true,
+      ownerRole: isBootstrapOwnerEmail(u.email) ? 'bootstrap' : 'readonly',
     };
   } catch {
     return null;
@@ -94,6 +98,13 @@ async function hasVerifiedOwnerToken(authorizationHeader: string): Promise<boole
   const match = String(authorizationHeader || '').match(/^Bearer\s+(.+)$/i);
   if (!match?.[1]) return false;
   return Boolean(await verifyOwnerFirebaseIdToken(match[1]));
+}
+
+async function hasVerifiedBootstrapOwnerToken(authorizationHeader: string): Promise<boolean> {
+  const match = String(authorizationHeader || '').match(/^Bearer\s+(.+)$/i);
+  if (!match?.[1]) return false;
+  const verified = await verifyOwnerFirebaseIdToken(match[1]);
+  return Boolean(verified && verified.ownerRole === 'bootstrap');
 }
 
 async function requireVerifiedOwner(req: Request, res: Response, next: NextFunction) {
@@ -120,5 +131,56 @@ async function requireVerifiedOwner(req: Request, res: Response, next: NextFunct
   next();
 }
 
-export { verifyOwnerFirebaseIdToken, hasVerifiedOwnerToken, requireVerifiedOwner };
+// SECURITY (audit F): Enforce sovereign write separation. Read-only extra accounts configured in
+// HESBA_OWNER_EMAILS pass requireVerifiedOwner() on read routes, but are blocked here with 403.
+function authorizeBootstrapOwnerUser(
+  verifiedUser: VerifiedOwnerUser | null,
+  res: Response,
+): VerifiedOwnerUser | null {
+  if (!verifiedUser) {
+    res.status(403).json({
+      ok: false,
+      error: 'مرفوض أمنياً: الحساب غير مطابق لبريد المالك الرسمي الموثق.',
+    });
+    return null;
+  }
+  if (verifiedUser.ownerRole !== 'bootstrap') {
+    res.status(403).json({
+      ok: false,
+      code: 'OWNER_READONLY_FORBIDDEN',
+      error:
+        'مرفوض أمنياً: هذا الحساب مخوّل للعرض فقط (HESBA_OWNER_EMAILS) — عمليات التعديل والترخيص والملفات الحساسة مقتصرة على المالك الأساسي.',
+    });
+    return null;
+  }
+  return verifiedUser;
+}
+
+async function requireBootstrapOwner(req: Request, res: Response, next: NextFunction) {
+  const authHeader = String(req.headers.authorization || '');
+  const match = authHeader.match(/^Bearer\s+(.+)$/i);
+  if (!match || !match[1]) {
+    res.status(401).json({
+      ok: false,
+      error: 'مطلوب تصريح دخول المالك الأساسي الموثق (Authorization Bearer Token مفقود).',
+    });
+    return;
+  }
+
+  const verifiedUser = await verifyOwnerFirebaseIdToken(match[1]);
+  const allowedUser = authorizeBootstrapOwnerUser(verifiedUser, res);
+  if (!allowedUser) return;
+
+  (req as Request & { ownerUser?: VerifiedOwnerUser }).ownerUser = allowedUser;
+  next();
+}
+
+export {
+  verifyOwnerFirebaseIdToken,
+  hasVerifiedOwnerToken,
+  hasVerifiedBootstrapOwnerToken,
+  requireVerifiedOwner,
+  requireBootstrapOwner,
+  authorizeBootstrapOwnerUser,
+};
 export type { VerifiedOwnerUser };

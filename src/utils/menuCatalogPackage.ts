@@ -1,6 +1,7 @@
 // SECURITY (audit 2.5 + E-01): the vision endpoint requires owner, active store-sync, or bridge auth.
 import { getCloudApiAuthHeaders } from './directPrinter';
 import { getSavedLanServerOrigin } from './lanClient';
+import { sanitizeImageUrl } from './urlSecurity';
 import {
   BusinessActivityMode,
   DynamicMenuCategory,
@@ -229,7 +230,7 @@ export function parseHesbaMenuPackage(
           modifiers: sanitizeModifiers(p.modifiers),
           needsPriceReview: Boolean(p.needsPriceReview),
           reviewNote: p.reviewNote ? String(p.reviewNote) : undefined,
-          imageUrl: typeof p.imageUrl === 'string' ? p.imageUrl : '',
+          imageUrl: sanitizeImageUrl(p.imageUrl),
           lowStockThreshold:
             typeof p.lowStockThreshold === 'number' ? p.lowStockThreshold : 5,
           availableSizes: variants?.map((v) => v.label),

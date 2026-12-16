@@ -18,6 +18,7 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { ModalShell, EmptyStateView } from './ui/SaasPrimitives';
+import { sanitizeImageUrl } from '../utils/urlSecurity';
 import {
   Product,
   Order,
@@ -688,7 +689,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                     <button
                       type="button"
                       onClick={() => setActiveTab('customer_preview')}
-                      className="py-2.5 px-3 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                      className="py-2.5 px-3 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-primary)] font-semibold text-xs flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                     >
                       <Smartphone className="h-3.5 w-3.5 shrink-0" />
                       <span>تجربة المنيو الآن</span>
@@ -873,9 +874,9 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
                           <div className="h-14 w-14 rounded-2xl bg-[var(--md-sys-color-surface-container)] border border-[var(--md-sys-color-outline-variant)] flex items-center justify-center overflow-hidden shrink-0">
-                            {p.imageUrl ? (
+                            {sanitizeImageUrl(p.imageUrl) ? (
                               <img
-                                src={p.imageUrl}
+                                src={sanitizeImageUrl(p.imageUrl)}
                                 alt={p.nameEg}
                                 referrerPolicy="no-referrer"
                                 onError={(e) => {
@@ -887,7 +888,7 @@ export const SmartQrMenuModal: React.FC<SmartQrMenuModalProps> = ({
                               />
                             ) : null}
                             <div
-                              style={{ display: p.imageUrl ? 'none' : 'flex' }}
+                              style={{ display: sanitizeImageUrl(p.imageUrl) ? 'none' : 'flex' }}
                               className="h-full w-full items-center justify-center text-[var(--md-sys-color-on-surface-variant)]"
                             >
                               <ShoppingBag className="h-5 w-5" />

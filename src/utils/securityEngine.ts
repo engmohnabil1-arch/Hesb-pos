@@ -209,8 +209,12 @@ const PIN_HASH_SALTED_V2_PREFIX = 'HSB$PIN$S2$';
 // at once, and the cost per guess can be raised later without breaking old digests.
 const PIN_HASH_SALTED_V3_PREFIX = 'HSB$PIN$S3$';
 const PIN_PBKDF2_ITERATIONS = 2500; // legacy (S2 / PBKDF2 v1) — verification only
-const PIN_PBKDF2_ITERATIONS_V3 = 8000;
-const PIN_PBKDF2_MAX_ACCEPTED_ITERATIONS = 200000;
+// SECURITY (audit PBKDF2-210k): the S3 work factor is raised from 8000 to the OWASP 2023
+// PBKDF2-HMAC-SHA256 recommendation of 210,000 iterations. Records embed their own count, so an
+// older 8000-iteration digest still verifies; `needsCredentialUpgrade` now flags it and the next
+// successful verify re-hashes it so the cost converges without locking anyone out.
+const PIN_PBKDF2_ITERATIONS_V3 = 210000;
+const PIN_PBKDF2_MAX_ACCEPTED_ITERATIONS = 350000;
 
 function hashSaltedPinV3(clean: string, saltBytes: Uint8Array, iterations: number): string {
   const te = new TextEncoder();
@@ -322,7 +326,12 @@ export function hashCredentialSalted(rawInput: string): string {
 export function needsCredentialUpgrade(storedCredential?: string | null): boolean {
   const stored = String(storedCredential ?? '').trim();
   if (!stored) return false;
-  if (stored.startsWith(PIN_HASH_SALTED_V3_PREFIX)) return false;
+  if (stored.startsWith(PIN_HASH_SALTED_V3_PREFIX)) {
+    // SECURITY (audit PBKDF2-210k): an S3 record below the current work factor still verifies,
+    // but it is below today's cost target, so the next successful login re-hashes it.
+    const iters = parseInt(stored.slice(PIN_HASH_SALTED_V3_PREFIX.length).split('$')[0], 10);
+    return Number.isFinite(iters) && iters < PIN_PBKDF2_ITERATIONS_V3;
+  }
   if (stored.startsWith(PIN_HASH_SALTED_V2_PREFIX)) return true;
   if (stored.startsWith(PIN_HASH_PBKDF2_PREFIX)) return true;
   if (stored.startsWith(ENC_ANY_PREFIX)) return true;
@@ -331,6 +340,30 @@ export function needsCredentialUpgrade(storedCredential?: string | null): boolea
 
 export function isHashedCredential(val?: string | null): boolean {
   return Boolean(val && String(val).startsWith(PIN_HASH_PREFIX));
+}
+
+/**
+ * SECURITY (audit PBKDF2-210k): after a successful verify, cheap/legacy stronger-shape records
+ * are re-hashed at the current 210,000-iteration S3 cost with a fresh salt. Returns the record
+ * that should now be persisted (either the fresh digest or the unchanged input). Best-effort:
+ * any failure (quota, no localStorage) leaves the original record untouched so login never breaks.
+ * Factory codes are never upgraded here — the hardening gate must still see them in plain form.
+ */
+export function tryUpgradeCredential(
+  enteredInput: string,
+  storedCredential?: string | null,
+  role: 'admin' | 'manager' | 'cashier' | 'kitchen' = 'admin'
+): string {
+  const stored = String(storedCredential ?? '').trim();
+  const clean = String(enteredInput ?? '').trim();
+  if (!stored || !clean) return stored;
+  if (!needsCredentialUpgrade(stored)) return stored;
+  if (isFactoryPlainCode(clean, role)) return stored;
+  try {
+    return hashCredentialSalted(clean);
+  } catch {
+    return stored;
+  }
 }
 
 function matchesFactoryRoleCode(
@@ -387,7 +420,14 @@ export function verifyRoleCredential(
     }
     if (!saltBytes || saltBytes.length !== 16 || expectedHex.length !== 64) return false;
     const dkHex = hashSaltedPinV3(cleanEntered, saltBytes, iterations);
-    return constantTimeEqualStrings(dkHex, expectedHex);
+    const matches = constantTimeEqualStrings(dkHex, expectedHex);
+    // SECURITY (audit PBKDF2-210k): a correct PIN against a below-target record transparently
+    // upgrades storage to the current work factor, so 8000-iteration records converge to
+    // 210,000 on first login without ever locking the operator out.
+    if (matches && iterations < PIN_PBKDF2_ITERATIONS_V3) {
+      tryUpgradeCredential(cleanEntered, cleanStored, role);
+    }
+    return matches;
   }
 
   if (cleanStored.startsWith(PIN_HASH_SALTED_V2_PREFIX)) {
@@ -891,8 +931,10 @@ export function loadEncryptedState<T>(
       try {
         const upgraded = encryptStorageString(JSON.stringify(parsed), key, deviceSerialOverride);
         localStorage.setItem(key, upgraded);
-      } catch {
-        // ignore quota error during best-effort upgrade
+      } catch (upgradeErr) {
+        // SECURITY (audit M-04-catch): warn once per key — the V1 record still loads, but a
+        // silent quota failure here would leave weaker envelopes in place invisibly.
+        console.warn(`[Hesba] V1->V2 upgrade persist failed for key ${key}:`, upgradeErr);
       }
     }
     return parsed;
@@ -914,7 +956,11 @@ export function saveEncryptedState<T>(
     const json = JSON.stringify(value);
     const encrypted = encryptStorageString(json, key, deviceSerialOverride);
     localStorage.setItem(key, encrypted);
-  } catch {
+  } catch (writeErr) {
+    // SECURITY (audit M-04-catch): log the refusal — silently swallowing a quota/serial failure
+    // here made encrypted writes vanish with no trace (the caller banner covers App-level writes;
+    // this is the last line for every other writer).
+    console.error(`[Hesba] encrypted write failed for key ${key}:`, writeErr);
     // Strictly never fall back to writing unencrypted plaintext JSON
   }
 }
@@ -928,9 +974,12 @@ export function saveEncryptedState<T>(
  * reproduce the "signature" of any mode/role. It is now a keyed HMAC-SHA256 truncated to 128
  * bits, bound to mode + role + activity code.
  *
- * Backward compatibility: the same short FNV digest is still accepted as a *legacy* signature so
- * bundles generated before this change keep opening. New bundles get the HMAC. A legacy digest
- * only proves intent, never confidentiality, which is exactly how it behaved before.
+ * SECURITY (audit M-02): the pre-2.6 FNV digest is NO LONGER accepted. It offered only ~48 bits
+ * of output and a second, weaker verification path for no operational benefit — the current signer
+ * (`standaloneKeygenBuilder`) has emitted HMAC signatures exclusively since 2.6. A bundle carrying
+ * an old FNV digest now verifies as tampered (loud refusal, never a silent downgrade) and must be
+ * re-generated with the current signer. `computeLegacyFnvBootSignature` is retained below purely so
+ * historical fixtures/regression tests can still reproduce the retired format and assert refusal.
  */
 export function computeLegacyFnvBootSignature(
   bootMode: string,
@@ -962,7 +1011,7 @@ export function computeBootModeSignature(
   return `${BOOT_SIG_V2_PREFIX}${bytesToHex(mac).slice(0, 32).toUpperCase()}`;
 }
 
-/** True for a signature this build accepts: the current HMAC or a pre-2.6 FNV digest. */
+/** True only for a current-format HMAC boot signature; retired FNV digests are refused (audit M-02). */
 export function isAcceptableBootSignature(
   sig: string | undefined | null,
   bootMode: string,
@@ -971,8 +1020,8 @@ export function isAcceptableBootSignature(
 ): boolean {
   const clean = String(sig ?? '').trim();
   if (!clean) return false;
-  if (clean === computeBootModeSignature(bootMode, bootRole, activityCode)) return true;
-  return clean === computeLegacyFnvBootSignature(bootMode, bootRole, activityCode);
+  // SECURITY (audit M-02): HMAC only. The retired FNV format is intentionally not consulted.
+  return constantTimeEqualStrings(clean, computeBootModeSignature(bootMode, bootRole, activityCode));
 }
 
 export function resolveVerifiedBootMode(): {
@@ -1060,11 +1109,13 @@ export function getPinDigestForRole(role: 'admin' | 'manager' | 'cashier'): stri
         // on the first boot after this update. Factory codes are skipped so the hardening gate
         // can still recognise them.
         if (needsCredentialUpgrade(dec) && /^\d{4,8}$/.test(dec) && !isFactoryPlainCode(dec, role)) {
-          const upgraded = hashCredentialSalted(dec);
+          const upgraded = tryUpgradeCredential(dec, dec, role);
           try {
             localStorage.setItem(ROLE_PIN_STORAGE_KEYS[role], upgraded);
-          } catch {
-            // ignore (quota)
+          } catch (upgradeErr) {
+            // SECURITY (audit M-04-catch): log it — a silent quota failure here left the old
+            // weak record in place with no trace; the upgrade is best-effort, never blocking.
+            console.warn(`[Hesba] PIN upgrade persist failed for role ${role}:`, upgradeErr);
           }
           return upgraded;
         }
@@ -1102,6 +1153,9 @@ export function setRolePinHash(
     // Factory codes stay recoverable on purpose: the hardening gate must be able to see that a
     // shipped code is still in use, and a shipped code is public anyway.
     const isDigest = clean.startsWith(PIN_HASH_PREFIX);
+    // SECURITY (audit PBKDF2-210k): a digest handed in already is stored verbatim — it cannot be
+    // re-costed without the plain PIN. Plain inputs below are hashed at the current 210,000 cost,
+    // and `getPinDigestForRole`/`verifyRoleCredential` upgrade older records on next use.
     const plain = isDigest ? clean : decryptPinIfNeeded(clean);
     const shouldHash = /^\d{4,8}$/.test(plain) && !isFactoryPlainCode(plain, role);
     const stored = isDigest
@@ -1110,7 +1164,10 @@ export function setRolePinHash(
       ? hashCredentialSalted(plain)
       : encryptPinForStorage(plain);
     localStorage.setItem(ROLE_PIN_STORAGE_KEYS[role], stored);
-  } catch {
+  } catch (pinErr) {
+    // SECURITY (audit M-04-catch): a failed PIN write must never vanish silently — the operator
+    // would believe the new PIN is saved while the old one still opens.
+    console.error(`[Hesba] role PIN write failed for ${role}:`, pinErr);
     // ignore
   }
 }

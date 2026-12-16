@@ -481,25 +481,62 @@ function commitAtomicSaleLocked(params: AtomicSaleParams): AtomicSaleResult {
 
   const hasExchangeCreditSettlement =
     typeof params.exchangeCreditOffset === 'number' && params.exchangeCreditOffset > 0;
-  // OWNER DECISION (switchable caps): when the owner turns "store credit limit" off, a redeemed
-  // credit is NOT clamped — it is a real payment, not a discount.
-  const settledExchangePortionRaw = hasExchangeCreditSettlement
-    ? Math.min(financials.discountAmount, params.exchangeCreditOffset || 0)
+  // ACCOUNTING (audit C-01): `calculateInvoiceTotals` folds the store-credit offset into its
+  // cashback discount, so `financials.total` came out NET of a credit the customer actually handed
+  // over. That credit is a TENDER, not a discount: booking it as a discount understated the
+  // invoice while `generalLedgerEngine` credited the full sale value back to revenue, which
+  // doubled the revenue of every credit-settled invoice. The credit is now settled on top of the
+  // goods value, and the cashier's own percentage stays the only discretionary discount.
+  const exchangeCreditAmount = hasExchangeCreditSettlement
+    ? roundMoney(params.exchangeCreditOffset || 0)
     : 0;
-  const settledExchangePortion =
-    hasExchangeCreditSettlement &&
-    params.enforceMaxStoreCredit === false &&
-    typeof params.exchangeCreditOffset === 'number'
-      ? params.exchangeCreditOffset
-      : settledExchangePortionRaw;
-  const discretionaryDiscountAmount = Math.max(
-    0,
-    subtractMoney(financials.discountAmount, settledExchangePortion)
+  // The pre-credit invoice equals the normal one; only the credit is settled afterwards. Rebuilding
+  // it here (instead of subtracting from a total that already contained the credit) keeps the tax,
+  // service charge and delivery exactly where `calculateInvoiceTotals` puts them.
+  const taxExemptSubtotal = sumMoney(
+    params.cart
+      .filter((cartItem) => cartItem.product.isTaxExempt)
+      .map((cartItem) => multiplyMoney(getCartItemUnitPrice(cartItem), cartItem.quantity))
   );
+  // Loyalty wallet points are a genuine discount, so they stay part of the pre-credit total; the
+  // store credit (exchange value / customer balance) is the tender that is settled on top of it.
+  const preCreditTotals = calculateInvoiceTotals({
+    subtotal: financials.subtotal,
+    taxExemptSubtotal,
+    discountPercent: financials.safeDiscountPercent,
+    cashbackDiscount: hasExchangeCreditSettlement
+      ? Math.max(0, subtractMoney(params.cashbackDiscount || 0, exchangeCreditAmount))
+      : params.cashbackDiscount || 0,
+    taxRatePercent: params.taxRatePercent,
+    taxPricingMode: params.receiptSettings?.taxPricingMode,
+    serviceChargePercent: params.receiptSettings?.serviceChargePercent,
+    enableServiceCharge: params.receiptSettings?.enableServiceCharge,
+    serviceChargeTaxable: params.receiptSettings?.serviceChargeTaxable,
+    deliveryTaxable: params.receiptSettings?.deliveryTaxable,
+    deliveryFee: params.deliveryDetails?.deliveryFee ?? 0,
+  });
+  // The customer's own credit can never pay for more than the goods, and never for tax, service or
+  // delivery. OWNER DECISION (switchable caps): with the cap switched off it is not limited to a
+  // percentage of the subtotal, but the absolute "not more than the goods" rule still holds.
+  const goodsValue = Math.max(0, subtractMoney(preCreditTotals.subtotal, preCreditTotals.discountAmount));
+  const settledExchangePortion = Math.min(exchangeCreditAmount, goodsValue);
+  const effectiveTotals =
+    settledExchangePortion > 0
+      ? {
+          ...preCreditTotals,
+          total: subtractMoney(preCreditTotals.total, settledExchangePortion),
+        }
+      : financials;
+  const discretionaryDiscountAmount = preCreditTotals.discountAmount;
   const effectiveDiscretionaryPct =
     financials.subtotal > 0
-      ? roundMoney((discretionaryDiscountAmount / financials.subtotal) * 100)
+      ? Math.min(
+          100,
+          Math.max(0, roundMoney((discretionaryDiscountAmount / financials.subtotal) * 100))
+        )
       : params.discountPercent;
+
+
 
   if (
     params.userRole === 'cashier' &&
@@ -528,7 +565,7 @@ function commitAtomicSaleLocked(params: AtomicSaleParams): AtomicSaleResult {
     };
   }
 
-  if (hasExchangeCreditSettlement ? financials.total < 0 : financials.total <= 0) {
+  if (effectiveTotals.total < 0 || (effectiveTotals.total <= 0 && settledExchangePortion <= 0)) {
     return { ok: false, errorMessage: 'إجمالي الفاتورة يجب أن يكون أكبر من صفر.' };
   }
 
@@ -546,9 +583,9 @@ function commitAtomicSaleLocked(params: AtomicSaleParams): AtomicSaleResult {
   );
   const netItemsRevenue = Math.max(
     0,
-    subtractMoney(financials.subtotal, financials.discountAmount)
+    subtractMoney(preCreditTotals.subtotal, preCreditTotals.discountAmount)
   );
-  const effectiveRevenueAgainstCost = addMoney(netItemsRevenue, settledExchangePortion);
+  const effectiveRevenueAgainstCost = netItemsRevenue;
   if (
     !params.allowSellBelowCost &&
     params.userRole !== 'admin' &&
@@ -565,7 +602,7 @@ function commitAtomicSaleLocked(params: AtomicSaleParams): AtomicSaleResult {
 
   const hasCashInput = params.cashTenderedRaw.trim() !== '';
   const cashBreakdown = calculateCashChange(
-    financials.total,
+    effectiveTotals.total,
     hasCashInput ? parseFloat(params.cashTenderedRaw) : null
   );
   if (params.paymentMethod === 'cash' && cashBreakdown.isUnderpaid) {
@@ -576,7 +613,7 @@ function commitAtomicSaleLocked(params: AtomicSaleParams): AtomicSaleResult {
   }
 
   const splitBreakdown = calculateSplitPayment(
-    financials.total,
+    effectiveTotals.total,
     parseFloat(params.splitCashRaw) || 0
   );
   if (params.paymentMethod === 'split' && !splitBreakdown.isValid) {
@@ -584,7 +621,7 @@ function commitAtomicSaleLocked(params: AtomicSaleParams): AtomicSaleResult {
   }
 
   const creditBreakdown = calculateCreditDue(
-    financials.total,
+    effectiveTotals.total,
     parseFloat(params.creditPaidNowRaw) || 0
   );
   if (params.paymentMethod === 'credit') {
@@ -622,7 +659,7 @@ function commitAtomicSaleLocked(params: AtomicSaleParams): AtomicSaleResult {
       ? cashBreakdown.tendered
       : params.paymentMethod === 'credit'
       ? creditBreakdown.paidNow
-      : financials.total;
+      : effectiveTotals.total;
 
   const builtInvoice = buildCompletedInvoice({
     existingInvoices: params.existingInvoices,
@@ -640,7 +677,10 @@ function commitAtomicSaleLocked(params: AtomicSaleParams): AtomicSaleResult {
     customerPhone: params.customerPhone,
     deliveryDetails: params.deliveryDetails,
     discountPercent: params.discountPercent,
-    cashbackDiscount: params.cashbackDiscount,
+    // ACCOUNTING (audit C-01): the stored invoice must expose the *actual* discount. The store
+    // credit is not a discount — it is booked separately as `storeCreditRedeemedAmount` and as a
+    // tender, so the total the invoice shows is what the customer really owed.
+    cashbackDiscount: preCreditTotals.cashbackDiscountAmount,
     taxRatePercent: params.taxRatePercent,
     receiptSettings: params.receiptSettings,
     paidAmount: actualPaid,
@@ -757,9 +797,15 @@ function commitSplitItemsSaleLocked(params: AtomicSplitSaleParams): AtomicSaleRe
     }
   }
 
+  // INVENTORY (audit H-01): the availability check ran WITHOUT the branch while the deduction
+  // below ran WITH it, so a split bill could be approved against company-wide stock and then
+  // deducted from a branch that never had the goods (or the opposite). Check and deduction must
+  // always read the same branch — see ENGINEERING_GUIDE "كل فحص مخزون يمر عبر
+  // getAvailableStockForBranch".
   const stockPrecheck = validateOrderStockAvailability({
     products: params.products,
     items: params.paidItems,
+    branchId: params.branchId,
     recipes: params.recipes,
   });
   if (!stockPrecheck.ok) {
@@ -773,6 +819,9 @@ function commitSplitItemsSaleLocked(params: AtomicSplitSaleParams): AtomicSaleRe
     existingInvoices: params.existingInvoices,
     items: params.paidItems,
     branchName: params.branchName,
+    // INVENTORY (audit H-01): the partial invoice carried no branch id, so the stock ledger and
+    // every per-branch report filed the split under "no branch".
+    branchId: params.branchId,
     taxNumber: params.taxNumber,
     cashierName: params.cashierName,
     orderType: params.orderType,

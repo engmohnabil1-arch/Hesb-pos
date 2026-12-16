@@ -28,6 +28,7 @@ import {
 } from '../types';
 import { getActivityThemeConfig } from './AppLogo';
 import { getSectorCategoryLabels } from '../data/sectorsCatalog';
+import { sanitizeImageUrl } from '../utils/urlSecurity';
 import { formatCurrency } from '../utils/formatters';
 import { resolveResolvedCategories } from '../utils/menuCatalogPackage';
 import { addMoney, multiplyMoney, sumMoney } from '../utils/money';
@@ -433,15 +434,15 @@ export const CustomerSelfOrderView: React.FC = () => {
       className="min-h-screen bg-[var(--md-sys-color-background)] text-[var(--md-sys-color-on-background)] pb-28"
     >
       {/* Top Restaurant Brand Banner */}
-      <header className="sticky top-0 z-30 bg-[#0F172A] text-white border-b border-white/10 shadow-md">
+      <header className="sticky top-0 z-30 bg-[var(--md-sys-color-surface-container-lowest)] text-[var(--md-sys-color-on-surface)] border-b border-[var(--md-sys-color-outline-variant)] shadow-md">
         <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="h-10 w-10 rounded-2xl bg-emerald-500 text-[#0F172A] flex items-center justify-center shrink-0">
+            <div className="h-10 w-10 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shrink-0">
               <Utensils className="h-5 w-5" />
             </div>
             <div className="min-w-0">
               <h1 className="text-sm sm:text-base font-extrabold truncate">{storeName}</h1>
-              <p className="text-[11px] text-emerald-300 font-semibold truncate">
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold truncate">
                 {orderType === 'dine_in' ? `${tableNumber} · ${initialBranch}` : `${initialBranch} · سفري`}
                 {' · '}
                 {theme.shortTitleAr}
@@ -629,9 +630,9 @@ export const CustomerSelfOrderView: React.FC = () => {
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="h-14 w-14 rounded-2xl bg-[var(--md-sys-color-surface-container)] overflow-hidden shrink-0 flex items-center justify-center">
-                      {prod.imageUrl ? (
+                      {sanitizeImageUrl(prod.imageUrl) ? (
                         <img
-                          src={prod.imageUrl}
+                          src={sanitizeImageUrl(prod.imageUrl)}
                           alt={prod.nameEg}
                           className="h-full w-full object-cover"
                         />
@@ -676,10 +677,10 @@ export const CustomerSelfOrderView: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsCartOpen(true)}
-            className="w-full h-14 px-5 rounded-full bg-[#0F172A] text-white shadow-2xl border border-emerald-400/40 flex items-center justify-between cursor-pointer"
+            className="w-full h-14 px-5 rounded-full bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] shadow-2xl border border-[var(--md-sys-color-primary)] flex items-center justify-between cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
-              <span className="h-8 w-8 rounded-full bg-emerald-500 text-[#0F172A] font-mono font-extrabold text-xs flex items-center justify-center">
+              <span className="h-8 w-8 rounded-full bg-emerald-500 text-white font-mono font-extrabold text-xs flex items-center justify-center">
                 {cartCount}
               </span>
               <span className="text-xs sm:text-sm font-extrabold">

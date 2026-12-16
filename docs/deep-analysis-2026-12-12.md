@@ -170,10 +170,13 @@
 > **تحديث 2026-12-13:** أُغلق البندان **A + B** (مرحلتي B/A1 + A2) وتلاهما إغلاق **C + E** بموافقة المالك: منع تصعيد الدور في `/api/store-sync/pair` و`/push` (C)، وحصر حقن `__HESBA_HW_TOKEN__` في HTML على الشبكة المحلية مع فصل المسارات السحابية (`/api/einvoice/*` و`/api/menu/parse-images`) ليُقبل فيها توكن المالك أو جلسة المتجر الصالحة غير KDS أو `HESBA_BRIDGE_TOKEN` فقط (E)، مع اختبار سلوكي جديد `tests/security-c-e.test.ts`.
 
 > **تحديث 2026-12-13 (باتيسري BOM + G):** أُغلق المسار المتبقي لـ `BOM` متعدد المكونات في الباتيسري (`QuickItemInput.components` → `CartItem.bomComponents` → `inventoryService` و`posService`) للعلب المشكلة بالميزان وعلب المواسم وملحقات تسليم التورت مع اختبارات انحدار، كما تم توحيد هدف النشر في `.firebaserc` و`.github/workflows/firebase-deploy.yml` على `gen-lang-client-0420929087` المطابق لـ `firebase-applet-config.json` (والنشر الفعلي لقواعد Firestore يتم يدويًا أو عبر CI/أداة النشر بأمر المالك).
+>
+> **تحديث 2026-12-14 (توحيد الهوية + أصول aistudio + D/F/H + نشر G):** وُحّدت القطاعات الـ 13 على السماوي الكهربائي (`#0082DF` نهاري / `#22D3EE` ليلي) مع تثبيت الشعارات والأيقونات الموحدة، وحُذف مجلد `public/assets/aistudio/` (~36.5 MB) وأُعيد بناء `dist/` + حزم `dist-sectors/*` الـ 13 ودُعم `--distDir` في `scripts/build-desktop.mjs`. كما أُغلقت البنود **F** (فصل حسابات `HESBA_OWNER_EMAILS` للقراءة فقط مقابل المالك السيادي في `ownerAllowlist.ts` و`ownerAuth.ts` وجميع مسارات الكتابة/التوقيع/الإرسال) و**H** (إثبات Ed25519 عبر `x-hesba-license-key` على `/api/saas/device-status` بلا ثغرة كشف ومنع مسح التراخيص الأوفلاين على `PERMISSION_DENIED`/`not_found`) و**D** (رفض الأجهزة الموقوفة بـ `403 DEVICE_LICENSE_REVOKED` في `/api/store-sync/*`) مع حزمة اختبار `tests/security-d-f-h.test.ts` (19/19)، ونُشرت قواعد `firestore.rules` فعليًا على `gen-lang-client-0420929087` مع تمرير `verify-rules-live` (`5/5 403`).
 
 1. **إصلاح A+B أوّلًا** (تم إغلاق مسارات `B`, `A1`, `A2` و`BOM` الباتيسري متعدد المكونات في `2026-12-13`).
 2. **إصلاح C** (دور الربط من التوكن القديم لا من الجسم) + **E** (توكن جهاز منفصل للـ LAN فقط، لا يُحقن في HTML عام ولا يُقبل في المسارات السحابية) — **تم في `2026-12-13`**.
-3. **تحقق G** (وُحّدت إعدادات `.firebaserc` وworkflow النشر على `gen-lang-client-0420929087`؛ الفحص الحي يؤكد رفض القراءة غير الموثّقة 5/5 403، والنشر الفعلي لـ `firestore.rules` على هذا المشروع بانتظار أمر المالك).
-4. **`bun run build` و`bun run test` الكاملة** ثم نشر `dist` حديث (‏PWA سليمة وتنظيف `assets/aistudio`).
-5. **اختبار متصفح حقيقي واحد على الأقل** لكل مسار قطاع (‏Playwright) — لا يوجد أي E2E الآن.
-6. ~~إضافي: إعادة JSON الحوكمة~~ — نُفِّذ جزئيًا كما هو موضح أعلاه.
+3. **إصلاح D + F + H** (فرض إيقاف SaaS في المزامنة + حصر `HESBA_OWNER_EMAILS` في القراءة + حماية تفعيل `.hesbalic` وإثبات Ed25519) — **تم في `2026-12-14`** (مع `tests/security-d-f-h.test.ts`).
+4. **تحقق ونشر G** — **تم في `2026-12-14`**: نُشرت `firestore.rules` على `gen-lang-client-0420929087` واجتاز الفحص الحي `5/5 HTTP 403` و`firestore-rules.test.ts` `15/15`.
+5. **توحيد الهوية + تنظيف `public/assets/aistudio/` + `bun run build` + `build-sector.mjs all`** — **تم في `2026-12-14`** (`dist/` + 13 حزمة `dist-sectors/*`).
+6. **اختبار متصفح حقيقي واحد على الأقل** لكل مسار قطاع ونسخة سطح المكتب على ويندوز (Playwright / تجربة حية — **لم يُختبر هنا**).
+7. ~~إضافي: إعادة JSON الحوكمة~~ — نُفِّذ جزئيًا كما هو موضح أعلاه.

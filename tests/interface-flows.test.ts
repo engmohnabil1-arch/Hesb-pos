@@ -7,7 +7,8 @@
  * (new dependencies); this suite pins the behaviour those screens depend on, which is what
  * regressed before. Run with: bun run test
  */
-import { strict as assert } from 'node:assert';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { createSuite } from './support';
 import {
   RECOVERY_ENVELOPE_PREFIX,
@@ -116,5 +117,54 @@ test('an expired store credit is reported as absent, never as spendable', () => 
   assertEqual(isSpendable(undefined), true, 'no expiry = never expires');
   assertEqual(isSpendable(new Date(Date.now() + 86400000).toISOString()), true, 'future expiry');
   assertEqual(isSpendable(new Date(Date.now() - 86400000).toISOString()), false, 'past expiry');
+});
+
+test('dead POS component files and legacy constant UI toggles stay removed', () => {
+  const root = process.cwd();
+  assertEqual(existsSync(join(root, 'src/components/pos/Cart.tsx')), false, 'Cart.tsx stays deleted');
+  assertEqual(existsSync(join(root, 'src/components/pos/ProductGrid.tsx')), false, 'ProductGrid.tsx stays deleted');
+
+  const reportsSrc = readFileSync(join(root, 'src/components/ReportsView.tsx'), 'utf8');
+  assertEqual(reportsSrc.includes('useNewReportsUi'), false, 'useNewReportsUi flag removed');
+  const panelCloseIdx = reportsSrc.indexOf('</ReportsPanel>');
+  const drawerIdx = reportsSrc.indexOf('<SideDrawer');
+  assertEqual(panelCloseIdx > 0, true, 'ReportsPanel renders in ReportsView');
+  assertEqual(drawerIdx > panelCloseIdx, true, 'SideDrawer invoice inspector sits inside active JSX tree');
+  assertEqual(
+    reportsSrc.slice(panelCloseIdx, drawerIdx).includes('return ('),
+    false,
+    'no unreachable early return before SideDrawer'
+  );
+
+  const invSrc = readFileSync(join(root, 'src/components/InventoryView.tsx'), 'utf8');
+  assertEqual(invSrc.includes('useNewInventoryUi'), false, 'useNewInventoryUi flag removed');
+  assertEqual(invSrc.includes('useNewProductCatalogUi'), false, 'useNewProductCatalogUi flag removed');
+});
+
+test('workspace syncPayload omits forbidden orders and zReports keys per Firestore rules C-10/A-12', async () => {
+  const root = process.cwd();
+  const { buildShardedWorkspacePayload } = await import('../src/utils/firebaseSync');
+  const built = buildShardedWorkspacePayload(
+    {
+      orders: [] as any,
+      zReports: [] as any,
+      kdsTickets: [],
+      tables: [],
+      products: [],
+      expenses: [],
+      lastDeviceSyncIso: '2026-12-15T00:00:00.000Z',
+    },
+    1
+  );
+  assertEqual('orders' in built.parentPayload, false, 'orders key omitted from parentPayload');
+  assertEqual('zReports' in built.parentPayload, false, 'zReports key omitted from parentPayload');
+
+  const syncSrc = readFileSync(join(root, 'src/utils/firebaseSync.ts'), 'utf8');
+  const fullPayloadStart = syncSrc.indexOf('const fullPayload: WorkspaceCloudPayload = stripUndefinedDeep({');
+  const fullPayloadEnd = syncSrc.indexOf('const overflowVersion = Date.now();');
+  assertEqual(fullPayloadStart > 0 && fullPayloadEnd > fullPayloadStart, true, 'fullPayload block located');
+  const fullPayloadBlock = syncSrc.slice(fullPayloadStart, fullPayloadEnd);
+  assertEqual(/\borders\s*:/.test(fullPayloadBlock), false, 'pushWorkspaceToCloud omits orders key');
+  assertEqual(/\bzReports\s*:/.test(fullPayloadBlock), false, 'pushWorkspaceToCloud omits zReports key');
 });
 suite.run();

@@ -21,6 +21,7 @@ import {
   BusinessActivityMode,
 } from '../types';
 import { formatCurrency } from '../utils/formatters';
+import { sanitizeImageUrl } from '../utils/urlSecurity';
 import {
   readSectorScopedHubState,
   writeSectorScopedHubState,
@@ -551,7 +552,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="h-10 px-5 rounded-full bg-[#0F172A] dark:bg-[#1E293B] hover:opacity-90 text-white font-bold text-xs transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
+            className="h-10 px-5 rounded-full bg-[var(--md-sys-color-primary)] hover:opacity-90 text-[var(--md-sys-color-on-primary)] border border-[var(--md-sys-color-primary)] font-bold text-xs transition-opacity whitespace-nowrap shrink-0 cursor-pointer"
           >
             إغلاق النافذة
           </button>
@@ -629,9 +630,9 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                             key={idx}
                             className="flex items-center gap-1.5 bg-[var(--md-sys-color-surface-container-low)] border border-[var(--md-sys-color-outline-variant)] rounded-full px-2.5 py-1 text-xs font-semibold text-[var(--md-sys-color-on-surface)]"
                           >
-                            {it.product.imageUrl ? (
+                            {sanitizeImageUrl(it.product.imageUrl) ? (
                               <img
-                                src={it.product.imageUrl}
+                                src={sanitizeImageUrl(it.product.imageUrl)}
                                 alt={it.product.nameEg}
                                 referrerPolicy="no-referrer"
                                 onError={(e) => {
@@ -870,7 +871,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                         >
                           {promo.isActive ? 'عرض نشط حالياً' : 'موقوف مؤقتاً'}
                         </span>
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#0F172A] dark:bg-[#1E293B] text-white font-mono tabular-nums font-bold text-xs whitespace-nowrap">
+                        <span className="px-2.5 py-0.5 rounded-full bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] font-mono tabular-nums font-bold text-xs whitespace-nowrap">
                           خصم {promo.discountPercent}%
                         </span>
                       </div>
@@ -1006,7 +1007,7 @@ export const ComboDealsModal: React.FC<ComboDealsModalProps> = ({
                             <div
                               className={`h-11 w-11 rounded-2xl flex flex-col items-center justify-center font-bold text-xs border shrink-0 ${
                                 cust.tier === 'platinum'
-                                  ? 'bg-[#0F172A] dark:bg-[#1E293B] text-white border-transparent'
+                                  ? 'bg-[var(--md-sys-color-primary-container)] text-[var(--md-sys-color-on-primary-container)] border-[var(--md-sys-color-primary)]'
                                   : cust.tier === 'gold'
                                   ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 border-amber-200 dark:border-amber-800/60'
                                   : 'bg-[var(--md-sys-color-surface-container-low)] text-[var(--md-sys-color-on-surface-variant)] border-[var(--md-sys-color-outline-variant)]'

@@ -1,11 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { Grid3X3, Palette, Plus, Ruler, Shirt } from 'lucide-react';
+import { Grid3X3, Palette, Ruler, Shirt } from 'lucide-react';
 import type { Currency, Dialect, Product } from '../../types';
 import { formatCurrency } from '../../utils/formatters';
+import { multiplyMoney } from '../../utils/money';
 import {
   ProductTileGrid,
   type ProductTileGridCategory,
 } from '../../components/pos/screens/ProductTileGrid';
+import { TouchNumpad } from '../../components/pos/TouchNumpad';
 
 export interface FashionPosWorkspaceProps {
   products: Product[];
@@ -73,6 +75,8 @@ export const FashionPosWorkspace: React.FC<FashionPosWorkspaceProps> = ({
 
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColor, setSelectedColor] = useState<string>('');
+  const [qtyInput, setQtyInput] = useState<string>('1');
+  const parsedQty = Math.max(1, Math.floor(Number.parseFloat(qtyInput) || 1));
 
   const resolvedSize = availableSizes.includes(selectedSize)
     ? selectedSize
@@ -81,8 +85,8 @@ export const FashionPosWorkspace: React.FC<FashionPosWorkspaceProps> = ({
     ? selectedColor
     : availableColors[0];
 
-  const handleAddVariant = (qty: number = 1) => {
-    if (!activeModel || isOutOfStock(activeModel)) return;
+  const handleAddVariant = (qty: number = parsedQty) => {
+    if (!activeModel || isOutOfStock(activeModel) || qty <= 0) return;
     onAddProductWithOptions(activeModel, qty, {
       selectedSize: resolvedSize,
       selectedColor: resolvedColor,
@@ -219,26 +223,33 @@ export const FashionPosWorkspace: React.FC<FashionPosWorkspaceProps> = ({
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)] flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={isOutOfStock(activeModel)}
-                      onClick={() => handleAddVariant(1)}
-                      className="pos-touch-target flex-1 h-12 px-4 rounded-xl bg-[var(--md-sys-color-primary)] text-[var(--md-sys-color-on-primary)] text-xs font-black cursor-pointer flex items-center justify-center gap-2 disabled:opacity-45"
-                    >
-                      <Plus className="h-4 w-4" />
-                      <span>
-                        إضافة قطعة ({resolvedSize} · {resolvedColor})
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isOutOfStock(activeModel)}
-                      onClick={() => handleAddVariant(2)}
-                      className="pos-touch-target h-12 px-4 rounded-xl border border-[var(--md-sys-color-primary)] text-[var(--md-sys-color-primary)] text-xs font-black cursor-pointer disabled:opacity-45"
-                    >
-                      + قطعتين
-                    </button>
+                  <div className="pt-2 border-t border-[var(--md-sys-color-outline-variant)]">
+                    {isOutOfStock(activeModel) ? (
+                      <div className="rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/35 px-3 py-2.5 text-xs font-extrabold text-rose-700 dark:text-rose-300 text-center">
+                        هذا الموديل غير متاح بالمخزن حالياً
+                      </div>
+                    ) : (
+                      <TouchNumpad
+                        title="4. أدخل عدد القطع"
+                        unitLabel={`${resolvedSize} · ${resolvedColor}`}
+                        allowDecimal={false}
+                        value={qtyInput}
+                        onChange={setQtyInput}
+                        presets={[
+                          { label: '1', value: '1' },
+                          { label: '2', value: '2' },
+                          { label: '3', value: '3' },
+                          { label: '6 (نصف دستة)', value: '6' },
+                          { label: '12 (دستة)', value: '12' },
+                        ]}
+                        onConfirm={() => handleAddVariant(parsedQty)}
+                        confirmLabel={`إضافة ${parsedQty}× (${resolvedSize} · ${resolvedColor}) — ${formatCurrency(
+                          multiplyMoney(activeModel.price, parsedQty),
+                          currency,
+                          dialect
+                        )}`}
+                      />
+                    )}
                   </div>
                 </>
               ) : null}

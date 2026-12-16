@@ -20,6 +20,7 @@
 //   caller can tell the user what was dropped.
 
 import { Product } from '../types';
+import { sanitizeImageUrl } from './urlSecurity';
 
 export type PlatformKind = 'salla' | 'zid' | 'generic';
 
@@ -264,6 +265,7 @@ export function parsePlatformProductsCsv(
         cost: Math.max(0, cost),
         stock: Math.max(0, stock),
         unit,
+        imageUrl: sanitizeImageUrl(existing.imageUrl),
         ...(description ? { description } : {}),
       };
       result.set(existing.id, updated);

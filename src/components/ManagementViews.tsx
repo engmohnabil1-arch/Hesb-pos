@@ -45,6 +45,8 @@ export interface ManagementViewsProps {
   onSaveStoreName: (newName: string) => void;
   onRecordAuditLog: (...args: any[]) => void;
   onUpdateProductStock: (...args: any[]) => void;
+  // ACCOUNTING (audit H-02): shared branch-scoped waste deduction forwarded to InventoryView.
+  onRecordWasteStock?: (...args: any[]) => void;
   onAddProduct: (...args: any[]) => void;
   onEditProduct: (...args: any[]) => void;
   onBulkUpdateProducts: (...args: any[]) => void;
@@ -93,6 +95,7 @@ export function ManagementViews(props: ManagementViewsProps) {
   const onSaveStoreName = props.onSaveStoreName;
   const onRecordAuditLog = props.onRecordAuditLog;
   const onUpdateProductStock = props.onUpdateProductStock;
+  const onRecordWasteStock = props.onRecordWasteStock;
   const onAddProduct = props.onAddProduct;
   const onEditProduct = props.onEditProduct;
   const onBulkUpdateProducts = props.onBulkUpdateProducts;
@@ -174,6 +177,7 @@ export function ManagementViews(props: ManagementViewsProps) {
             storeName={receiptSettings.cafeName}
             onRecordAuditLog={onRecordAuditLog}
             onUpdateProductStock={onUpdateProductStock}
+            onRecordWasteStock={onRecordWasteStock}
             onAddProduct={onAddProduct}
             onEditProduct={onEditProduct}
             onBulkUpdateProducts={(updated) => onBulkUpdateProducts(updated)}
