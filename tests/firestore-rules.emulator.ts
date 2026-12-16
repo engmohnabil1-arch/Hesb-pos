@@ -77,6 +77,7 @@ const orderEvent = () => ({
   taxAmount: 14,
   discountAmount: 0,
   total: 114,
+  cashCollected: 114,
   itemsCount: 1,
   itemsSummary: [{ name: 'قهوة', qty: 1 }],
   customerName: '',
@@ -529,22 +530,22 @@ async function main(): Promise<void> {
       })
     );
 
-    // AUDIT H-02: the day's rollup is the owner's figure, a cashier cannot move its money.
+    // AUDIT 3.12 + H-02: a brand-new day starts zeroed, then only owner/manager can move money.
     const summary = () => ({
       ownerId: OWNER_UID,
       storeId: STORE_ID,
       dateKey: '2026-11-27',
       branchName: 'الفرع الرئيسي',
-      totalSales: 114,
-      cashSales: 114,
+      totalSales: 0,
+      cashSales: 0,
       cardSales: 0,
       walletSales: 0,
       creditSales: 0,
       expensesTotal: 0,
       refundsTotal: 0,
-      ordersCount: 1,
+      ordersCount: 0,
       refundsCount: 0,
-      lastOrderNumber: 'HSB-1001',
+      lastOrderNumber: '',
       lastEventAtIso: '2026-11-27T10:00:00.000Z',
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
@@ -556,6 +557,8 @@ async function main(): Promise<void> {
       updateDoc(doc(managerDb, 'stores', STORE_ID, 'daily_summaries', '2026-11-27'), {
         totalSales: 120,
         cashSales: 120,
+        ordersCount: 1,
+        lastOrderNumber: 'HSB-1001',
         updatedAt: serverTimestamp(),
       })
     );
@@ -588,6 +591,7 @@ async function main(): Promise<void> {
         cashCollected: 0,
       })
     );
+    // Split tenders: cashCollected + cardCollected = total (overrides cashCollected from orderEvent)
     await assertSucceeds(
       setDoc(doc(owner, 'stores', STORE_ID, 'orders', 'ordSplit'), {
         ...orderEvent(),

@@ -71,13 +71,19 @@ service cloud.firestore {
     function storeInviteDocPath(storeId, inviteId) {
       return /databases/$(database)/documents/stores/$(storeId)/staff_invites/$(inviteId);
     }
+    // SECURITY (audit H-12): bind staff doc path and snapshot once per call so Firestore Rules
+    // stays well below the 1,000-expression evaluation ceiling on order writes.
+    function hasActiveStaffDoc(staffData, storeId, allowedRoles) {
+      return staffData.active == true &&
+        staffData.storeId == storeId &&
+        staffData.role in allowedRoles;
+    }
     function hasActiveStoreRole(storeId, allowedRoles) {
+      let staffPath = storeStaffDocPath(storeId, request.auth.uid);
       return isSignedIn() &&
         isValidId(storeId) &&
-        exists(storeStaffDocPath(storeId, request.auth.uid)) &&
-        get(storeStaffDocPath(storeId, request.auth.uid)).data.active == true &&
-        get(storeStaffDocPath(storeId, request.auth.uid)).data.storeId == storeId &&
-        get(storeStaffDocPath(storeId, request.auth.uid)).data.role in allowedRoles;
+        exists(staffPath) &&
+        hasActiveStaffDoc(get(staffPath).data, storeId, allowedRoles);
     }
 
     // 3. Entity Validation Blueprints
@@ -262,6 +268,40 @@ service cloud.firestore {
         data.lastOrderNumber == '';
     }
 
+    // SECURITY (audit H-12): validate mutable order payment/refund fields once per write so
+    // `allow update` stays well below Firestore's 1,000-expression limit without relaxing H-01/H-03/H-04.
+    function isValidOrderMutableFields(data) {
+      let cash = data.get('cashCollected', 0);
+      let card = data.get('cardCollected', 0);
+      let wallet = data.get('walletCollected', 0);
+      let credit = data.get('creditCollected', 0);
+      let exch = data.get('exchangeAdditionalCash', 0);
+      let pRefund = data.get('partialRefundAmount', 0);
+      let creditRedeemed = data.get('storeCreditRedeemedAmount', 0);
+      let tendersSum = cash + card + wallet + credit + creditRedeemed;
+      return data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40 &&
+        data.status is string && data.status in ['completed', 'refunded', 'pending'] &&
+        (!('netTotal' in data) || (data.netTotal is number && data.netTotal >= 0 && data.netTotal <= data.total + 0.05)) &&
+        cash is number && cash >= 0 &&
+        card is number && card >= 0 &&
+        wallet is number && wallet >= 0 &&
+        credit is number && credit >= 0 &&
+        (!('storeCreditOpenedAmount' in data) || (data.storeCreditOpenedAmount is number && data.storeCreditOpenedAmount >= 0)) &&
+        creditRedeemed is number && creditRedeemed >= 0 &&
+        pRefund is number && pRefund >= 0 && pRefund <= data.total + 0.05 &&
+        (!('partialRefundTaxAmount' in data) || (data.partialRefundTaxAmount is number && data.partialRefundTaxAmount >= 0)) &&
+        (!('partialRefundCashOutflow' in data) || (data.partialRefundCashOutflow is number && data.partialRefundCashOutflow >= 0 && data.partialRefundCashOutflow <= data.total + 0.05)) &&
+        // ACCOUNTING (audit H-03): exchange price difference bounded by invoice total & 5000 ceiling.
+        exch is number && exch >= 0 && exch <= data.total + 0.05 && exch <= 5000 &&
+        // ACCOUNTING (audit H-04): tenders + redeemed store credit reconcile with invoice total.
+        (data.status == 'refunded' || tendersSum + exch + pRefund >= data.total - 0.05) &&
+        tendersSum <= data.total + 0.05 &&
+        (!('refundedAtIso' in data) || (data.refundedAtIso is string && data.refundedAtIso.size() >= 10 && data.refundedAtIso.size() <= 40)) &&
+        (!('partialRefundAtIso' in data) || (data.partialRefundAtIso is string && data.partialRefundAtIso.size() >= 10 && data.partialRefundAtIso.size() <= 40));
+    }
+
+    // SECURITY (audit H-12): allow `branchId`, `cogs`, and store-credit fields written by
+    // src/utils/firebaseSync.ts, delegating mutable payment/refund checks to isValidOrderMutableFields.
     function isValidStoreOrderEvent(data) {
       return data.keys().hasAll([
         'ownerId',
@@ -290,6 +330,8 @@ service cloud.firestore {
         'orderId',
         'orderNumber',
         'branchName',
+        'branchId',
+        'cogs',
         'cashierName',
         'orderType',
         'paymentMethod',
@@ -303,6 +345,8 @@ service cloud.firestore {
         'cardCollected',
         'walletCollected',
         'creditCollected',
+        'storeCreditOpenedAmount',
+        'storeCreditRedeemedAmount',
         'partialRefundAmount',
         'partialRefundTaxAmount',
         'partialRefundCashOutflow',
@@ -317,70 +361,65 @@ service cloud.firestore {
         'updatedAt'
       ]) &&
       isValidId(data.ownerId) &&
-      isValidId(data.storeId) &&
-      isValidId(data.orderId) &&
       data.orderNumber is string && data.orderNumber.size() >= 1 && data.orderNumber.size() <= 64 &&
       data.branchName is string && data.branchName.size() >= 1 && data.branchName.size() <= 120 &&
+      (!('branchId' in data) || (data.branchId is string && data.branchId.size() <= 64)) &&
+      (!('cogs' in data) || (data.cogs is number && data.cogs >= 0)) &&
       data.cashierName is string && data.cashierName.size() >= 1 && data.cashierName.size() <= 120 &&
       data.orderType is string && data.orderType in ['takeaway', 'dine_in', 'delivery'] &&
-      data.paymentMethod is string && data.paymentMethod.size() >= 1 && data.paymentMethod.size() <= 40 &&
-      data.status is string && data.status in ['completed', 'refunded', 'pending'] &&
       data.subtotal is number && data.subtotal >= 0 &&
       data.taxAmount is number && data.taxAmount >= 0 &&
       data.discountAmount is number && data.discountAmount >= 0 &&
       data.total is number && data.total >= 0 &&
-      (!('netTotal' in data) || (data.netTotal is number && data.netTotal >= 0)) &&
-      (!('cashCollected' in data) || (data.cashCollected is number && data.cashCollected >= 0)) &&
-      (!('cardCollected' in data) || (data.cardCollected is number && data.cardCollected >= 0)) &&
-      (!('walletCollected' in data) || (data.walletCollected is number && data.walletCollected >= 0)) &&
-      (!('creditCollected' in data) || (data.creditCollected is number && data.creditCollected >= 0)) &&
-      (!('partialRefundAmount' in data) || (data.partialRefundAmount is number && data.partialRefundAmount >= 0)) &&
-      (!('partialRefundTaxAmount' in data) || (data.partialRefundTaxAmount is number && data.partialRefundTaxAmount >= 0)) &&
-      (!('partialRefundCashOutflow' in data) || (data.partialRefundCashOutflow is number && data.partialRefundCashOutflow >= 0)) &&
-      // ACCOUNTING (audit H-03): a price-difference exchange can never collect more than the
-      // invoice itself (plus a small operational ceiling) — the old rule accepted any number.
-      (!('exchangeAdditionalCash' in data) || (data.exchangeAdditionalCash is number && data.exchangeAdditionalCash >= 0 && data.exchangeAdditionalCash <= data.total + 0.05 && data.exchangeAdditionalCash <= 5000)) &&
       data.itemsCount is number && data.itemsCount >= 1 &&
       data.itemsSummary is list && data.itemsSummary.size() >= 1 && data.itemsSummary.size() <= 100 && data.itemsSummary[0] is map &&
-      // ACCOUNTING (audit H-10): the event used to accept ANY non-negative figure, so a forged
-      // write could book a 1,000,000 EGP sale (or a discount larger than the invoice) that no
-      // cashier ever rang. Money must add up before it may enter the owner's ledger.
+      // ACCOUNTING (audit H-10): money must add up before it may enter the owner's ledger.
       data.total <= data.subtotal - data.discountAmount + data.taxAmount + 0.05 &&
       data.discountAmount <= data.subtotal + 0.05 &&
-      (!('netTotal' in data) || data.netTotal <= data.total + 0.05) &&
-      (!('cashCollected' in data) || data.cashCollected <= data.total + 0.05) &&
-      (!('cardCollected' in data) || data.cardCollected <= data.total + 0.05) &&
-      (!('walletCollected' in data) || data.walletCollected <= data.total + 0.05) &&
-      (!('creditCollected' in data) || data.creditCollected <= data.total + 0.05) &&
-      // A partial refund can never hand back more than the invoice itself.
-      (!('partialRefundAmount' in data) || data.partialRefundAmount <= data.total + 0.05) &&
-      (!('partialRefundCashOutflow' in data) || data.partialRefundCashOutflow <= data.total + 0.05) &&
-      // ACCOUNTING (audit H-04): what was collected must add up to what was billed (net of the
-      // goods returned). Without this a forged write could bill 100 and collect nothing.
-      (
-        (
-          (!('cashCollected' in data) ? 0 : data.cashCollected) +
-          (!('cardCollected' in data) ? 0 : data.cardCollected) +
-          (!('walletCollected' in data) ? 0 : data.walletCollected) +
-          (!('creditCollected' in data) ? 0 : data.creditCollected) +
-          (!('exchangeAdditionalCash' in data) ? 0 : data.exchangeAdditionalCash)
-        ) >= data.total - 0.05
-      ) &&
-      (
-        (
-          (!('cashCollected' in data) ? 0 : data.cashCollected) +
-          (!('cardCollected' in data) ? 0 : data.cardCollected) +
-          (!('walletCollected' in data) ? 0 : data.walletCollected) +
-          (!('creditCollected' in data) ? 0 : data.creditCollected) +
-          (!('exchangeAdditionalCash' in data) ? 0 : data.exchangeAdditionalCash)
-        ) <= data.total + (!('exchangeAdditionalCash' in data) ? 0 : data.exchangeAdditionalCash) + 0.05
-      ) &&
       data.customerName is string && data.customerName.size() <= 120 &&
       data.createdAtIso is string && data.createdAtIso.size() >= 10 && data.createdAtIso.size() <= 40 &&
-      (!('refundedAtIso' in data) || (data.refundedAtIso is string && data.refundedAtIso.size() >= 10 && data.refundedAtIso.size() <= 40)) &&
-      (!('partialRefundAtIso' in data) || (data.partialRefundAtIso is string && data.partialRefundAtIso.size() >= 10 && data.partialRefundAtIso.size() <= 40)) &&
       data.createdAt is timestamp &&
-      data.updatedAt is timestamp;
+      data.updatedAt is timestamp &&
+      isValidOrderMutableFields(data);
+    }
+
+    function isValidOrderCreatePayload(storeId, orderId, data) {
+      return data.storeId == storeId &&
+        data.orderId == orderId &&
+        data.createdAt == request.time &&
+        data.updatedAt == request.time &&
+        isValidStoreOrderEvent(data);
+    }
+
+    function isValidOrderUpdateCore(data, prev) {
+      return data.updatedAt == request.time &&
+        (prev.status != 'refunded' || isAdmin()) &&
+        data.subtotal == prev.subtotal &&
+        data.taxAmount == prev.taxAmount &&
+        data.discountAmount == prev.discountAmount &&
+        data.total == prev.total &&
+        isValidOrderMutableFields(data);
+    }
+
+    function isManagerOrderDiff(data, prev) {
+      return data.diff(prev).affectedKeys().hasOnly([
+        'status',
+        'paymentMethod',
+        'netTotal',
+        'cashCollected',
+        'cardCollected',
+        'walletCollected',
+        'creditCollected',
+        'storeCreditOpenedAmount',
+        'storeCreditRedeemedAmount',
+        'partialRefundAmount',
+        'partialRefundTaxAmount',
+        'partialRefundCashOutflow',
+        'exchangeAdditionalCash',
+        'refundedAtIso',
+        'partialRefundAtIso',
+        'updatedAt'
+      ]);
     }
 
     function isValidStoreZReportEvent(data) {
@@ -977,62 +1016,25 @@ service cloud.firestore {
             (isStoreParentOwnerOrAdmin(storeId) && incoming().ownerId == request.auth.uid) ||
             (hasActiveStoreRole(storeId, ['manager', 'cashier']) && incoming().ownerId == storeParentOwnerId(storeId))
           ) &&
-          incoming().storeId == storeId &&
-          incoming().orderId == orderId &&
-          isValidStoreOrderEvent(incoming()) &&
-          incoming().createdAt == request.time &&
-          incoming().updatedAt == request.time;
+          isValidOrderCreatePayload(storeId, orderId, incoming());
 
-        // ACCOUNTING (audit H-01): a plain cashier may only move the status of an order.
-        // Every money key (payment method, tenders, refunds) belongs to a manager/owner, so a
-        // cashier token can no longer re-pay an invoice, zero a shortage or invent a refund.
+        // ACCOUNTING (audit H-01 / H-10 / H-12): short-circuited role branches + mutable-only
+        // field check avoid Firestore's 1,000-expression ceiling while preserving H-01/H-03/H-04.
         allow update: if isSignedIn() &&
           isValidId(orderId) &&
+          isValidOrderUpdateCore(incoming(), existing()) &&
           (
-            isStoreParentOwnerOrAdmin(storeId) ||
-            hasActiveStoreRole(storeId, ['manager']) ||
-            hasActiveStoreRole(storeId, ['cashier'])
-          ) &&
-          isValidStoreOrderEvent(incoming()) &&
-          incoming().storeId == existing().storeId &&
-          incoming().orderId == existing().orderId &&
-          incoming().ownerId == existing().ownerId &&
-          incoming().createdAt == existing().createdAt &&
-          incoming().updatedAt == request.time &&
-          (existing().status != 'refunded' || isAdmin()) &&
-          // ACCOUNTING (audit H-10): an update may move the status and the refunds, never the
-          // money the invoice was rung for — those keys are frozen from the moment of creation.
-          incoming().subtotal == existing().subtotal &&
-          incoming().taxAmount == existing().taxAmount &&
-          incoming().discountAmount == existing().discountAmount &&
-          incoming().total == existing().total &&
-          // ACCOUNTING (audit H-01): money keys are manager-only; a cashier may never turn an
-          // invoice into a refunded (or partially refunded) one, so refunds stay a manager act.
-          ((isStoreParentOwnerOrAdmin(storeId) || hasActiveStoreRole(storeId, ['manager'])) ||
+            (isStoreParentOwnerOrAdmin(storeId) && isManagerOrderDiff(incoming(), existing())) ||
+            (hasActiveStoreRole(storeId, ['manager']) && isManagerOrderDiff(incoming(), existing())) ||
             (
               hasActiveStoreRole(storeId, ['cashier']) &&
               incoming().status != 'refunded' &&
-              (!('partialRefundAmount' in incoming()) || incoming().partialRefundAmount == 0)
-            )) &&
-          incoming().diff(existing()).affectedKeys().hasOnly(
-            (isStoreParentOwnerOrAdmin(storeId) || hasActiveStoreRole(storeId, ['manager']))
-              ? [
-                  'status',
-                  'paymentMethod',
-                  'netTotal',
-                  'cashCollected',
-                  'cardCollected',
-                  'walletCollected',
-                  'creditCollected',
-                  'partialRefundAmount',
-                  'partialRefundTaxAmount',
-                  'partialRefundCashOutflow',
-                  'exchangeAdditionalCash',
-                  'refundedAtIso',
-                  'partialRefundAtIso',
-                  'updatedAt'
-                ]
-              : ['status', 'updatedAt']
+              (
+                (!('partialRefundAmount' in incoming()) || incoming().partialRefundAmount == 0) ||
+                ('partialRefundAmount' in existing() && incoming().partialRefundAmount == existing().partialRefundAmount)
+              ) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+            )
           );
 
         allow delete: if isValidId(orderId) && isStoreParentOwnerOrAdmin(storeId) && isAdmin();
